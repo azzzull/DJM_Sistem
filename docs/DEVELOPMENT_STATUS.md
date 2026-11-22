@@ -1,6 +1,13 @@
 # Status Development DJM
 
-**Snapshot 23 November 2026.** Migration 014 live di project Supabase produksi `ymxaebpmxtsecbdrsfrr`. Flag registri dan manajemen kendaraan aktif pada localhost. Ledger 014 dan probe baca Owner/Admin telah diverifikasi.
+**Snapshot 23 November 2026.** Migration 015 live di project Supabase produksi `ymxaebpmxtsecbdrsfrr`. Flag mekanik, registri kendaraan, dan manajemen kendaraan aktif pada localhost.
+
+## P2-03M · Master Data Mekanik
+
+- Master Data → Mekanik menyediakan daftar Supabase dengan pencarian, filter status, tambah, edit, dan konfirmasi penonaktifan. Owner/Admin aktif boleh membaca, menambah, dan mengedit. Penonaktifan khusus Owner. UUID kanonik dan histori penugasan tetap tersimpan. Kombinasi nama dan telepon ternormalisasi yang sama ditolak. Kontak dan spesialisasi boleh kosong.
+- `MechanicPicker` pada draft PKB memakai pencarian mekanik aktif dan menerima nol atau beberapa UUID. Penyimpanan draft dan perubahan penugasan setelah PKB dibuat tetap pada fase PKB. [Kontrak draft](contracts/CONTEXTUAL_MASTER_DATA_ADDENDUM.md#mekanik--p2-03m)
+- Migration 015 menambahkan empat RPC, spesialisasi, versi data, deduplikasi, audit, dan validasi mekanik aktif saat penugasan baru. Smoke SQL 19, konkurensi, lint, typecheck, 13 unit test, dan build telah lulus sebelum deployment. Postflight produksi memverifikasi ledger, 1.298 fingerprint, izin Owner/Admin, penolakan anon/nonstaf, dan respons daftar aktif kosong. [Status migrasi](../supabase/MIGRATION_STATUS.md#master-data-mekanik--migration-015)
+- `VITE_DJM_MECHANIC_API` aktif dan terverifikasi dari respons Vite pada `localhost:5173`. Berikutnya UAT manual oleh pengguna. P3-01 menunggu instruksi terpisah.
 
 ## P2-03 · Revisi final
 

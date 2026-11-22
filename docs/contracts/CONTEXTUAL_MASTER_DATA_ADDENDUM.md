@@ -2,9 +2,13 @@
 
 Keputusan UX DJM, 21 November 2026. Operator mencatat kendaraan masuk dalam satu halaman `/servis/baru`. Pembuatan pelanggan dan kendaraan memakai dialog pendukung. Merek dan model dibuat inline dalam dialog kendaraan. Semua memakai formulir serta validasi yang sama dengan **Lainnya → Master Data**. Form check-in, status titipan, dan catatan tetap berada di halaman sewaktu dialog menyala. Halaman detail `/servis/:id` menunggu create PKB atomik dan transaksi berikutnya.
 
-UI memakai `djm_list_customer_vehicles(customer_id)` untuk kepemilikan aktif dan `djm_list_vehicle_catalog()` untuk opsi katalog. ID pelanggan dan kendaraan stabil dan dipakai sebagai nilai seleksi. Saat pelanggan berubah, kendaraan dan dialog yang terkait pelanggan lama direset. KM masuk menjadi bagian kunjungan, bukan data pendaftaran kendaraan. Tanggal dan waktu draft ditampilkan dalam WIB. Mekanik menunggu kontrak daftar aktif dan aturan penugasan.
+UI memakai `djm_list_customer_vehicles(customer_id)` untuk kepemilikan aktif dan `djm_list_vehicle_catalog()` untuk opsi katalog. ID pelanggan dan kendaraan stabil dan dipakai sebagai nilai seleksi. Saat pelanggan berubah, kendaraan dan dialog yang terkait pelanggan lama direset. KM masuk menjadi bagian kunjungan, bukan data pendaftaran kendaraan. Tanggal dan waktu draft ditampilkan dalam WIB.
 
 Pilihan kendaraan dititipkan pada draft menunjukkan niat membuat serah terima. Status serah terima final mengikuti event dan dokumen terkait.
+
+## Mekanik · P2-03M
+
+Satu PKB mendukung beberapa mekanik melalui `djm.mechanic_assignments`. Indeks baseline membatasi satu penugasan aktif per pasangan PKB dan mekanik. Draft boleh kosong atau menyimpan beberapa UUID `mechanic_id` dari `djm_list_mechanics` dengan status `active`. Simpan PKB harus memvalidasi mekanik aktif dalam transaksi yang sama. Migration 015 menjaga aturan ini pada tabel penugasan dan mempertahankan histori saat mekanik dinonaktifkan. Penyimpanan draft ke server dan perubahan penugasan setelah PKB dibuat menunggu fase PKB.
 
 ## Kontrak untuk review
 

@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => {
   const catalogEnv = loadEnv(mode, process.cwd(), 'VITE_DJM_VEHICLE_CATALOG_API')
   const vehicleEnv = loadEnv(mode, process.cwd(), 'VITE_DJM_VEHICLE_REGISTRY_API')
   const managementEnv = loadEnv(mode, process.cwd(), 'VITE_DJM_VEHICLE_MANAGEMENT_API')
+  const mechanicEnv = loadEnv(mode, process.cwd(), 'VITE_DJM_MECHANIC_API')
   const customerApi = customerEnv.VITE_DJM_CUSTOMER_API === 'true'
   const customerList = customerApi && customerEnv.VITE_DJM_CUSTOMER_LIST_API === 'true'
 
@@ -24,6 +25,7 @@ export default defineConfig(({ mode }) => {
       __DJM_VEHICLE_CATALOG_API_ENABLED__: JSON.stringify(catalogEnv.VITE_DJM_VEHICLE_CATALOG_API === 'true'),
       __DJM_VEHICLE_REGISTRY_API_ENABLED__: JSON.stringify(vehicleEnv.VITE_DJM_VEHICLE_REGISTRY_API === 'true'),
       __DJM_VEHICLE_MANAGEMENT_API_ENABLED__: JSON.stringify(managementEnv.VITE_DJM_VEHICLE_MANAGEMENT_API === 'true'),
+      __DJM_MECHANIC_API_ENABLED__: JSON.stringify(mechanicEnv.VITE_DJM_MECHANIC_API === 'true'),
     },
     build: {
       rollupOptions: {

@@ -1,10 +1,16 @@
+import { useState } from 'react'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Button, ButtonLink, Card, FormField, Input } from '../../shared/ui/primitives'
+import { MechanicPicker } from '../mechanics/MechanicPicker'
+import { useMechanicManagement } from '../mechanics/mechanicApi'
+import type { MechanicOption } from '../mechanics/mechanicApi'
 import { CustomerVehicleFields } from './CustomerVehicleFields'
 import { unavailableContextualApi } from './contextualApi'
 import type { ContextualApi } from './contextualApi'
 
 export default function PkbPage({ api = unavailableContextualApi }: { api?: ContextualApi }) {
+  const { api: mechanics } = useMechanicManagement()
+  const [selectedMechanics, setSelectedMechanics] = useState<MechanicOption[]>([])
   return (
     <>
       <PageHeader title="Buat PKB" description="Catat kendaraan masuk dan pilih pelanggan serta kendaraannya."
@@ -35,9 +41,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
           </Card>
           <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-6">
             <h2 className="font-bold">Penugasan</h2>
-            <FormField label="Mekanik" hint="Daftar mekanik belum terhubung.">
-              {(props) => <Input {...props} disabled />}
-            </FormField>
+            <MechanicPicker search={mechanics?.searchActive} value={selectedMechanics} onChange={setSelectedMechanics} />
             <FormField label="Catatan tambahan">
               {(props) => <textarea {...props} className="field-control" name="note" rows={2} />}
             </FormField>

@@ -8,6 +8,8 @@ import { customerListEnabled } from '../pkb/customerApi'
 import { unavailableContextualApi } from '../pkb/contextualApi'
 import type { ContextualApi } from '../pkb/contextualApi'
 import { vehicleCatalogManagementEnabled } from '../vehicle-catalog/catalogApi'
+import { MechanicDirectoryPage, mechanicPath } from '../mechanics/MechanicDirectoryPage'
+import { mechanicManagementEnabled } from '../mechanics/mechanicApi'
 import { CustomerDirectoryPage, customerPath } from './CustomerDirectoryPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
 import { VehicleCatalogPage } from './VehicleCatalogPage'
@@ -23,7 +25,8 @@ const modules = [
     status: vehicleRegistryEnabled() ? undefined : 'Daftar belum tersedia' },
   { title: 'Merek & Model Kendaraan', description: 'Kelola merek dan model kendaraan.', icon: Layers3, to: catalogPath,
     status: vehicleCatalogManagementEnabled() ? undefined : 'Akses terbatas' },
-  { title: 'Mekanik', description: 'Kelola data mekanik dan penugasan bengkel.', icon: Wrench, status: 'Belum tersedia' },
+  { title: 'Mekanik', description: 'Kelola kontak, spesialisasi, dan status mekanik.', icon: Wrench, to: mechanicPath,
+    status: mechanicManagementEnabled() ? undefined : 'API belum aktif' },
   { title: 'Supplier', description: 'Kelola kontak pemasok dan mitra bengkel.', icon: Truck, status: 'Belum tersedia' },
   { title: 'Sparepart', description: 'Kelola katalog suku cadang dan satuannya.', icon: Cog, status: 'Belum tersedia' },
   { title: 'Lokasi Rak', description: 'Kelola lokasi penyimpanan suku cadang.', icon: Archive, status: 'Belum tersedia' },
@@ -33,6 +36,7 @@ export function MasterDataPage({ path, api = unavailableContextualApi }: { path:
   if (path === customerPath) return <CustomerDirectoryPage api={api} />
   if (path === vehiclePath) return <VehicleDirectoryPage api={api} />
   if (path === catalogPath) return <VehicleCatalogPage />
+  if (path === mechanicPath) return <MechanicDirectoryPage />
   const vehicleId = path.startsWith(`${vehiclePath}/`) ? path.slice(vehiclePath.length + 1) : ''
   if (vehicleIdPattern.test(vehicleId)) return <VehicleDetailPage id={vehicleId.toLowerCase()} />
   const id = path.startsWith(`${customerPath}/`) ? path.slice(customerPath.length + 1) : ''

@@ -64,7 +64,9 @@ export function SearchableCombobox({ ref, id, query, onQuery, options, onSelect,
           {options.map((option, index) => (
             <li key={option.id} id={`${listId}-${index}`} role="option" aria-selected={active === index}
               className="select-option cursor-pointer" data-highlighted={active === index ? '' : undefined}
-              onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>{option.label}</li>
+              onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
+              <span className="wrap-anywhere">{option.label}</span>
+            </li>
           ))}
         </ul>
       )}

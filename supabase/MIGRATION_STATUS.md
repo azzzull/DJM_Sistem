@@ -1,6 +1,13 @@
 # Status migrasi Supabase DJM
 
-Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat sebelas versi resmi, 001–004 dan 008–014. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
+Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 12 versi resmi, 001–004 dan 008–015. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
+
+## Master Data Mekanik · Migration 015
+
+- **Deployment produksi · PASS.** Otorisasi pengguna khusus 015 diberikan pada 23 November 2026. Preflight data, ACL, lock, dan 1.263 fingerprint baseline lulus. Dry-run hanya memuat 015, dengan seed dan role kosong. Supabase CLI 3.2.0 menyelesaikan `db push --skip-vault --remote=ymxaebpmxtsecbdrsfrr --yes --output-format json` pada 01.26.43 WIB. Ledger pascadeploy mencatat `20261123001500` dengan 12 versi lokal dan remote yang cocok. File proposal dipromosikan dengan SHA-256 yang sama, `A14808CF45A28AF89CE77F684238A4361CA0070BFC6E6C018297C68EF33282FA`. [Migration 015](migrations/20261123001500_015_mechanic_management.sql)
+- **Backup dan recovery · PASS.** Backup logis baseline 014 dibuat pada 01.20 WIB di `C:\Users\azulk\AppData\Local\DJM\Backups\20261122T182013Z-pre015-ed6ebf5d` dengan DPAPI dan ACL privat. Cakupan `djm`, `public`, `auth`, metadata `storage`, dan ledger. Storage berisi nol objek dan PITR nonaktif. SHA-256 arsip terdekripsi `CFDC74B5C7AEDD92B02DBA78540852A8EC870DEC875E73FF29FC0A3AA49B4FB7`. Restore PostgreSQL 17.4 loopback mencocokkan 1.263 fingerprint, ledger 014, dan 43 FK Auth. Arsip dan checksum diverifikasi kembali sebelum push.
+- **Postflight · PASS.** Seluruh 1.298 fingerprint cocok dengan fixture 015, termasuk definisi empat RPC, ACL dan trigger penugasan. Probe baca-saja memverifikasi akses Owner/Admin dan penolakan nonstaf. Keempat RPC menolak anon dengan HTTP 401 / `42501`. Schema `djm` menolak akses PostgREST dengan HTTP 406 / `PGRST106`. Daftar aktif mengembalikan hasil kosong yang valid. Operasi tulis, audit, dan konkurensi memakai bukti smoke lokal 19 pada checksum yang sama. Tidak ada data mekanik produksi yang ditulis saat uji. [Smoke 19](tests/19_mechanic_management_smoke.sql)
+- **Aktivasi · PASS di localhost.** Setelah postflight backend, `VITE_DJM_MECHANIC_API=true` diaktifkan. Vite `localhost:5173` menyajikan flag aktif, origin Supabase yang tepat, dan rute Mekanik dengan HTTP 200. UAT browser diserahkan kepada pengguna.
 
 ## PKB · Migration 014
 
