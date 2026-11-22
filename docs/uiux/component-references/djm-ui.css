@@ -1,0 +1,24 @@
+/* Design tokens – match the approved DJM v1.1 prototype */
+:root { --djm-primary:#B63B34; --djm-ink:#24262B; --djm-muted:#767B85; --djm-border:#E9E9EC; }
+*,*::before,*::after{box-sizing:border-box}
+.djm-field{min-width:0;display:grid;gap:8px}
+.djm-field__label{font-size:12px;font-weight:700;color:#5F636D}
+.djm-select-trigger{width:100%;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;color:var(--djm-ink);border:1px solid var(--djm-border);border-radius:10px;padding:10px 12px;text-align:left;font:inherit}
+.djm-select-trigger:focus-visible{outline:2px solid var(--djm-primary);outline-offset:2px}
+.djm-select-trigger[data-placeholder]{color:var(--djm-muted)}
+.djm-select-trigger[data-disabled]{opacity:.55;cursor:not-allowed}
+.djm-select-content{z-index:2000;background:white;border:1px solid var(--djm-border);border-radius:13px;box-shadow:0 12px 42px #14192224;padding:5px;max-height:min(300px,50dvh);overflow:auto;min-width:var(--radix-select-trigger-width)}
+.djm-select-viewport{padding:3px}
+.djm-select-item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 12px;min-height:40px;border-radius:8px;outline:none;cursor:pointer;font-size:13px}
+.djm-select-item[data-highlighted]{background:#FFF0EE;color:var(--djm-primary)}
+.djm-select-item[data-disabled]{opacity:.45;cursor:not-allowed}
+.djm-select-scroll{text-align:center;color:var(--djm-muted)}
+.djm-two-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
+.djm-dialog{position:fixed;margin:auto;border:0;background:transparent;max-width:min(540px,calc(100% - 24px));width:100%;padding:0;overflow:visible}
+.djm-dialog::backdrop{background:#171B20A6;backdrop-filter:blur(2px)}
+.djm-dialog__panel{max-height:88dvh;overflow:auto;background:#fff;padding:24px;border-radius:20px;box-shadow:0 22px 60px #13171926}
+.djm-dialog__header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.djm-dialog__header h2{margin:0;font-size:19px}
+.djm-dialog__header button{background:#F4F4F6;border:0;border-radius:10px;min-width:36px;min-height:36px;cursor:pointer;font-size:18px}
+@media(max-width:700px){.djm-two-fields{grid-template-columns:minmax(0,1fr)}.djm-dialog{margin:auto 0 0;max-width:100%;width:100%}.djm-dialog__panel{max-height:92dvh;border-radius:20px 20px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}
+@media(prefers-reduced-motion:no-preference){.djm-dialog[open] .djm-dialog__panel{animation:djm-enter .2s ease-out both}@keyframes djm-enter{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}}

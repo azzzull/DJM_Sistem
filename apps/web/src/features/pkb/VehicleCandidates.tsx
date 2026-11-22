@@ -1,0 +1,86 @@
+import { useState } from 'react'
+import { Button, Card, StatusBadge } from '../../shared/ui/primitives'
+import { OwnershipTransferForm } from './OwnershipTransferForm'
+import { normalizeIdentity } from './vehicleRegistration'
+import type { CandidatePage, VehicleCandidate } from './vehicleRegistration'
+
+const matchLabels = { plate: 'Nomor polisi', chassis: 'Nomor rangka', engine: 'Nomor mesin' }
+
+export function VehicleCandidates({ result, customerName, enteredPlate, onUseExisting }: {
+  result: CandidatePage
+  customerName: string
+  enteredPlate: string
+  onUseExisting: (id: string) => void
+}) {
+  const kind = result.classification
+  const [transfer, setTransfer] = useState<VehicleCandidate | null>(null)
+  const selectedTransfer = transfer && result.items.find(({ vehicleId, ownership }) =>
+    vehicleId === transfer.vehicleId && ownership === 'other_customer')
+  if (selectedTransfer) return <OwnershipTransferForm customerName={customerName}
+    vehicleLabel={vehicleSummary(selectedTransfer)} onBack={() => setTransfer(null)} />
+  const plate = normalizeIdentity(enteredPlate)
+
+  return (
+    <section aria-label="Kandidat duplikasi" className="grid min-w-0 gap-3">
+      <p role="status"><StatusBadge tone="amber">{kind === 'exact' ? 'Kecocokan kuat'
+        : kind === 'conflicting' ? 'Identitas bertentangan'
+        : kind === 'multiple' ? 'Beberapa kandidat ditemukan' : 'Kandidat perlu verifikasi'}</StatusBadge></p>
+      {result.items.map((candidate) => (
+        <CandidateCard key={candidate.vehicleId} candidate={candidate}
+          canReuse={(kind === 'exact' || (kind === 'potential' && plate !== null && candidate.matchedBy.includes('plate') &&
+            normalizeIdentity(candidate.plate ?? '') === plate)) && result.totalMatches === 1 && result.items.length === 1 && !result.hasMore &&
+            candidate.isActive && candidate.ownership === 'same_customer' &&
+            !candidate.plateDiffers && !candidate.chassisDiffers && !candidate.engineDiffers}
+          onUseExisting={onUseExisting} onReview={() => setTransfer(candidate)} />
+      ))}
+      {result.hasMore && <p className="subheading">Menampilkan {result.items.length} dari {result.totalMatches} kandidat. Verifikasi identitas diperlukan sebelum melanjutkan.</p>}
+    </section>
+  )
+}
+
+function vehicleSummary(candidate: VehicleCandidate) {
+  return [candidate.plate, [candidate.brand, candidate.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || 'Identitas kendaraan tercatat'
+}
+
+function CandidateCard({ candidate, canReuse, onUseExisting, onReview }: {
+  candidate: VehicleCandidate
+  canReuse: boolean
+  onUseExisting: (id: string) => void
+  onReview: () => void
+}) {
+  return (
+    <Card className="grid gap-2 p-3">
+      <strong>{vehicleSummary(candidate)}</strong>
+      {(candidate.year || candidate.color) && <p className="subheading">{[candidate.year, candidate.color].filter(Boolean).join(' · ')}</p>}
+      <p className="subheading">{candidate.ownership === 'same_customer' ? 'Pemilik aktif sesuai pelanggan terpilih.'
+        : candidate.ownership === 'other_customer' ? 'Pemilik aktif berbeda.' : 'Pemilik aktif belum tercatat.'}</p>
+      <p className="subheading">Kecocokan {candidate.matchedBy.map((field) => matchLabels[field]).join(', ')}</p>
+      {candidate.matchedHistoricalPlate && <p className="subheading">Plat ditemukan dalam riwayat kendaraan.</p>}
+      {candidate.matchedHistoricalEngine && <p className="subheading">Nomor mesin ditemukan dalam riwayat kendaraan.</p>}
+      {(candidate.chassisSuffix || candidate.engineSuffix) && (
+        <p className="subheading">
+          {[candidate.chassisSuffix && `Rangka …${candidate.chassisSuffix}`, candidate.engineSuffix && `Mesin …${candidate.engineSuffix}`].filter(Boolean).join(' · ')}
+        </p>
+      )}
+      {candidate.plateDiffers && <p className="subheading">Nomor plat berbeda dari plat aktif kendaraan.</p>}
+      {candidate.chassisDiffers && <p className="subheading">Nomor rangka berbeda dari data kendaraan.</p>}
+      {candidate.engineDiffers && <p className="subheading">Nomor mesin berbeda dari nomor mesin aktif kendaraan.</p>}
+      {!candidate.isActive && <p className="subheading">Kendaraan nonaktif. Hubungi pengelola untuk peninjauan data.</p>}
+      {canReuse ? (
+        <div className="grid justify-items-start gap-2">
+          <p>Kendaraan sudah terdaftar</p>
+          <Button variant="ghost" onClick={(event) => {
+            event.currentTarget.closest('dialog')?.close()
+            onUseExisting(candidate.vehicleId)
+          }}>Gunakan Kendaraan Ini</Button>
+        </div>
+      ) : candidate.ownership === 'other_customer' ? (
+        <div className="grid justify-items-start gap-2">
+          <p>Kendaraan terdaftar dengan kepemilikan berbeda.</p>
+          <p className="subheading">Hubungi pengelola untuk memeriksa pemilik kendaraan.</p>
+          <Button variant="ghost" onClick={onReview}>Periksa Kepemilikan</Button>
+        </div>
+      ) : <p className="subheading">Cocokkan identitas dan kepemilikan secara manual sebelum melanjutkan.</p>}
+    </Card>
+  )
+}

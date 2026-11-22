@@ -1,0 +1,25 @@
+@layer components {
+  .auth-screen {
+    display: grid;
+    justify-items: center;
+    align-content: safe center;
+    block-size: 100vh;
+    block-size: 100dvh;
+    padding: max(1.5rem, var(--safe-top)) max(1rem, var(--safe-right)) max(1.5rem, var(--safe-bottom)) max(1rem, var(--safe-left));
+    overflow: auto;
+    scroll-padding: 1rem;
+  }
+
+  .auth-screen:focus { outline: none; }
+  .auth-panel { inline-size: min(100%, 27rem); min-inline-size: 0; }
+  .auth-logo { inline-size: 8rem; block-size: auto; margin-block-end: 1.25rem; }
+  .auth-card { padding: clamp(1rem, 5vw, 1.5rem); }
+  .auth-form { display: grid; gap: 1rem; }
+  .auth-password { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; }
+  .auth-password-toggle { min-block-size: 2.75rem; inline-size: 2.75rem; }
+  .auth-notice, .auth-error { padding: 0.75rem; border-radius: 0.625rem; }
+  .auth-notice { margin-block-end: 1rem; color: #76511a; background: #fff5e4; }
+  .auth-error { color: var(--color-action); background: var(--color-red-surface); }
+  .avatar.account-trigger { min-block-size: 0; padding: 0; border: 0; border-radius: 50%; background: #eee8e5; color: #6d514b; font-weight: 800; }
+  .avatar.account-trigger:hover { background: #e6dedb; }
+}

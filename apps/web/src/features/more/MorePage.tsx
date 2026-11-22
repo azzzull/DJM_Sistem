@@ -1,0 +1,53 @@
+import { ArrowRight, Bell, FileText, Settings, Truck, Users } from 'lucide-react'
+import { Link } from 'react-router'
+import { masterPath, sections } from '../../app/navigation'
+import type { Role } from '../../app/navigation'
+import { PageHeader } from '../../shared/ui/PageHeader'
+import { Card, StatusBadge } from '../../shared/ui/primitives'
+
+const supportingModules = [
+  { label: 'Pengingat Ganti Oli', description: 'Tindak lanjut pelanggan', icon: Bell },
+  { label: 'Pembelian & Jasa Luar', description: 'Part dan jasa bengkel rekanan', icon: Truck },
+  { label: 'Dokumen Bengkel', description: 'PKB, kwitansi, nota, dan surat titipan', icon: FileText },
+  { label: 'Pengaturan', description: 'Hak akses dan preferensi aplikasi', icon: Settings },
+]
+
+export function MorePage({ role }: { role: Role }) {
+  return (
+    <>
+      <PageHeader title="Menu Lainnya" description="Fitur pendukung operasional bengkel." />
+      <Card>
+        <ul className="menu-list">
+          {role === 'owner' && [sections.stock, sections.cashier].map(({ path, label, icon: Icon }) => (
+            <li key={path}>
+              <Link className="menu-row menu-link" to={path}>
+                <span className="menu-icon"><Icon size={21} aria-hidden="true" /></span>
+                <strong>{label}</strong>
+                <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            </li>
+          ))}
+          <li>
+            <Link className="menu-row menu-link" to={masterPath}>
+              <span className="menu-icon"><Users size={21} aria-hidden="true" /></span>
+              <div className="min-w-0"><strong>Master Data</strong><small>Pelanggan, kendaraan, dan katalog kendaraan</small></div>
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </li>
+          {supportingModules.map(({ label, description, icon: Icon }) => (
+            <li key={label}>
+              <div className="menu-row">
+                <span className="menu-icon"><Icon size={21} aria-hidden="true" /></span>
+                <div className="min-w-0">
+                  <strong>{label}</strong>
+                  <small>{description}</small>
+                </div>
+                <StatusBadge>Belum tersedia</StatusBadge>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </>
+  )
+}

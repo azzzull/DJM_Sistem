@@ -1,0 +1,26 @@
+[
+  {
+    "artifact": "PRD",
+    "source_sha256": "6e32a14b841397ac002bd6bc90925a843efbb26786201fa1fc35157107f442e6",
+    "workspace_sha256": "6e32a14b841397ac002bd6bc90925a843efbb26786201fa1fc35157107f442e6",
+    "exact_copy": true
+  },
+  {
+    "artifact": "Architecture",
+    "source_sha256": "de63dd52283f627b6f32afa32a3099b5b1e56f1a0b45b07610ba5dcdc21964d8",
+    "workspace_sha256": "de63dd52283f627b6f32afa32a3099b5b1e56f1a0b45b07610ba5dcdc21964d8",
+    "exact_copy": true
+  },
+  {
+    "artifact": "UI prototype v1.2",
+    "source_sha256": "d1d37deb9e2d4c960cdcc1979859c8f5d3c558ea780753d3d1c0a2110bd85b27",
+    "workspace_sha256": "d1d37deb9e2d4c960cdcc1979859c8f5d3c558ea780753d3d1c0a2110bd85b27",
+    "exact_copy": true
+  },
+  {
+    "artifact": "Combined SQL",
+    "source_sha256": "eceafcf5622e9ef23610a4ec37de36cb26288aaa47526637c6e5d26d524b912f",
+    "workspace_sha256": "eceafcf5622e9ef23610a4ec37de36cb26288aaa47526637c6e5d26d524b912f",
+    "exact_copy": true
+  }
+]

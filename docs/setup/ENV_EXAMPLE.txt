@@ -1,0 +1,6 @@
+# Setelah Codex membuat apps/web, salin menjadi apps/web/.env.local (JANGAN COMMIT)
+# Nilai asli diambil dari Supabase Dashboard > Settings > API.
+VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_OR_PUBLISHABLE_KEY
+
+# !!! NEVER PLACE SUPABASE_SERVICE_ROLE_KEY / SECRET KEY in VITE_ variables !!!

@@ -1,0 +1,164 @@
+import { expect } from '@playwright/test'
+import type { BrowserContext, Page, Request } from '@playwright/test'
+
+export const mockUrl = 'https://djm-auth.test'
+export const mockKey = 'sb_publishable_djm_playwright_fixture'
+const mockPassword = 'playwright-fixture-only'
+
+type Account = { id: string; email: string; fullName: string; role: 'owner' | 'admin'; active: boolean; registered: boolean }
+export const accounts = {
+  owner: { id: '465bdcb9-2885-44c0-aa44-b1aaea45a001', email: 'owner@example.test', fullName: 'Owner Uji', role: 'owner', active: true, registered: true },
+  admin: { id: '465bdcb9-2885-44c0-aa44-b1aaea45a002', email: 'admin@example.test', fullName: 'Admin Uji', role: 'admin', active: true, registered: true },
+  inactive: { id: '465bdcb9-2885-44c0-aa44-b1aaea45a003', email: 'nonaktif@example.test', fullName: 'Staf Nonaktif', role: 'owner', active: false, registered: true },
+  unknown: { id: '465bdcb9-2885-44c0-aa44-b1aaea45a004', email: 'asing@example.test', fullName: 'Staf Asing', role: 'admin', active: true, registered: false },
+} satisfies Record<string, Account>
+
+const cors = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
+  'access-control-allow-headers': 'apikey, authorization, content-type, content-profile, accept-profile, x-client-info, x-supabase-api-version, prefer',
+}
+
+type MockResponse = { status: number; json?: object | null }
+type StubOptions = {
+  profile?: (account: Account, request: Request) => Promise<MockResponse | undefined> | MockResponse | undefined
+  refresh?: () => MockResponse | undefined
+  logout?: () => MockResponse | undefined
+  vehicles?: (customerId: string) => Promise<MockResponse> | MockResponse
+  vehicleRegistry?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  catalog?: () => Promise<MockResponse> | MockResponse
+  catalogManagement?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  customer?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+}
+
+function tokenResponse(account: Account) {
+  const expires = Math.floor(Date.now() / 1000) + 3600
+  const jwtPart = (item: object) => Buffer.from(JSON.stringify(item)).toString('base64url')
+  return {
+    access_token: `${jwtPart({ alg: 'HS256', typ: 'JWT' })}.${jwtPart({ sub: account.id, exp: expires, aud: 'authenticated' })}.fixture`,
+    refresh_token: `playwright-${account.id}`,
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: expires,
+    user: {
+      id: account.id, aud: 'authenticated', email: account.email, created_at: '2026-01-01T00:00:00Z',
+      // Editable user metadata carries no authorization; the Admin fixture deliberately claims Owner here.
+      app_metadata: {}, user_metadata: account.role === 'admin' ? { role: 'owner' } : {},
+    },
+  }
+}
+
+function readAccount(request: Request) {
+  const bearer = request.headers().authorization
+  const payload = bearer?.split('.')[1]
+  if (!payload) return
+  const { sub } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: string }
+  return Object.values(accounts).find(({ id }) => id === sub)
+}
+
+export async function stubSupabase(context: BrowserContext, options: StubOptions = {}) {
+  await context.route(`${mockUrl}/**`, async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const send = (response: MockResponse) => route.fulfill({ ...response, headers: cors })
+
+    if (request.method() === 'OPTIONS') {
+      await send({ status: 204 })
+      return
+    }
+
+    expect(request.headers().apikey).toBe(mockKey)
+    if (url.pathname === '/auth/v1/token') {
+      const body = request.postDataJSON() as { email?: string; password?: string; refresh_token?: string }
+      if (url.searchParams.get('grant_type') === 'refresh_token') {
+        const account = Object.values(accounts).find(({ id }) => body.refresh_token === `playwright-${id}`)
+        await send(options.refresh?.() ?? (account ? { status: 200, json: tokenResponse(account) }
+          : { status: 400, json: { error_code: 'refresh_token_not_found', msg: 'Fixture refresh expired' } }))
+      } else {
+        const account = Object.values(accounts).find(({ email }) => body.email === email)
+        await send(account && body.password === mockPassword
+          ? { status: 200, json: tokenResponse(account) }
+          : { status: 400, json: { error_code: 'invalid_credentials', msg: 'Invalid login credentials' } })
+      }
+      return
+    }
+
+    if (url.pathname === '/auth/v1/logout') {
+      expect(url.searchParams.get('scope')).toBe('local')
+      await send(options.logout?.() ?? { status: 204 })
+      return
+    }
+
+    if (url.pathname === '/rest/v1/rpc/djm_my_profile') {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account) {
+        await send({ status: 401, json: { code: 'PGRST301', message: 'JWT expired' } })
+        return
+      }
+      const override = await options.profile?.(account, request)
+      await send(override ?? (account.active && account.registered
+        ? { status: 200, json: { user_id: account.id, full_name: account.fullName, role: account.role, is_active: true } }
+        : { status: 403, json: { code: '42501', message: 'Akses tidak diizinkan.' } }))
+      return
+    }
+
+    if (url.pathname === '/rest/v1/rpc/djm_list_customer_vehicles' && options.vehicles) {
+      expect(request.headers()['content-profile']).toBe('public')
+      expect(readAccount(request)?.active).toBe(true)
+      const { p_customer_id } = request.postDataJSON() as { p_customer_id: string }
+      await send(await options.vehicles(p_customer_id))
+      return
+    }
+
+    if (url.pathname === '/rest/v1/rpc/djm_list_vehicle_catalog' && options.catalog) {
+      expect(request.headers()['content-profile']).toBe('public')
+      expect(readAccount(request)?.active).toBe(true)
+      await send(await options.catalog())
+      return
+    }
+
+    if (options.vehicleRegistry && /^\/rest\/v1\/rpc\/djm_(list_vehicles|get_vehicle_detail|find_vehicle_candidates|register_vehicle_checked|update_vehicle_details|update_vehicle_identity|deactivate_vehicle)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Vehicle RPC called without authorized staff')
+      await send(await options.vehicleRegistry(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (options.catalogManagement && /^\/rest\/v1\/rpc\/djm_(list_vehicle_(brands|models)|(create|update|deactivate)_vehicle_(brand|model))$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Catalog RPC called without authorized staff')
+      await send(await options.catalogManagement(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (options.customer && /^\/rest\/v1\/rpc\/djm_(list_customers|search_customers|get_customer_detail|find_customer_candidates|create_customer|update_customer|deactivate_customer)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Customer RPC called without authorized staff')
+      await send(await options.customer(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    throw new Error(`Permintaan API di luar kontrak tes ${url.pathname}`)
+  })
+}
+
+export async function submitLogin(page: Page, account: Account, password = mockPassword) {
+  await page.getByLabel('Email').fill(account.email)
+  await page.getByLabel(/^Kata sandi(?: \*)?$/).fill(password)
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click()
+}
+
+export async function login(page: Page, account: Account, path = '/') {
+  await page.goto(path)
+  await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  await submitLogin(page, account)
+}
+
+export async function logout(page: Page) {
+  await page.getByRole('button', { name: 'Akun', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Akun' }).getByRole('button', { name: 'Keluar' }).click()
+}

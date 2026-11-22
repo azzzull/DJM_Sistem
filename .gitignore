@@ -1,0 +1,49 @@
+
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+coverage/
+
+# Testing
+playwright-report/
+test-results/
+
+# Environment variables
+!.env
+.env.*
+!.env.example
+
+# Local caches
+.cache/
+.vite/
+*.tsbuildinfo
+
+# Supabase local files
+.supabase/
+supabase/.branches/
+supabase/.temp/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+# Supabase CLI temporary files in any workspace
+**/supabase/.temp/
+
+# Local database credentials
+pwdb/

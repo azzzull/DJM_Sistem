@@ -1,0 +1,27 @@
+# Index dokumen proyek DJM
+
+| Sumber | Path | Status / ketentuan |
+|---|---|---|
+| Handoff development | [docs/DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | Baca saat memulai thread. Status fitur, deployment, bukti uji, blocker, dan langkah selanjutnya. |
+| Riwayat perubahan | [docs/CHANGELOG.md](CHANGELOG.md) | Ringkasan per milestone |
+| PRD v0.3 lengkap | `docs/prd/DJM_PRD_v0.3_CANONICAL.md` | **Jangan edit**. Versi PDF juga disertakan. |
+| Architecture Blueprint v1.0 | `docs/architecture/DJM_Architecture_Business_Logic_v1.0.md` | Dokumen keputusan proses, status, dan keamanan |
+| SQL migrations | `supabase/migrations/20261119000100...` s.d. `...00400...` | **Versi orisinal**, sudah pernah diaplikasikan via SQL Editor di remote; jangan push ulang |
+| Riwayat dan proposal SQL | [Migration Status](../supabase/MIGRATION_STATUS.md) · [supabase/proposals/](../supabase/proposals/) | 008–012 sudah live. Bagian 005–007 yang belum ditindaklanjuti tetap draft review. |
+| Combined SQL | `docs/database/DJM_v1.1_Combined_REFERENCE_ONLY.sql` | Referensi untuk database **baru/kosong**; bukan migration tambahan |
+| DB guide & ERD | `docs/database/` | Periksa terutama bagian "BELUM SELESAI" |
+| DB tests | `supabase/tests/` | Smoke-test/health-check; rollback sesuai tes, periksa sebelum eksekusi |
+| P2-01 Customer Management | `docs/database/P2_01_CUSTOMER_MANAGEMENT.md` | Kontrak RPC, kandidat 008–009, preflight, dan urutan review |
+| P2-01B Daftar Pelanggan | [Kontrak dan deployment](database/P2_01B_CUSTOMER_MANAGEMENT_LIST.md) | Kandidat RPC 010, pagination, izin, dan status integrasi |
+| P2-03 Registrasi Kendaraan | [Kontrak registri](database/P2_03_VEHICLE_REGISTRATION_MANAGEMENT.md) | RPC 012, registrasi atomik, deduplikasi, daftar/detail, dan rollout |
+| Revisi final P2-03 | [Kontrak revisi](database/P2_03_VEHICLE_MANAGEMENT_REVISION.md) | Simpan satu aksi, resolusi duplikasi, perubahan identitas, katalog, dan migration 013 |
+| Shared Management UI | [Panduan komponen](uiux/SHARED_MANAGEMENT_UI.md) | Pola hub, daftar responsif, dan detail |
+| UI reference v1.2 | `docs/uiux/DJM_Prototype_v1.2_REFERENCE.html` | Visual demo dummy, **tidak** dijadikan backend logic |
+| UI handoff v1.1 | `docs/uiux/CODEX_IMPLEMENTATION_BRIEF_v1.1.md` | Aturan interaksi dan CSS reusable |
+| Logo + tokens | `assets/brand/`, `docs/uiux/BRAND_TOKENS_v1.2.md` | Logo asli, merah `#ED1B24` |
+| Kontrak customer-vehicle-PKB | `docs/contracts/CUSTOMER_VEHICLE_PKB_FLOW.md` | **Wajib** untuk pendaftaran PKB |
+| Addendum Master Data kontekstual | `docs/contracts/CONTEXTUAL_MASTER_DATA_ADDENDUM.md` | Keputusan UX DJM dan kontrak API untuk review |
+| Keputusan terbuka | `docs/decisions/OPEN_DECISIONS.md` | Tidak boleh diasumsikan final |
+| Prompt Codex | `prompts/` | Jalankan berurutan, satu fase per percakapan |
+
+**Urutan prioritas:** PRD bisnis > Architecture decisions > DB migration actual + gap docs > UI v1.2 + UX handoff. Semua tambahan ditulis sebagai ADR/migration baru, bukan ubah baseline.

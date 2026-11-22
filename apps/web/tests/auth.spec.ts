@@ -1,0 +1,195 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { accounts, login, logout, stubSupabase, submitLogin } from './supabase-mock'
+
+function heldRequest() {
+  let release = () => {}
+  const wait = new Promise<void>((resolve) => { release = resolve })
+  return { release, wait }
+}
+
+async function noShell(page: Page) {
+  await expect(page.getByRole('navigation', { name: 'Navigasi utama' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toHaveCount(0)
+}
+
+test('login Owner dan restore dari refresh melindungi deep link selama verifikasi', async ({ page, context }) => {
+  const check = heldRequest()
+  await stubSupabase(context, {
+    async profile() { await check.wait; return undefined },
+  })
+
+  await login(page, accounts.owner, '/persetujuan')
+  await expect(page.getByText('Memverifikasi profil staf…')).toBeVisible()
+  await noShell(page)
+  check.release()
+  await expect(page).toHaveURL(/\/persetujuan$/)
+  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await page.getByRole('button', { name: 'Akun', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Akun' })).toContainText('Owner Uji')
+})
+
+test('login Admin memberi akses operasional dan menolak URL khusus Owner', async ({ page, context }) => {
+  await stubSupabase(context)
+  await login(page, accounts.admin, '/servis')
+  await expect(page.getByRole('heading', { name: 'Pekerjaan Servis' })).toBeVisible()
+  await page.goto('/persetujuan')
+  await expect(page.getByRole('heading', { name: 'Akses terbatas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toHaveCount(0)
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Persetujuan' })).toHaveCount(0)
+})
+
+for (const [kind, account] of [['nonaktif', accounts.inactive], ['tidak terdaftar', accounts.unknown]] as const) {
+  test(`akun ${kind} ditolak oleh RPC dan dapat keluar`, async ({ page, context }) => {
+    await stubSupabase(context)
+    await login(page, account, '/persetujuan')
+    await expect(page.getByRole('heading', { name: 'Akses ditolak' })).toBeVisible()
+    await noShell(page)
+    await page.getByRole('button', { name: 'Keluar' }).click()
+    await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  })
+}
+
+test('kredensial salah, autofill, dan toggle kata sandi pada tampilan 320 px', async ({ page, context }, testInfo) => {
+  await stubSupabase(context)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  const email = page.getByLabel('Email')
+  const password = page.getByLabel(/^Kata sandi(?: \*)?$/)
+  await expect(email).toHaveAttribute('autocomplete', 'username')
+  await expect(password).toHaveAttribute('autocomplete', 'current-password')
+  await page.screenshot({ path: testInfo.outputPath('login-320.png') })
+  await page.getByRole('button', { name: 'Tampilkan kata sandi' }).click()
+  await expect(password).toHaveAttribute('type', 'text')
+  await page.getByRole('button', { name: 'Sembunyikan kata sandi' }).click()
+  await expect(password).toHaveAttribute('type', 'password')
+  await submitLogin(page, accounts.admin, 'invalid-fixture')
+  await expect(page.getByRole('alert')).toContainText('Email atau kata sandi')
+  await noShell(page)
+  await page.setViewportSize({ width: 320, height: 260 })
+  await password.focus()
+  const screen = page.locator('.auth-screen')
+  expect(await screen.evaluate((element) => element.scrollWidth)).toBe(await screen.evaluate((element) => element.clientWidth))
+  await expect(page.getByRole('button', { name: 'Masuk', exact: true })).toBeEnabled()
+})
+
+test('RPC gagal dan RPC belum tersedia tetap tertutup lalu dapat dicoba ulang', async ({ page, context }) => {
+  let calls = 0
+  await stubSupabase(context, {
+    profile() {
+      calls += 1
+      if (calls === 1) return { status: 500, json: { code: 'XX000', message: 'Fixture' } }
+      if (calls === 2) return { status: 404, json: { code: 'PGRST202', message: 'Fixture' } }
+    },
+  })
+  await login(page, accounts.owner)
+  await expect(page.getByRole('alert')).toContainText('Akses belum bisa diverifikasi')
+  await noShell(page)
+  await page.getByRole('button', { name: 'Coba lagi' }).click()
+  await expect(page.getByRole('alert')).toContainText('Fungsi djm_my_profile belum tersedia')
+  await noShell(page)
+  await page.getByRole('button', { name: 'Coba lagi' }).click()
+  await expect(page.getByRole('heading', { name: 'Ringkasan Bengkel' })).toBeVisible()
+})
+
+test('timeout profil memblokir shell sampai verifikasi ulang berhasil', async ({ page, context }) => {
+  const stalled = heldRequest()
+  let calls = 0
+  await page.clock.install()
+  await stubSupabase(context, {
+    async profile() {
+      calls += 1
+      if (calls === 1) await stalled.wait
+      return undefined
+    },
+  })
+  await login(page, accounts.owner, '/persetujuan')
+  await expect.poll(() => calls).toBe(1)
+  await noShell(page)
+  await page.clock.fastForward(11_000)
+  await expect(page.getByRole('alert')).toContainText('melewati batas waktu')
+  await noShell(page)
+  await page.getByRole('button', { name: 'Coba lagi' }).click()
+  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  stalled.release()
+})
+
+test('sesi melewati kedaluwarsa dan refresh yang ditolak menutup halaman Owner', async ({ page, context }) => {
+  await page.clock.install()
+  await stubSupabase(context, {
+    refresh: () => ({ status: 400, json: { error_code: 'session_expired', msg: 'Fixture session expired' } }),
+  })
+  await login(page, accounts.owner, '/persetujuan')
+  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await page.clock.fastForward(3_601_000)
+  await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  await expect(page.getByText('Sesi berakhir. Silakan masuk kembali.')).toBeVisible()
+  await noShell(page)
+})
+
+test('logout memblokir rute dan refresh tidak memulihkan akun lama', async ({ page, context }) => {
+  await stubSupabase(context)
+  await login(page, accounts.owner, '/persetujuan')
+  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await logout(page)
+  await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  await page.goto('/persetujuan')
+  await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  await noShell(page)
+})
+
+test('logout lokal saat pencabutan server gagal tetap menghapus sesi perangkat', async ({ page, context }) => {
+  await stubSupabase(context, {
+    logout: () => ({ status: 500, json: { msg: 'Fixture tidak dapat mencabut refresh token' } }),
+  })
+  await login(page, accounts.owner)
+  await expect(page.getByRole('heading', { name: 'Ringkasan Bengkel' })).toBeVisible()
+  await logout(page)
+  await expect(page.getByText('Pencabutan sesi di server belum terkonfirmasi.', { exact: false })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  await noShell(page)
+})
+
+test('respons profil Owner yang tertunda tidak berlaku setelah akun lintas tab berganti', async ({ page, context }) => {
+  const delayed = heldRequest()
+  let holdOwner = false
+  let requestStarted = false
+  await stubSupabase(context, {
+    async profile(account, request) {
+      if (holdOwner && account.role === 'owner' && request.frame().page() === page) {
+        requestStarted = true
+        await delayed.wait
+      }
+      return undefined
+    },
+  })
+  await login(page, accounts.owner, '/persetujuan')
+  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  const other = await context.newPage()
+  await other.goto('/')
+  await expect(other.getByRole('heading', { name: 'Ringkasan Bengkel' })).toBeVisible()
+  holdOwner = true
+  await page.reload()
+  await expect.poll(() => requestStarted).toBe(true)
+  await noShell(page)
+  await logout(other)
+  await expect(other.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  // Simulate the auth event reaching this tab before the new token is visible in browser storage.
+  await page.evaluate(() => {
+    const getItem = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      return this === localStorage && key === 'sb-djm-auth-auth-token' ? null : getItem.call(this, key)
+    }
+  })
+  await submitLogin(other, accounts.admin)
+  await expect(other.getByRole('heading', { name: 'Halo, Admin' })).toBeVisible()
+  delayed.release()
+  await expect(page.getByRole('heading', { name: 'Akses terbatas' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Akun', exact: true }).click()
+  await expect(page.getByRole('dialog', { name: 'Akun' })).toContainText('Admin Uji')
+})
