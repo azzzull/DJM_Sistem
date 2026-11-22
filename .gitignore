@@ -25,6 +25,7 @@ test-results/
 .supabase/
 supabase/.branches/
 supabase/.temp/
+**/supabase/.temp/
 
 # Logs
 *.log
