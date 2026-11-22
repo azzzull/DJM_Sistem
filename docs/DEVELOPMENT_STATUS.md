@@ -1,10 +1,10 @@
 # Status Development DJM
 
-**Snapshot 22 November 2026.** Migration 013 live di project Supabase produksi `ymxaebpmxtsecbdrsfrr`. Flag registri dan manajemen kendaraan aktif pada localhost. Ledger, grant, schema cache, dan probe transaksi Owner/Admin telah diverifikasi.
+**Snapshot 23 November 2026.** Migration 014 live di project Supabase produksi `ymxaebpmxtsecbdrsfrr`. Flag registri dan manajemen kendaraan aktif pada localhost. Ledger 014 dan probe baca Owner/Admin telah diverifikasi.
 
 ## P2-03 · Revisi final
 
-- **Pilihan kendaraan di PKB.** Kartu menampilkan kendaraan dalam kepemilikan aktif pelanggan. Panel detail muncul di tempat yang sama dan dihapus saat pelanggan diganti. Ringkasan oli mengambil tanggal aktual dari catatan terkonfirmasi terbaru dan tanggal follow-up dari pengingat aktif. Fixture PostgreSQL 17.4 memverifikasi kedua tanggal, pengingat nonaktif, dan penolakan akses nonstaf. Ledger dan definisi RPC produksi masih memakai 013. Proposal 014 menunggu review serta otorisasi deployment tersendiri. Panel menampilkan bahwa riwayat oli belum tersedia selama API 013 terpasang. [Usulan SQL](../supabase/proposals/20261122001400_014_pkb_vehicle_oil_summary.review.sql) · [Uji SQL](../supabase/tests/18_pkb_vehicle_oil_summary.sql)
+- **Pilihan kendaraan di PKB.** Kartu menampilkan kendaraan dalam kepemilikan aktif pelanggan. Panel detail muncul di tempat yang sama dan dihapus saat pelanggan diganti. Migration 014 menambahkan tanggal ganti oli terkonfirmasi terbaru dan tanggal follow-up pengingat aktif ke RPC yang sudah digunakan frontend. Postflight Owner/Admin pada dua kendaraan produksi memverifikasi key lama dan nilai ringkasan `null`. Kasus tanggal oli dan pengingat terverifikasi pada fixture SQL dan Playwright terdahulu. Sampel produksi berisi catatan oli atau pengingat aktif belum tersedia saat postflight. UAT manual diserahkan ke pengguna. [Status migrasi](../supabase/MIGRATION_STATUS.md#pkb--migration-014) · [Uji SQL](../supabase/tests/18_pkb_vehicle_oil_summary.sql)
 
 - **Remediasi lock 013 · PASS lokal.** Deadlock `40P01` terulang pada 013 lama akibat urutan lock kendaraan dan jadwal yang berlawanan. 013 final memakai `FOR NO KEY UPDATE` untuk penulis oli, `FOR KEY SHARE` untuk validasi pengingat, dan lock bawaan `UPDATE` sebelum follow-up mengunci baris jadwal. Penonaktifan kendaraan memegang `FOR UPDATE` sampai pemeriksaan dependensi dan perubahan status selesai. [Bukti audit dan checksum](../supabase/MIGRATION_STATUS.md#revisi-final-p2-03--migration-013)
 - **Workflow.** Tambah pelanggan dan kendaraan memakai satu aksi Simpan dengan pemeriksaan otomatis. Kandidat dibuka pada dialog yang sama dan tindakan kembali menjaga draft. Pelanggan existing dapat dipilih atau pelanggan baru ditambahkan lewat konfirmasi eksplisit. Registrasi kendaraan normal memerlukan plat dan merek bersama pelanggan aktif, dengan opsi tanpa plat yang meminta VIN atau mesin terverifikasi. Form kendaraan tetap dipakai dari Master Data Kendaraan, Detail Pelanggan, dan Buat PKB.
@@ -62,7 +62,7 @@ Regresi kartu PKB lulus typecheck dan 27 tes Playwright terarah dengan mock Supa
 
 ## RPC dan status deployment
 
-Semua nama di bawah berada di schema `public`. Baseline 001–004 awalnya dipasang melalui SQL Editor. Sebelum deployment 013, seluruh 1.231 fingerprint katalog live cocok dengan fixture 012. Ledger kini memuat sepuluh versi resmi.
+Semua nama di bawah berada di schema `public`. Baseline 001–004 awalnya dipasang melalui SQL Editor. Sebelum deployment 014, seluruh 1.263 fingerprint katalog live cocok dengan fixture 013. Ledger kini memuat sebelas versi resmi.
 
 | SQL | RPC | Pemakaian |
 |---|---|---|

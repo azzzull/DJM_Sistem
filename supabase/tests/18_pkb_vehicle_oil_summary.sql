@@ -1,4 +1,4 @@
--- Local only. Apply the 014 review candidate after the 013 baseline first.
+-- Local only. Apply migrations/20261122001400_014_pkb_vehicle_oil_summary.sql after baseline 013.
 BEGIN;
 INSERT INTO auth.users(id) VALUES ('01400000-0000-4000-a000-000000000001');
 INSERT INTO djm.staff_profiles(user_id,full_name,role)
