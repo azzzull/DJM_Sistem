@@ -12,7 +12,7 @@ playwright-report/
 test-results/
 
 # Environment variables
-!.env
+.env
 .env.*
 !.env.example
 
