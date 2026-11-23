@@ -73,12 +73,16 @@ export function Card({ className = '', ...props }: ComponentProps<'div'>) {
   return <div {...props} className={`card ${className}`} />
 }
 
-export function MetricCard({ title, icon: Icon }: { title: string; icon: LucideIcon }) {
+export function MetricCard({ title, icon: Icon, value, note = 'Belum tersedia' }: {
+  title: string; icon: LucideIcon; value?: number; note?: string
+}) {
   return (
     <Card className="metric">
       <div className="metric-label"><span>{title}</span><Icon size={18} aria-hidden="true" /></div>
-      <p className="metric-value" aria-hidden="true">—</p>
-      <p className="metric-note">Belum tersedia</p>
+      <p className="metric-value" aria-hidden={value === undefined ? true : undefined}>
+        {value === undefined ? '—' : value.toLocaleString('id-ID')}
+      </p>
+      <p className="metric-note">{note}</p>
     </Card>
   )
 }

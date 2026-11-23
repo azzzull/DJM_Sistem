@@ -29,6 +29,9 @@ type StubOptions = {
   catalog?: () => Promise<MockResponse> | MockResponse
   catalogManagement?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   customer?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  mechanics?: (args: Record<string, unknown>) => MockResponse
+  reactivateMechanic?: (args: Record<string, unknown>, account: Account) => MockResponse
+  pkb?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
 }
 
 function tokenResponse(account: Account) {
@@ -115,7 +118,16 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Mechanic RPC called without authorized staff')
-      await send({ status: 200, json: { items: [], total: 0 } })
+      await send(options.mechanics?.(request.postDataJSON() as Record<string, unknown>)
+        ?? { status: 200, json: { items: [], total: 0 } })
+      return
+    }
+
+    if (url.pathname === '/rest/v1/rpc/djm_reactivate_mechanic' && options.reactivateMechanic) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Mechanic RPC called without authorized staff')
+      await send(options.reactivateMechanic(request.postDataJSON() as Record<string, unknown>, account))
       return
     }
 
@@ -147,6 +159,14 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Customer RPC called without authorized staff')
       await send(await options.customer(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (options.pkb && /^\/rest\/v1\/rpc\/djm_(create_service_order|get_service_order|list_pkb|get_dashboard_pkb_kpis|list_recent_pkb)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('PKB RPC called without authorized staff')
+      await send(await options.pkb(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
       return
     }
 

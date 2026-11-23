@@ -4,6 +4,7 @@ export type { Role } from '../features/auth/session-state'
 
 export const roleLabels: Record<Role, string> = { admin: 'Admin / Kasir', owner: 'Owner' }
 export const pkbPath = '/servis/baru'
+export const pkbIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 export const masterPath = '/lainnya/master-data'
 
 export const sections = {

@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { listVehicleCatalog, useVehicleCatalogManagement } from '../vehicle-catalog/catalogApi'
 import { useVehicleRegistry } from '../vehicles/vehicleApi'
@@ -27,15 +28,17 @@ type SupportDialog = { kind: 'customer'; prefill: string } |
   { kind: 'edit'; customerId: string } |
   { kind: 'vehicle'; customer: Customer }
 
-export function CustomerVehicleFields({ api: base, customerDialogLayout }: {
+export function CustomerVehicleFields({ api: base, customerDialogLayout, selection, setSelection, refreshVersion }: {
   api: ContextualApi
   customerDialogLayout?: 'sheet' | 'popup'
+  selection: PkbSelection
+  setSelection: Dispatch<SetStateAction<PkbSelection>>
+  refreshVersion: number
 }) {
   const api = useCustomerApi(base)
   const { api: catalog } = useVehicleCatalogManagement()
   const registry = useVehicleRegistry()
   const { loadVehicles, loadCatalog } = useVehicleReads()
-  const [selection, setSelection] = useState<PkbSelection>({ customer: null, vehicleId: '' })
   const [dialog, setDialog] = useState<SupportDialog | null>(null)
   const customerId = selection.customer?.id ?? null
   const previousCustomer = useRef(customerId)
@@ -53,7 +56,7 @@ export function CustomerVehicleFields({ api: base, customerDialogLayout }: {
     if (!customerId) throw new Error('Pelanggan belum dipilih.')
     return loadVehicles(customerId, signal)
   }, [customerId, loadVehicles])
-  const ownedVehicles = useRead(customerId ? loadOwnedVehicles : null, 0, vehicleRevision)
+  const ownedVehicles = useRead(customerId ? loadOwnedVehicles : null, 0, vehicleRevision + refreshVersion)
   const vehicleApi = base === unavailableContextualApi && registry ? { ...api,
     findVehicleCandidates: registry.findVehicleCandidates, registerVehicle: registry.registerVehicle } : api
 

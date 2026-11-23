@@ -25,7 +25,9 @@ export default defineConfig(({ mode }) => {
         process.cwd(),
         "VITE_DJM_VEHICLE_MANAGEMENT_API",
     );
-    const mechanicEnv = loadEnv(mode, process.cwd(), "VITE_DJM_MECHANIC_API");
+    const mechanicEnv = loadEnv(mode, process.cwd(), "VITE_DJM_MECHANIC_");
+    const pkbEnv = loadEnv(mode, process.cwd(), "VITE_DJM_PKB_API");
+    const dashboardEnv = loadEnv(mode, process.cwd(), "VITE_DJM_DASHBOARD_");
     const customerApi = customerEnv.VITE_DJM_CUSTOMER_API === "true";
     const customerList =
         customerApi && customerEnv.VITE_DJM_CUSTOMER_LIST_API === "true";
@@ -48,6 +50,16 @@ export default defineConfig(({ mode }) => {
             ),
             __DJM_MECHANIC_API_ENABLED__: JSON.stringify(
                 mechanicEnv.VITE_DJM_MECHANIC_API === "true",
+            ),
+            __DJM_MECHANIC_REACTIVATION_API_ENABLED__: JSON.stringify(
+                mechanicEnv.VITE_DJM_MECHANIC_REACTIVATION_API === "true",
+            ),
+            __DJM_PKB_API_ENABLED__: JSON.stringify(pkbEnv.VITE_DJM_PKB_API === "true"),
+            __DJM_DASHBOARD_KPI_API_ENABLED__: JSON.stringify(
+                dashboardEnv.VITE_DJM_DASHBOARD_KPI_API === "true",
+            ),
+            __DJM_DASHBOARD_RECENT_PKB_API_ENABLED__: JSON.stringify(
+                dashboardEnv.VITE_DJM_DASHBOARD_RECENT_PKB_API === "true",
             ),
         },
         build: {

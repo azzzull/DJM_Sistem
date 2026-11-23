@@ -1,10 +1,25 @@
 # Status Development DJM
 
-**Snapshot 23 November 2026.** Migration 015 live di project Supabase produksi `ymxaebpmxtsecbdrsfrr`. Flag mekanik, registri kendaraan, dan manajemen kendaraan aktif pada localhost.
+**Snapshot 23 November 2026.** Ledger project Supabase produksi `ymxaebpmxtsecbdrsfrr` cocok hingga migration 018. Dashboard KPI dan Pekerjaan Terbaru aktif di frontend produksi.
+
+## P3-02 · KPI PKB di Dashboard
+
+- Migration 018 menyediakan agregat PKB Supabase per role. Admin mendapat check-in hari ini dalam WIB, PKB sedang dikerjakan, dan estimasi menunggu persetujuan pelanggan. Owner mendapat PKB aktif. Kartu yang membutuhkan sumber terpisah menampilkan keterangannya tanpa angka. Tata letak dan komponen dashboard mengikuti baseline.
+- KPI dimuat ulang saat dashboard dibuka, tab kembali terlihat, koneksi pulih, dan setiap 60 detik selama dashboard terlihat. PostgreSQL 17 loopback lulus uji izin, shape per role, batas hari Jakarta, status, nol, dan perubahan hasil setelah status PKB berubah. Lint, typecheck, build Vite untuk pengujian, dan dua tes Chrome terarah lulus.
+- Pekerjaan Terbaru memakai RPC baca-saja dalam 018. Daftar memakai maksimal lima PKB berdasarkan waktu pembuatan dan UUID, lalu membuka detail dari UUID. Uji SQL terarah dan bukti lint serta tes Chrome sebelumnya dipakai kembali.
+- Gerbang produksi dan postflight 018 lulus, termasuk KPI WIB, akses staf, penolakan anon/nonstaf, serta satu detail PKB kanonik dari daftar terbaru. Build Vite produksi lulus typecheck dan kedua flag terverifikasi aktif di bundle Cloudflare. UAT browser oleh pengguna masih terbuka. [Kontrak dashboard](database/P3_02_DASHBOARD_PKB_KPIS.md) · [Status migrasi](../supabase/MIGRATION_STATUS.md#kpi-pkb-di-dashboard--migration-018)
+
+## P3-01 · Buat PKB
+
+- Migration 016 menambah RPC create, list, dan detail PKB. Simpan membuat nomor resmi acak `PKB-XXXXXXXX`, memvalidasi kepemilikan aktif, menugaskan mekanik secara opsional, dan menyimpan audit serta hasil idempotensi dalam satu transaksi. Frontend membuka detail dari UUID respons dan dapat membuka kembali PKB dari daftar Servis. [Kontrak](database/P3_01_PKB_CREATION.md)
+- Ledger produksi cocok pada 13 versi. Backup dan restore baseline 015, dry-run 016, pemeriksaan 1.330 fingerprint pascadeploy, dan probe baca-saja untuk Owner/Admin, nonstaf, anon, serta generator lulus. Izin, kepemilikan, penugasan, audit, benturan, rollback, dan replay konkuren memakai bukti SQL lokal pada checksum 016 yang sama. [Status migrasi](../supabase/MIGRATION_STATUS.md#buat-pkb--migration-016)
+- `npm run build` dengan Node 24, typecheck, dan flag PKB aktif lulus. Rilis Cloudflare 23 November 2026 pukul 14.28 WIB menyajikan bundle dengan flag ON dan service worker yang cocok. Lint, satu unit test P3-01 dan dua tes Playwright terarah lulus sebelumnya dan dipakai kembali. Simpan transaksi PKB aktual dan buka ulang detail dari browser menjadi UAT pengguna.
 
 ## Pra-P3 · Penyempurnaan UI/UX
 
 - Dashboard Admin menampilkan aksi utama **Buat PKB**, kartu Pekerjaan Servis, dan empat kartu ringkasan. Ringkasan yang belum terhubung menampilkan status **Belum tersedia**. Kartu KPI dan statistik pelanggan memakai ukuran yang lebih ringkas.
+- Header Admin menyelaraskan **Buat PKB** dengan **Halo, Admin** dan memberi deskripsi lebar penuh di bawahnya. Fokus navigasi tetap berpindah ke area konten dengan indikator pada kontrol interaktif. Tautan **Lewati ke konten** menandai judul ketika dipakai lewat keyboard.
+- Di Buat PKB mobile, form bergulir di dalam bingkai aplikasi yang terpisah dari scroll dokumen. Perubahan posisi viewport akibat gerakan gulir tidak memicu scroll otomatis ke input. Bottom Nav disembunyikan selama keyboard terdeteksi terbuka dan kembali setelah viewport pulih atau fokus keluar dari input. Bottom Nav memakai target sentuh 44 px, padding atas 6 px, dan padding bawah 2 px atau safe area perangkat jika lebih besar.
 - Daftar katalog membuka panel model tepat di bawah baris atau kartu merek. Baris model yang dapat diedit membuka dialog Edit Model. Pada mobile, aksi Tambah Pelanggan sejajar dengan judul, opsi urutan plat tampil satu baris, dan daftar kendaraan, katalog, serta mekanik dibuat lebih rapat.
 - Hub Master Data memakai breadcrumb **Kembali ke Lainnya**. Tombol memakai warna dan outline fokus tanpa underline. Tambah Kendaraan dari daftar menggunakan kartu profil bersama untuk pelanggan yang dipilih. Tambah Merek dan Tambah Mekanik memakai bottom sheet di mobile dan modal di desktop. Bingkai tabel bersama membatasi warna hover agar sudut tetap membulat.
 - Draft PKB memakai tautan kembali yang sama dengan Detail Pelanggan dan menampilkan jumlah kendaraan dari respons daftar kepemilikan aktif. Judul Kendaraan tetap menerima fokus programatis untuk navigasi tanpa kotak fokus pada heading.
@@ -13,6 +28,10 @@
 - `npm run lint`, `npm run build` (termasuk typecheck), dan `npm run test:unit` (15 tes) lulus dengan Node 24. Dua tes Playwright terarah dengan Chrome dan Supabase mock lulus. Cakupannya kontak tunggal serta retry idempoten pada 320 px, waktu WIB serta validasi 24 jam, dan draft saat dialog pelanggan/kendaraan dibuka. Flag mekanik dinonaktifkan khusus pada run mock karena fixture belum melayani RPC mekanik.
 - Revisi kepadatan lulus lint, typecheck, build, dan enam skenario Chrome terarah dengan Supabase mock. Pengujian meliputi CTA dan ringkasan Admin, baris katalog yang dapat dibuka, izin edit katalog, filter kendaraan, tata letak tombol Pelanggan, serta overflow pada delapan viewport dari 320 hingga 1440 px. Tampilan daftar Mekanik dengan data aktual masih menunggu UAT pengguna.
 - Revisi breadcrumb, tombol, profil registrasi, dan dialog lulus lint, typecheck, build, dan enam skenario Chrome terarah dengan Supabase mock serta flag mekanik aktif. Pengujian meliputi tujuan breadcrumb, underline saat hover dan sesudah klik, radius sudut riwayat saat di-hover, profil dari respons detail pelanggan, posisi Tambah Merek dan Tambah Mekanik, dan pemulihan fokus saat dialog ditutup.
+- Revisi posisi tombol Dashboard Admin dan fokus area konten lulus lint, typecheck, build, dan satu skenario Chrome terarah dengan Supabase mock. Skenario menguji kesejajaran dan overflow di delapan lebar 320–1440 px, navigasi mobile, serta urutan fokus keyboard sesudah **Lewati ke konten**.
+- Revisi keyboard PWA lulus lint, typecheck, build, dan empat skenario Chrome. Simulasi menutup dan membuka keyboard dua kali, memeriksa posisi Bottom Nav, area catatan, pemilih jam, dan safe area. Chrome mengonfirmasi build dapat dipasang. Perilaku keyboard PWA yang terpasang di perangkat fisik masih perlu UAT.
+- Tindak lanjut khusus Buat PKB lulus lint, typecheck, build, dan lima skenario Chrome. Uji keyboard juga lulus ulang setelah ditambah pemeriksaan scroll sesudah keyboard ditutup. Cakupan meliputi geseran viewport visual, penyusutan viewport layout, pemulihan saat blur, pemilih jam, pemisahan scroll form dari dokumen, dan tinggi Bottom Nav tanpa safe area. Verifikasi pada PWA terpasang di ponsel fisik masih terbuka.
+- Penyesuaian padding Bottom Nav lulus lint, typecheck, build, dan dua skenario Chrome terarah untuk posisi nav saat simulasi keyboard dan padding pada perangkat dengan safe area.
 - UAT perangkat nyata oleh pengguna masih terbuka, terutama Escape, fokus, keyboard lunak, dan audit viewport lengkap. Tahap ini hanya mengubah frontend dan dokumentasi UI. Integrasi penyimpanan draft PKB menunggu P3-01.
 
 ## P2-03M · Master Data Mekanik
@@ -20,7 +39,8 @@
 - Master Data → Mekanik menyediakan daftar Supabase dengan pencarian, filter status, tambah, edit, dan konfirmasi penonaktifan. Owner/Admin aktif boleh membaca, menambah, dan mengedit. Penonaktifan khusus Owner. UUID kanonik dan histori penugasan tetap tersimpan. Kombinasi nama dan telepon ternormalisasi yang sama ditolak. Kontak dan spesialisasi boleh kosong.
 - `MechanicPicker` pada draft PKB memakai pencarian mekanik aktif dan menerima nol atau beberapa UUID. Penyimpanan draft dan perubahan penugasan setelah PKB dibuat tetap pada fase PKB. [Kontrak draft](contracts/CONTEXTUAL_MASTER_DATA_ADDENDUM.md#mekanik--p2-03m)
 - Migration 015 menambahkan empat RPC, spesialisasi, versi data, deduplikasi, audit, dan validasi mekanik aktif saat penugasan baru. Smoke SQL 19, konkurensi, lint, typecheck, 13 unit test, dan build telah lulus sebelum deployment. Postflight produksi memverifikasi ledger, 1.298 fingerprint, izin Owner/Admin, penolakan anon/nonstaf, dan respons daftar aktif kosong. [Status migrasi](../supabase/MIGRATION_STATUS.md#master-data-mekanik--migration-015)
-- `VITE_DJM_MECHANIC_API` aktif dan terverifikasi dari respons Vite pada `localhost:5173`. Berikutnya UAT manual oleh pengguna. P3-01 menunggu instruksi terpisah.
+- `VITE_DJM_MECHANIC_API` aktif dan terverifikasi dari respons Vite pada `localhost:5173`. Berikutnya UAT manual oleh pengguna. Integrasi penugasan PKB tersedia melalui migration 016.
+- Aksi **Aktifkan kembali** tersedia untuk Owner pada mekanik nonaktif. Migration 017, backup dan restore, dry-run, ledger, serta postflight izin lulus. Uji SQL lokal mencakup versi, retry, audit, histori dan penugasan pada PKB. Lint, typecheck, tiga tes Chrome terarah termasuk lebar 320/1280 px, dan build Vite produksi lulus. Cloudflare terverifikasi menyajikan flag aktif. UAT transaksi produksi dapat dilakukan saat Owner benar-benar perlu mengaktifkan mekanik. [Status migration 017](../supabase/MIGRATION_STATUS.md#aktifkan-kembali-mekanik--migration-017)
 
 ## P2-03 · Revisi final
 

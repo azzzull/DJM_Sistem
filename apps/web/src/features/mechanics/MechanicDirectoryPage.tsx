@@ -20,7 +20,14 @@ const statuses = [
   { value: 'inactive', label: 'Nonaktif' },
 ]
 
-type Editor = { action: 'create' } | { action: 'update' | 'deactivate'; mechanic: Mechanic }
+type Editor = { action: 'create' } | { action: 'update' | 'deactivate' | 'reactivate'; mechanic: Mechanic }
+
+const mechanicActions = {
+  create: { title: 'Tambah Mekanik', submit: 'Simpan', result: 'ditambahkan' },
+  update: { title: 'Edit Mekanik', submit: 'Simpan', result: 'diperbarui' },
+  deactivate: { title: 'Nonaktifkan Mekanik', submit: 'Nonaktifkan', result: 'dinonaktifkan' },
+  reactivate: { title: 'Aktifkan Kembali Mekanik', submit: 'Aktifkan kembali', result: 'diaktifkan kembali' },
+}
 
 function MechanicStatus({ active }: { active: boolean }) {
   return <StatusBadge tone={active ? 'green' : 'neutral'}>{active ? 'Aktif' : 'Nonaktif'}</StatusBadge>
@@ -31,6 +38,8 @@ function MechanicDialog({ api, editor, onDismiss, onSaved }: {
 }) {
   const record = editor.action === 'create' ? null : editor.mechanic
   const deactivating = editor.action === 'deactivate'
+  const changingStatus = deactivating || editor.action === 'reactivate'
+  const labels = mechanicActions[editor.action]
   const [draft, setDraft] = useState<MechanicDraft>({
     name: record?.name ?? '', phone: record?.phone ?? '', specialization: record?.specialization ?? '',
   })
@@ -41,7 +50,6 @@ function MechanicDialog({ api, editor, onDismiss, onSaved }: {
   const nameInput = useRef<HTMLInputElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const command = useCommand()
-  const labels = { create: 'Tambah Mekanik', update: 'Edit Mekanik', deactivate: 'Nonaktifkan Mekanik' }
 
   function change(field: keyof MechanicDraft, value: string) {
     setDraft((previous) => ({ ...previous, [field]: value }))
@@ -50,7 +58,9 @@ function MechanicDialog({ api, editor, onDismiss, onSaved }: {
   }
 
   async function save(signal: AbortSignal) {
-    if (editor.action === 'deactivate') return api.deactivate(editor.mechanic, signal)
+    if (editor.action === 'deactivate' || editor.action === 'reactivate') {
+      return api.setActive(editor.mechanic, editor.action === 'reactivate', signal)
+    }
     const input = { ...draft, name: draft.name.trim(), specialization: draft.specialization.trim() }
     if (editor.action === 'update') return api.update(editor.mechanic, input, signal)
     const fingerprint = JSON.stringify(input)
@@ -60,18 +70,18 @@ function MechanicDialog({ api, editor, onDismiss, onSaved }: {
     return api.create(input, createRequest.current.key, signal)
   }
 
-  return <DialogShell open title={labels[editor.action]} onDismiss={onDismiss} layout={editor.action === 'create' ? 'compact' : 'popup'}
-    initialFocusRef={deactivating ? cancel : nameInput} allowClose={() => !command.pending}
+  return <DialogShell open title={labels.title} onDismiss={onDismiss} layout={editor.action === 'create' ? 'compact' : 'popup'}
+    initialFocusRef={changingStatus ? cancel : nameInput} allowClose={() => !command.pending}
     footer={<>
       <Button ref={cancel} variant="ghost" onClick={onDismiss} disabled={command.pending}>Batal</Button>
       <Button type="submit" form={form} disabled={command.pending}>
-        {command.pending ? 'Memproses…' : deactivating ? 'Nonaktifkan' : 'Simpan'}
+        {command.pending ? 'Memproses…' : labels.submit}
       </Button>
     </>}>
     <form id={form} className="grid min-w-0 gap-3" aria-busy={command.pending} onSubmit={(event) => {
       event.preventDefault()
       setError('')
-      if (!deactivating && !draft.name.trim()) {
+      if (!changingStatus && !draft.name.trim()) {
         setNameError('Nama mekanik wajib diisi.')
         nameInput.current?.focus()
         return
@@ -79,11 +89,12 @@ function MechanicDialog({ api, editor, onDismiss, onSaved }: {
       const dialog = event.currentTarget.closest('dialog')
       void command.execute(save, ({ name }) => {
         dialog?.close()
-        onSaved(`${name} berhasil ${editor.action === 'create' ? 'ditambahkan' : deactivating ? 'dinonaktifkan' : 'diperbarui'}.`)
+        onSaved(`${name} berhasil ${labels.result}.`)
       }, (failure) => setError(mechanicWriteError(failure)))
     }}>
-      {deactivating ? <p className="wrap-anywhere"><strong>{record?.name}</strong> akan hilang dari pilihan penugasan baru.
-        Riwayat penugasan tetap tersimpan.</p> : <>
+      {changingStatus ? <p className="wrap-anywhere"><strong>{record?.name}</strong>{deactivating
+        ? ' akan hilang dari pilihan penugasan baru. Riwayat penugasan tetap tersimpan.'
+        : ' bisa dipilih lagi untuk penugasan di PKB.'}</p> : <>
         <FormField label="Nama mekanik" required error={nameError}>
           {(props) => <Input {...props} ref={nameInput} required maxLength={120} readOnly={command.pending}
             value={draft.name} onChange={(event) => change('name', event.target.value)} />}
@@ -103,7 +114,7 @@ function MechanicDialog({ api, editor, onDismiss, onSaved }: {
 }
 
 export function MechanicDirectoryPage() {
-  const { api, canDeactivate } = useMechanicManagement()
+  const { api, canDeactivate, canReactivate } = useMechanicManagement()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<MechanicStatusFilter>('all')
   const [offset, setOffset] = useState(0)
@@ -136,6 +147,8 @@ export function MechanicDirectoryPage() {
       </Button>
       {canDeactivate && mechanic.active && <Button variant="text" className={buttonClass} aria-label={`Nonaktifkan ${identity}`}
         onClick={() => openEditor({ action: 'deactivate', mechanic })}>{compact ? <CircleMinus size={16} aria-hidden="true" /> : 'Nonaktifkan'}</Button>}
+      {canReactivate && !mechanic.active && <Button variant="text" aria-label={`Aktifkan kembali ${identity}`}
+        onClick={() => openEditor({ action: 'reactivate', mechanic })}>{mechanicActions.reactivate.submit}</Button>}
     </div>
   }
 

@@ -6,6 +6,35 @@ import { candidatesAreClear, emptyVehicleDraft, validateVehicleDraft } from '../
 import type { VehicleCandidate } from '../../src/features/pkb/vehicleRegistration.ts'
 import { customerContactDraft, customerPrefill, normalizeCustomerPhone, sameCustomerPhone, validateCustomer } from '../../src/features/pkb/contextualApi.ts'
 import { dateTimeInZone, formatDateTime, withClockTime, workshopTimeZone } from '../../src/shared/ui/dateTime.ts'
+import { readPkbDraft } from '../../src/features/pkb/pkbDraft.ts'
+
+test('P3-01 mengubah check-in WIB menjadi instant yang sama dan menjaga isian opsional', () => {
+  const customer = '01600000-0000-4000-a000-000000000011'
+  const vehicle = '01600000-0000-4000-a000-000000000021'
+  const form = new FormData()
+  form.set('checked_in_at', '2026-11-23T09:30')
+  form.set('odometer_km', '0')
+  form.set('complaint', ' Bunyi roda ')
+  form.set('handover_requested', 'on')
+  const parsed = readPkbDraft(form, customer, vehicle, [])
+  assert.ok('draft' in parsed)
+  assert.equal(new Date(parsed.draft.checkedInAt).toISOString(), '2026-11-23T02:30:00.000Z')
+  assert.equal(parsed.draft.odometerKm, 0)
+  assert.equal(parsed.draft.complaint, 'Bunyi roda')
+  assert.equal(parsed.draft.handoverRequested, true)
+  form.delete('odometer_km')
+  const optional = readPkbDraft(form, customer, vehicle, [])
+  assert.ok('draft' in optional)
+  assert.equal(optional.draft.odometerKm, null)
+  for (const badTime of ['2026-02-30T09:30', '2026-11-23T24:30', '2026-11-23T09:30Z']) {
+    form.set('checked_in_at', badTime)
+    assert.ok('error' in readPkbDraft(form, customer, vehicle, []))
+  }
+  form.set('checked_in_at', '2026-11-23T09:30')
+  form.set('odometer_km', '-1')
+  assert.ok('error' in readPkbDraft(form, customer, vehicle, []))
+  assert.ok('error' in readPkbDraft(form, customer, '', []))
+})
 
 const customerA = { id: 'a', name: 'Pelanggan A' }
 const customerB = { id: 'b', name: 'Pelanggan B' }

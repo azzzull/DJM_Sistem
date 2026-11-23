@@ -9,6 +9,9 @@ import { EmptyState } from '../../shared/ui/feedback'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Button, ButtonLink, Card, FormField, Input, MetricCard, StatusBadge } from '../../shared/ui/primitives'
 import { SelectField } from '../../shared/ui/SelectField'
+import { PkbList } from '../pkb/PkbList'
+import { pkbApiEnabled } from '../pkb/pkbApi'
+import type { PkbStatus } from '../pkb/pkbApi'
 
 type ModuleSection = Exclude<Section, 'home' | 'more'>
 
@@ -20,7 +23,13 @@ const modules = {
   reports: { title: 'Laporan Bengkel', description: 'Ringkasan operasional untuk pemilik bengkel.', listTitle: 'Ringkasan laporan' },
 } satisfies Record<ModuleSection, { title: string; description: string; listTitle: string }>
 
-const serviceFilters = ['Semua', 'Sedang dikerjakan', 'Menunggu estimasi', 'Siap diambil', 'Menunggu sparepart']
+const serviceFilters: { label: string; status: PkbStatus | '' }[] = [
+  { label: 'Semua', status: '' },
+  { label: 'Sedang dikerjakan', status: 'in_progress' },
+  { label: 'Menunggu estimasi', status: 'diagnosing' },
+  { label: 'Siap diambil', status: 'ready_for_pickup' },
+  { label: 'Menunggu sparepart', status: 'waiting_parts' },
+]
 const metrics: Partial<Record<ModuleSection, { title: string; icon: LucideIcon }[]>> = {
   stock: [{ title: 'Produk aktif', icon: Boxes }, { title: 'Perlu restock', icon: Bell }],
   approvals: [{ title: 'Kwitansi', icon: Receipt }, { title: 'Stock opname', icon: ClipboardList }],
@@ -69,12 +78,12 @@ function StockFilter({ open, onDismiss, filter, onApply }: {
 export default function ModulePage({ section }: { section: ModuleSection }) {
   const { title, description, listTitle } = modules[section]
   const [query, setQuery] = useState('')
-  const [serviceFilter, setServiceFilter] = useState(serviceFilters[0])
+  const [serviceFilter, setServiceFilter] = useState<PkbStatus | ''>('')
   const [stockFilter, setStockFilter] = useState('all')
   const [showFilter, setShowFilter] = useState(false)
   const searchable = section === 'stock' || section === 'service'
   const searchLabel = section === 'stock' ? 'Cari part atau kode rak' : 'Cari plat, pelanggan, atau nomor PKB'
-  const filtered = Boolean(query.trim()) || serviceFilter !== serviceFilters[0] || stockFilter !== 'all'
+  const filtered = Boolean(query.trim()) || Boolean(serviceFilter) || stockFilter !== 'all'
 
   return (
     <>
@@ -103,9 +112,9 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
       )}
       {section === 'service' && (
         <div className="filters" role="group" aria-label="Status pekerjaan">
-          {serviceFilters.map((filter) => (
-            <Button key={filter} className="filter" variant="ghost" aria-pressed={serviceFilter === filter} onClick={() => setServiceFilter(filter)}>
-              {filter}
+          {serviceFilters.map(({ label, status }) => (
+            <Button key={label} className="filter" variant="ghost" aria-pressed={serviceFilter === status} onClick={() => setServiceFilter(status)}>
+              {label}
             </Button>
           ))}
         </div>
@@ -115,11 +124,13 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
           <h2>{listTitle}</h2>
           {stockFilter !== 'all' && <StatusBadge tone="red">{stockFilters.find(({ value }) => value === stockFilter)?.label}</StatusBadge>}
         </div>
-        <EmptyState
+        {section === 'service' && pkbApiEnabled() ? (
+          <PkbList key={JSON.stringify([query.trim(), serviceFilter])} query={query.trim()} status={serviceFilter} />
+        ) : <EmptyState
           icon={sections[section].icon}
           title={filtered ? 'Pratinjau filter' : 'Data operasional belum tersedia'}
           description={filtered ? 'Hasil pencarian dan filter akan tampil setelah data tersedia.' : undefined}
-        />
+        />}
       </Card>
       {section === 'cashier' && (
         <Card className="card-spaced">

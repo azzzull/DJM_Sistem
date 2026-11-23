@@ -11,11 +11,12 @@ import { EmptyState, ErrorState, LoadingState } from '../shared/ui/feedback'
 import { PageHeader } from '../shared/ui/PageHeader'
 import { ButtonLink, Card } from '../shared/ui/primitives'
 import { AppShell } from './AppShell'
-import { masterPath, pkbPath, sections } from './navigation'
+import { masterPath, pkbIdPattern, pkbPath, sections } from './navigation'
 import type { Section } from './navigation'
 
 const ModulePage = lazy(() => import('../features/operations/ModulePage'))
 const PkbPage = lazy(() => import('../features/pkb/PkbPage'))
+const PkbDetailPage = lazy(() => import('../features/pkb/PkbDetailPage'))
 const MasterDataPage = lazy(() => import('../features/master-data/MasterDataPage').then(({ MasterDataPage }) => ({ default: MasterDataPage })))
 
 class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -51,13 +52,16 @@ function OperationalRoutes() {
   const { pathname } = useLocation()
   const path = pathname.replace(/\/+$/, '') || '/'
   const creatingPkb = path === pkbPath || path === '/servis/buat-pkb'
+  const serviceId = path.startsWith('/servis/') ? path.slice('/servis/'.length).toLowerCase() : ''
+  const readingPkb = pkbIdPattern.test(serviceId)
   const masterData = path === masterPath || path.startsWith(`${masterPath}/`)
-  const section = creatingPkb ? 'service' : masterData ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
+  const section = creatingPkb || readingPkb ? 'service' : masterData ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
   if (!staff) return <AuthStatus />
 
   const ownerOnly = section === 'approvals' || section === 'reports'
   const activeSection = ownerOnly && staff.role !== 'owner' ? undefined : section
   const page = creatingPkb ? <PkbPage />
+    : readingPkb ? <PkbDetailPage id={serviceId} />
     : masterData ? <MasterDataPage path={path} />
     : section === 'home' ? <Dashboard role={staff.role} />
     : section === 'more' ? <MorePage role={staff.role} />

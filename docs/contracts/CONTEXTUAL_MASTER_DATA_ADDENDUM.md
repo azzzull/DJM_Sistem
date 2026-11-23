@@ -10,6 +10,12 @@ Pilihan kendaraan dititipkan pada draft menunjukkan niat membuat serah terima. S
 
 Satu PKB mendukung beberapa mekanik melalui `djm.mechanic_assignments`. Indeks baseline membatasi satu penugasan aktif per pasangan PKB dan mekanik. Draft boleh kosong atau menyimpan beberapa UUID `mechanic_id` dari `djm_list_mechanics` dengan status `active`. Simpan PKB harus memvalidasi mekanik aktif dalam transaksi yang sama. Migration 015 menjaga aturan ini pada tabel penugasan dan mempertahankan histori saat mekanik dinonaktifkan. Penyimpanan draft ke server dan perubahan penugasan setelah PKB dibuat menunggu fase PKB.
 
+### Aktifkan kembali mekanik
+
+Owner aktif dapat memilih **Aktifkan kembali** pada baris mekanik nonaktif. Migration 017 menambahkan `public.djm_reactivate_mechanic(p_mechanic_id uuid, p_expected_version integer)`. RPC mengunci baris, memeriksa versi saat status masih nonaktif, mengubah status ke aktif, menambah versi, dan mencatat audit dalam satu transaksi. Jika status sudah aktif, RPC mengembalikan data yang tersimpan tanpa audit tambahan. UUID dan penugasan sebelumnya tetap terhubung. Mekanik kembali tersedia pada daftar aktif dan dapat dipilih pada PKB.
+
+Aktifkan flag build `VITE_DJM_MECHANIC_REACTIVATION_API` setelah RPC 017 diverifikasi di target yang sama. [Status migration 017](../../supabase/MIGRATION_STATUS.md#aktifkan-kembali-mekanik--migration-017)
+
 ## Kontrak untuk review
 
 Kandidat serta registrasi kendaraan ditindaklanjuti melalui [kontrak P2-03](../database/P2_03_VEHICLE_REGISTRATION_MANAGEMENT.md). VehiclePicker memuat ulang daftar kepemilikan aktif sebelum menampilkan kendaraan yang UUID-nya dipilih dari respons registrasi atau hasil kandidat kuat.

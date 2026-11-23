@@ -17,6 +17,7 @@ export const mechanicPageSize = 20
 export const mechanicMaxOffset = 10_000
 
 declare const __DJM_MECHANIC_API_ENABLED__: boolean
+declare const __DJM_MECHANIC_REACTIVATION_API_ENABLED__: boolean
 
 export function mechanicManagementEnabled() {
   return __DJM_MECHANIC_API_ENABLED__
@@ -76,11 +77,12 @@ function createMechanicApi(token: string) {
       if (response.id !== mechanic.id || response.active !== mechanic.active) throw new Error('Perubahan belum terkonfirmasi.')
       return response
     },
-    async deactivate(mechanic: Mechanic, signal: AbortSignal) {
-      const response = parseMechanic(await rpc('djm_deactivate_mechanic', {
+    async setActive(mechanic: Mechanic, active: boolean, signal: AbortSignal) {
+      const name = active ? 'djm_reactivate_mechanic' : 'djm_deactivate_mechanic'
+      const response = parseMechanic(await rpc(name, {
         p_mechanic_id: mechanic.id, p_expected_version: mechanic.version,
       }, signal))
-      if (response.id !== mechanic.id || response.active) throw new Error('Penonaktifan belum terkonfirmasi.')
+      if (response.id !== mechanic.id || response.active !== active) throw new Error('Status mekanik belum terkonfirmasi.')
       return response
     },
   }
@@ -93,7 +95,8 @@ export function useMechanicManagement() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
   const api = useMemo(() => token && mechanicManagementEnabled() ? createMechanicApi(token) : null, [token])
-  return { api, canDeactivate: state.status === 'authenticated' && state.staff.role === 'owner' }
+  const isOwner = state.status === 'authenticated' && state.staff.role === 'owner'
+  return { api, canDeactivate: isOwner, canReactivate: isOwner && __DJM_MECHANIC_REACTIVATION_API_ENABLED__ }
 }
 
 export function mechanicWriteError(error: unknown) {
