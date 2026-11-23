@@ -41,8 +41,17 @@ test.describe('P3-01 dengan flag PKB aktif', () => {
     const requests: Record<string, unknown>[] = []
     let finishFirst = () => {}
     const holdFirst = new Promise<void>((resolve) => { finishFirst = resolve })
+    const profile = { ...customer, phone: '+6281223000011', whatsapp_phone: '+6281223000012',
+      address: 'Alamat Pelanggan QA', note: null, row_version: 1 }
     await stubSupabase(context, {
-      customer: () => ({ status: 200, json: { items: [customer] } }),
+      customer(rpc, args) {
+        if (rpc === 'djm_search_customers') return { status: 200, json: { items: [
+          { id: customer.id, name: customer.name, phone: null },
+        ] } }
+        expect(rpc).toBe('djm_get_customer_detail')
+        expect(args).toEqual({ p_customer_id: customer.id })
+        return { status: 200, json: profile }
+      },
       vehicles: () => ({ status: 200, json: [firstVehicle] }),
       vehicleRegistry: vehicleDetail,
       mechanics: () => ({ status: 200, json: { items: mechanics, total: mechanics.length } }),
@@ -64,25 +73,29 @@ test.describe('P3-01 dengan flag PKB aktif', () => {
         if (rpc === 'djm_get_service_order') {
           expect(args.p_pkb_id).toBe(id)
           return { status: 200, json: { ...summary, odometer_km: 42000, complaint: 'Bunyi roda', note: 'Dongkrak dititipkan',
-            created_by_name: 'Admin Uji', entrusted_items: [], mechanics: mechanics.map(({ name }) => name) } }
+            customer_id: customer.id, created_by_name: 'Admin Uji', entrusted_items: [], mechanics: mechanics.map(({ name }) => name),
+            mechanic_ids: mechanics.map(({ mechanic_id }) => mechanic_id), assignment_version: 1 } }
         }
         return { status: 200, json: { items: [summary], total: 1 } }
       },
     })
     await login(page, accounts.admin, '/servis/baru')
     await chooseCustomerAndVehicle(page)
+    const customerCard = page.locator('.customer-profile')
+    await expect(customerCard.getByText('Tel. +6281223000011')).toBeVisible()
+    await expect(customerCard.getByText('WA +6281223000012')).toBeVisible()
+    await expect(customerCard.getByText(profile.address)).toBeVisible()
     await page.getByLabel('Kilometer masuk').fill('42000')
     await page.getByLabel('Keluhan pelanggan').fill('Bunyi roda')
     await page.getByLabel('Catatan tambahan').fill('Dongkrak dititipkan')
     await page.getByLabel('Kendaraan dititipkan').check()
-    const mechanic = page.getByRole('combobox', { name: 'Mekanik' })
-    await mechanic.press('Enter')
+    for (const { name } of mechanics) {
+      const card = page.getByRole('checkbox', { name, exact: true })
+      await card.check()
+      await card.press('Enter')
+    }
     expect(requests).toHaveLength(0)
     await expect(page.getByRole('button', { name: 'Simpan PKB' })).toBeEnabled()
-    for (const { name } of mechanics) {
-      await mechanic.fill(name)
-      await page.getByRole('option', { name }).click()
-    }
     await page.getByRole('button', { name: 'Simpan PKB' }).click()
     try {
       await expect.poll(() => requests.length).toBe(1)
@@ -99,7 +112,9 @@ test.describe('P3-01 dengan flag PKB aktif', () => {
     await expect(page).toHaveURL(`/servis/${id}`)
     await expect(page.getByRole('heading', { name: summary.order_number })).toBeVisible()
     await expect(page.getByText('23 Nov 2026, 09:30 WIB')).toBeVisible()
-    await expect(page.getByText('P3 Mekanik A, P3 Mekanik B')).toBeVisible()
+    const assignments = page.getByRole('list', { name: 'Penugasan mekanik' })
+    for (const { name } of mechanics) await expect(assignments.getByText(name, { exact: true })).toBeVisible()
+    await expect(customerCard.getByText('WA +6281223000012')).toBeVisible()
     await page.getByRole('link', { name: 'Kembali ke Servis' }).click()
     await page.getByRole('link', { name: `Buka ${summary.order_number}` }).click()
     await page.reload()

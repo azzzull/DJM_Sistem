@@ -7,6 +7,7 @@ export type MechanicOption = {
   name: string
   phone: string | null
   specialization: string | null
+  active?: boolean
 }
 
 export type Mechanic = MechanicOption & { active: boolean; version: number }
@@ -48,13 +49,13 @@ function createMechanicApi(token: string) {
     return data
   }
 
-  async function list(query: string, status: MechanicStatusFilter, offset: number, signal: AbortSignal) {
+  async function list(query: string, status: MechanicStatusFilter, offset: number, signal: AbortSignal, limit = mechanicPageSize) {
     const data = await rpc('djm_list_mechanics', {
-      p_query: query, p_status: status, p_limit: mechanicPageSize, p_offset: offset,
+      p_query: query, p_status: status, p_limit: limit, p_offset: offset,
     }, signal)
     if (!data || typeof data !== 'object') throw new Error('Daftar mekanik tidak valid.')
     const { items, total } = data as Record<string, unknown>
-    if (!Array.isArray(items) || typeof total !== 'number' || !Number.isSafeInteger(total) || total < items.length) {
+    if (!Array.isArray(items) || items.length > limit || typeof total !== 'number' || !Number.isSafeInteger(total) || total < items.length) {
       throw new Error('Daftar mekanik tidak valid.')
     }
     return { items: items.map(parseMechanic), total }
@@ -62,10 +63,23 @@ function createMechanicApi(token: string) {
 
   return {
     list,
-    async searchActive(query: string, signal: AbortSignal) {
-      const { items, total } = await list(query, 'active', 0, signal)
-      if (items.some(({ active }) => !active)) throw new Error('Daftar mekanik aktif tidak valid.')
-      return { items, total }
+    async listActive(signal: AbortSignal) {
+      const limit = 50
+      const active = new Map<string, Mechanic>()
+      let total: number | undefined
+      for (let offset = 0; offset <= mechanicMaxOffset; offset += limit) {
+        const page = await list('', 'active', offset, signal, limit)
+        total ??= page.total
+        if (page.total !== total || page.items.length !== Math.min(limit, total - offset)) {
+          throw new Error('Daftar mekanik aktif berubah saat dimuat.')
+        }
+        for (const item of page.items) {
+          if (!item.active || active.has(item.id)) throw new Error('Daftar mekanik aktif tidak valid.')
+          active.set(item.id, item)
+        }
+        if (active.size === total) return [...active.values()]
+      }
+      throw new Error('Seluruh mekanik aktif belum dapat dimuat.')
     },
     async create(draft: MechanicDraft, key: string, signal: AbortSignal) {
       return parseMechanic(await rpc('djm_create_mechanic', { ...fields(draft), p_request_key: key }, signal))
@@ -89,7 +103,7 @@ function createMechanicApi(token: string) {
 }
 
 export type MechanicApi = ReturnType<typeof createMechanicApi>
-export type SearchActiveMechanics = (query: string, signal: AbortSignal) => Promise<{ items: MechanicOption[]; total: number }>
+export type LoadActiveMechanics = (signal: AbortSignal) => Promise<MechanicOption[]>
 
 export function useMechanicManagement() {
   const { state } = useAuth()

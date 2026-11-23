@@ -17,6 +17,7 @@
 | Revisi final P2-03 | [Kontrak revisi](database/P2_03_VEHICLE_MANAGEMENT_REVISION.md) | Simpan satu aksi, resolusi duplikasi, perubahan identitas, katalog, dan migration 013 |
 | P3-01 Buat PKB | [Kontrak dan gerbang produksi](database/P3_01_PKB_CREATION.md) | Simpan atomik, daftar/detail, dan migration 016 produksi |
 | P3-02 KPI PKB | [Kontrak Dashboard](database/P3_02_DASHBOARD_PKB_KPIS.md) | Agregasi per role dan Pekerjaan Terbaru lewat migration 018 |
+| P3-02B Pengelolaan PKB | [Kontrak pengelolaan](database/P3_02B_PKB_MANAGEMENT.md) | Penugasan pascapembuatan dan transisi status yang tersedia |
 | Shared Management UI | [Panduan komponen](uiux/SHARED_MANAGEMENT_UI.md) | Pola hub, daftar responsif, dan detail |
 | UI reference v1.2 | `docs/uiux/DJM_Prototype_v1.2_REFERENCE.html` | Visual demo dummy, **tidak** dijadikan backend logic |
 | UI handoff v1.1 | `docs/uiux/CODEX_IMPLEMENTATION_BRIEF_v1.1.md` | Aturan interaksi dan CSS reusable |

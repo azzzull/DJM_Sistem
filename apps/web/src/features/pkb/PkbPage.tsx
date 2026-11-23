@@ -109,7 +109,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
           onKeyDown={(event) => {
             const field = event.target
             if (event.key === 'Enter' && field instanceof HTMLInputElement &&
-              (event.nativeEvent.isComposing || field.getAttribute('role') === 'combobox' || field.closest('dialog, [popover]'))) {
+              (event.nativeEvent.isComposing || field.name === 'mechanic_id' || field.getAttribute('role') === 'combobox' || field.closest('dialog, [popover]'))) {
               event.preventDefault()
             }
           }}>
@@ -133,7 +133,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
           </Card>
           <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-6" inert={locked}>
             <h2 className="font-bold">Penugasan</h2>
-            <MechanicPicker key={mechanicRevision} search={mechanics?.searchActive} value={selectedMechanics} onChange={setSelectedMechanics} />
+            <MechanicPicker key={mechanicRevision} load={mechanics?.listActive} value={selectedMechanics} onChange={setSelectedMechanics} />
             <FormField label="Catatan tambahan">
               {(props) => <textarea {...props} className="field-control" name="note" rows={2} />}
             </FormField>

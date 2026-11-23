@@ -162,7 +162,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (options.pkb && /^\/rest\/v1\/rpc\/djm_(create_service_order|get_service_order|list_pkb|get_dashboard_pkb_kpis|list_recent_pkb)$/.test(url.pathname)) {
+    if (options.pkb && /^\/rest\/v1\/rpc\/djm_(create_service_order|get_service_order|list_pkb|get_dashboard_pkb_kpis|list_recent_pkb|set_pkb_mechanics|transition_pkb_status)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('PKB RPC called without authorized staff')

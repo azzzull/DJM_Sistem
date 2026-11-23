@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
 import { pkbIdPattern } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
+import type { MechanicOption } from '../mechanics/mechanicApi'
 import type { PkbDraft } from './pkbDraft'
 
 declare const __DJM_PKB_API_ENABLED__: boolean
@@ -108,8 +109,44 @@ function publicApi(token: string) {
         (typeof odometerKm !== 'number' || !Number.isSafeInteger(odometerKm) || odometerKm < 0))) {
         throw new Error('Detail PKB tidak valid.')
       }
+      const mechanics = strings(row.mechanics)
+      let assignment: { version: number; mechanics: MechanicOption[] } | null = null
+      if (row.assignment_version !== undefined || row.mechanic_ids !== undefined) {
+        const version = count(row.assignment_version)
+        const ids = strings(row.mechanic_ids)
+        if (!version || ids.length !== mechanics.length || new Set(ids).size !== ids.length) {
+          throw new Error('Penugasan PKB tidak valid.')
+        }
+        const details = row.mechanic_details === undefined ? null : record(row.mechanic_details)
+        assignment = { version, mechanics: mechanics.map((name, index) => {
+          const id = uuid(ids[index])
+          if (!details) return { id, name, phone: null, specialization: null }
+          const detail = record(details[id])
+          if (typeof detail.is_active !== 'boolean') throw new Error('Status mekanik tidak valid.')
+          return { id, name, phone: nullableText(detail.phone), specialization: nullableText(detail.specialization), active: detail.is_active }
+        }) }
+      }
       return { ...base, odometerKm, complaint: text(row.complaint), note: nullableText(row.note),
-        entrustedItems: strings(row.entrusted_items), mechanics: strings(row.mechanics), creator: nullableText(row.created_by_name) }
+        customerId: row.customer_id === undefined ? null : uuid(row.customer_id),
+        entrustedItems: strings(row.entrusted_items), mechanics, assignment, creator: nullableText(row.created_by_name) }
+    },
+    async setMechanics(id: string, version: number, mechanicIds: string[], signal: AbortSignal) {
+      const row = record(await rpc('djm_set_pkb_mechanics', {
+        p_pkb_id: id, p_expected_version: version, p_mechanic_ids: mechanicIds,
+      }, signal))
+      const ids = strings(row.mechanic_ids).map(uuid)
+      const confirmedIds = new Set(ids)
+      if (uuid(row.pkb_id) !== id || (row.assignment_version !== version && row.assignment_version !== version + 1) ||
+        ids.length !== mechanicIds.length || confirmedIds.size !== ids.length ||
+        !mechanicIds.every((mechanicId) => confirmedIds.has(mechanicId))) {
+        throw new Error('Penugasan PKB belum terkonfirmasi.')
+      }
+    },
+    async startDiagnosis(id: string, signal: AbortSignal) {
+      const row = record(await rpc('djm_transition_pkb_status', {
+        p_pkb_id: id, p_expected_status: 'received', p_next_status: 'diagnosing',
+      }, signal))
+      if (uuid(row.pkb_id) !== id || row.status !== 'diagnosing') throw new Error('Status PKB belum terkonfirmasi.')
     },
     async list(query: string, status: PkbStatus | '', limit: number, offset: number, signal: AbortSignal) {
       const row = record(await rpc('djm_list_pkb', { p_query: query, p_status: status, p_limit: limit, p_offset: offset }, signal))
@@ -119,6 +156,9 @@ function publicApi(token: string) {
     },
   }
 }
+
+export type PkbApi = ReturnType<typeof publicApi>
+export type PkbDetail = Awaited<ReturnType<PkbApi['detail']>>
 
 export function pkbApiEnabled() { return __DJM_PKB_API_ENABLED__ }
 
