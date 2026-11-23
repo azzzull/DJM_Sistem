@@ -7,7 +7,7 @@ const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ')
 const foldName = (name: string) => cleanName(name).toLocaleLowerCase('id-ID')
 
 export function CreatableCombobox({ label, options, value, onSelect, onCreate, createLabel, nameLabel,
-  focusOnMount, disabled, pending, error, placeholder, required, optional, fieldError }: {
+  focusOnMount, disabled, pending, error, placeholder, required, fieldError }: {
   label: string
   options: readonly ComboOption[]
   value: string
@@ -21,7 +21,6 @@ export function CreatableCombobox({ label, options, value, onSelect, onCreate, c
   error?: string
   placeholder?: string
   required?: boolean
-  optional?: boolean
   fieldError?: string
 }) {
   const [query, setQuery] = useState<string | null>(null)
@@ -53,7 +52,7 @@ export function CreatableCombobox({ label, options, value, onSelect, onCreate, c
 
   return (
     <div className="grid min-w-0 gap-2">
-      <FormField label={label} required={required} optional={optional} error={fieldError} labelAction={!creating && (
+      <FormField label={label} required={required} error={fieldError} labelAction={!creating && (
         <Button variant="text" className="field-action" disabled={!onCreate || disabled || pending}
           onClick={() => setDraft(isNew ? name : '')}>{createLabel}</Button>
       )}>

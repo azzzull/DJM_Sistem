@@ -26,6 +26,9 @@
     text-wrap: balance;
   }
 
+  .page-back-link { margin-block: -0.5rem 0.5rem; min-block-size: 2.75rem; }
+  .dashboard-create { margin-inline-start: auto; }
+
   .subheading { color: var(--color-muted); font-size: 0.8125rem; line-height: 1.6; }
 
   .button {
@@ -39,6 +42,7 @@
     border: 1px solid transparent;
     border-radius: 0.6875rem;
     text-align: center;
+    text-decoration: none;
     font-size: 0.75rem;
     font-weight: 700;
     line-height: 1.3;
@@ -79,8 +83,12 @@
   }
   .customer-profile-details { flex: 1 1 11rem; min-inline-size: 0; overflow-wrap: anywhere; }
   .vehicle-selection-title { scroll-margin-block: 0.75rem; }
+  .vehicle-selection-title:focus-visible { outline: none; }
 
-  .button--text:hover { text-decoration: underline; }
+  @media (hover: hover) {
+    .button--text:hover:not(:disabled) { background: var(--color-red-surface); color: var(--color-action-hover); }
+  }
+  .button--text:active:not(:disabled) { background: var(--color-red-surface); box-shadow: inset 0 0 0 1px var(--color-line); }
 
   .icon-button {
     flex: none;
@@ -127,11 +135,11 @@
   .metrics, .dashboard-columns, .stack { display: grid; gap: 1rem; }
   .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-block-end: 1.375rem; }
   .metrics--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .metric { padding: 1.375rem; min-block-size: 8.4375rem; }
+  .metric { padding: 0.75rem 0.875rem; }
   .metric-label { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; font-weight: 600; }
   .metric-label, .metric-note { color: var(--color-muted); font-size: 0.75rem; }
   .metric-label svg { flex: none; color: #828794; }
-  .metric-value { margin-block-start: 1.125rem; font-size: 1.8125rem; line-height: 1.2; font-weight: 760; }
+  .metric-value { margin-block-start: 0.375rem; font-size: 1.375rem; line-height: 1.15; font-weight: 760; }
   .metric-note { font-size: 0.6875rem; }
 
   .dashboard-columns {
@@ -297,10 +305,57 @@
   .dialog-shell--form .dialog-header { border-block-end: 1px solid var(--color-line); }
   .dialog-shell--form .dialog-footer { border-block-start: 1px solid var(--color-line); align-items: center; }
   .dialog-scroll-body { overflow: auto; overscroll-behavior: contain; scroll-padding-block: 0.875rem; }
+  .dialog-shell--compact .dialog-panel { inline-size: min(30rem, 100%); }
 
-  .select-trigger { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; text-align: start; }
-  .select-trigger > span { min-inline-size: 0; }
-  .select-trigger > svg { flex: none; color: var(--color-muted); }
+  .date-time-popover {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    inline-size: min(21rem, calc(100% - 2rem));
+    max-block-size: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 1rem);
+    padding: 0.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+    box-shadow: 0 16px 50px rgb(20 25 32 / 16%);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .date-time-popover:popover-open, .date-time-panel { display: grid; gap: 0.5rem; }
+  .date-time-panel .rdp-root {
+    --rdp-accent-color: var(--color-action);
+    --rdp-accent-background-color: var(--color-red-surface);
+    --rdp-day-width: auto;
+    --rdp-day-height: 2.5rem;
+    --rdp-day_button-width: 100%;
+    --rdp-day_button-height: 2.5rem;
+    --rdp-day_button-border-radius: 0.5rem;
+    --rdp-selected-border: 2px solid var(--color-action);
+  }
+  .date-time-panel .rdp-months { display: block; max-inline-size: none; }
+  .date-time-panel .rdp-month_grid { inline-size: 100%; table-layout: fixed; }
+  .date-time-panel .rdp-day_button:hover:not(:disabled),
+  .date-time-panel .rdp-selected .rdp-day_button { background: var(--color-red-surface); }
+
+  @supports (position-area: block-end span-inline-end) and (position-try-fallbacks: flip-block) {
+    @media (min-width: 701px) {
+      .date-time-popover {
+        inset: auto;
+        margin: 0.375rem 0;
+        position-area: block-end span-inline-end;
+        position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --date-time-centered;
+      }
+      @position-try --date-time-centered {
+        position-area: none;
+        inset: 0;
+        margin: auto;
+      }
+    }
+  }
+
+  .select-trigger, .date-time-trigger { display: flex; justify-content: space-between; gap: 0.5rem; align-items: center; text-align: start; }
+  :is(.select-trigger, .date-time-trigger) > span { min-inline-size: 0; }
+  :is(.select-trigger, .date-time-trigger) > svg { flex: none; color: var(--color-muted); }
   .select-trigger[data-placeholder] { color: var(--color-muted); }
   .select-trigger[aria-expanded="true"] { border-color: var(--color-brand); box-shadow: 0 0 0 3px var(--color-red-surface); }
   .select-trigger[aria-expanded="true"] > svg { rotate: 180deg; }
@@ -347,12 +402,14 @@
   @media (max-width: 700px) {
     .page-heading { margin-block-end: 1.0625rem; }
     .page-heading h1 { font-size: 1.5625rem; }
+    .page-heading--title-action { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.5rem; }
+    .page-heading--title-action h1 { margin-block-end: 0.25rem; }
     .button { min-block-size: 2.75rem; }
     .icon-button { inline-size: 2.75rem; }
     .metrics, .dashboard-columns, .stack { gap: 0.75rem; }
     .metrics { gap: 0.625rem; margin-block-end: 0.9375rem; }
-    .metric { padding: 0.75rem; min-block-size: 6.75rem; }
-    .metric-value { margin-block-start: 0.875rem; font-size: 1.5rem; }
+    .metric { padding: 0.625rem; }
+    .metric-value { font-size: 1.125rem; }
     .metric-label { font-size: 0.6875rem; }
     .hero-strip { padding: 1rem; }
     .hero-strip h2, .alert-card h2 { font-size: 1rem; }
@@ -379,6 +436,8 @@
     }
     .dialog-shell--sheet .dialog-header { padding-block-start: calc(0.625rem + var(--safe-top)); }
     .dialog-shell--form .dialog-footer { flex-direction: row; }
+    .dialog-shell--compact .dialog-panel { inline-size: 100%; --sheet-gutter: 1rem; }
+    .dialog-shell--compact .dialog-footer { padding-block-end: calc(0.875rem + var(--safe-bottom)); }
     .dialog-shell--sheet .dialog-footer {
       padding-block: 0.5rem calc(0.5rem + var(--safe-bottom));
     }
@@ -395,6 +454,14 @@
     }
     .dialog-shell--popup .dialog-header,
     .dialog-shell--popup .dialog-footer { padding-block: 0.5rem; }
+
+    .date-time-popover {
+      inset: auto 0 0;
+      margin: 0 auto;
+      inline-size: min(26rem, 100%);
+      padding: 0.75rem max(0.75rem, var(--safe-right)) max(0.75rem, var(--safe-bottom)) max(0.75rem, var(--safe-left));
+      border-radius: var(--radius-card) var(--radius-card) 0 0;
+    }
   }
 
   @media (pointer: coarse) {

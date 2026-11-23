@@ -39,23 +39,21 @@ type FormFieldProps = {
   hint?: string
   error?: string
   required?: boolean
-  optional?: boolean
   children: (props: FieldControlProps) => ReactNode
 }
 
-export function FormLabel({ children, required, optional }: {
-  children: ReactNode; required?: boolean; optional?: boolean
+export function FormLabel({ children, required }: {
+  children: ReactNode; required?: boolean
 }) {
-  return <>{children}{required ? <span className="text-brand" aria-hidden="true"> *</span>
-    : optional && <span className="font-normal text-muted" aria-hidden="true"> (opsional)</span>}</>
+  return <>{children}{required && <span className="text-brand" aria-hidden="true"> *</span>}</>
 }
 
-export function FormField({ label, labelHidden, labelAction, hint, error, required, optional, children }: FormFieldProps) {
+export function FormField({ label, labelHidden, labelAction, hint, error, required, children }: FormFieldProps) {
   const id = useId()
   const hintId = hint ? `${id}-hint` : undefined
   const errorId = error ? `${id}-error` : undefined
   const fieldLabel = <label htmlFor={id} className={labelHidden ? 'sr-only' : 'field-label'}>
-    <FormLabel required={required} optional={optional}>{label}</FormLabel>
+    <FormLabel required={required}>{label}</FormLabel>
   </label>
   return (
     <div className="form-field">

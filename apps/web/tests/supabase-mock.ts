@@ -111,6 +111,14 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
+    if (url.pathname === '/rest/v1/rpc/djm_list_mechanics') {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Mechanic RPC called without authorized staff')
+      await send({ status: 200, json: { items: [], total: 0 } })
+      return
+    }
+
     if (url.pathname === '/rest/v1/rpc/djm_list_vehicle_catalog' && options.catalog) {
       expect(request.headers()['content-profile']).toBe('public')
       expect(readAccount(request)?.active).toBe(true)

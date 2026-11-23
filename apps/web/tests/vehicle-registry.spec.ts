@@ -103,7 +103,7 @@ test('daftar kendaraan memakai pagination, pencarian, filter dan urutan server; 
   await expect(page.getByRole('status').filter({ hasText: '21–22 dari 22' })).toBeVisible()
   const sorting = page.getByRole('combobox', { name: 'Urutkan kendaraan' })
   await sorting.click()
-  await page.getByRole('option', { name: 'Nomor polisi Z–A' }).click()
+  await page.getByRole('option', { name: 'Plat Z–A' }).click()
   await expect(table.getByRole('rowheader').first()).toHaveText('B 1221 QA')
   await page.getByRole('combobox', { name: 'Status kendaraan' }).click()
   await page.getByRole('option', { name: 'Aktif', exact: true }).click()
@@ -116,7 +116,16 @@ test('daftar kendaraan memakai pagination, pencarian, filter dan urutan server; 
   await expect(identity).toContainText('QAENG012')
   await expect(identity).toContainText('Biru')
   await expect(page.getByRole('region', { name: 'Kepemilikan' })).toContainText('Pelanggan QA')
-  await expect(page.getByRole('region', { name: 'Riwayat nomor mesin' }).getByText('QAENG012').first()).toBeVisible()
+  const engineHistory = page.getByRole('region', { name: 'Riwayat nomor mesin' })
+  await expect(engineHistory.getByText('QAENG012').first()).toBeVisible()
+  const historyTable = engineHistory.getByRole('table')
+  await historyTable.getByRole('row').last().hover()
+  expect(await historyTable.evaluate((table) => {
+    const frame = table.parentElement!
+    const bounds = frame.getBoundingClientRect()
+    const corner = document.elementFromPoint(bounds.left + 1, bounds.bottom - 1)
+    return !table.contains(corner) && parseFloat(getComputedStyle(frame).borderBottomLeftRadius) > 0
+  })).toBe(true)
   if (process.env.DJM_E2E_VEHICLE_MANAGEMENT === 'false') {
     await expect(page.getByText('Layanan perubahan kendaraan belum tersedia.')).toBeVisible()
   } else await expect(page.getByRole('button', { name: 'Edit Informasi Umum' })).toBeVisible()
@@ -131,7 +140,15 @@ test('daftar kendaraan memakai pagination, pencarian, filter dan urutan server; 
 
 test('Admin mendaftarkan kendaraan dari Master Data dengan verifikasi nomor rangka dan akses keyboard', async ({ page, context }, info) => {
   let writes = 0
-  await stubSupabase(context, { customer: customerResponse, catalog: () => ({ status: 200, json: catalog }),
+  await stubSupabase(context, {
+    customer(rpc, args) {
+      if (rpc === 'djm_search_customers') return customerResponse(rpc, args)
+      expect(rpc).toBe('djm_get_customer_detail')
+      expect(args.p_customer_id).toBe(customerId)
+      return { status: 200, json: { ...customers[0], phone: '+62215550123', whatsapp_phone: '+6281234567890',
+        address: 'Jakarta', note: null, row_version: 1 } }
+    },
+    catalog: () => ({ status: 200, json: catalog }),
     vehicleRegistry(rpc, args, account) {
       expect(account.role).toBe('admin')
       if (rpc === 'djm_list_vehicles') return { status: 200, json: { items: [], total: 0 } }
@@ -159,7 +176,17 @@ test('Admin mendaftarkan kendaraan dari Master Data dengan verifikasi nomor rang
   await launch.press('Enter')
   await keyboardChoose(customer, 'Pelanggan QA')
   await expect(dialog.getByRole('textbox', { name: 'Plat Nomer' })).toBeFocused()
-  await expect(dialog).toContainText('Pelanggan terpilih Pelanggan QA')
+  const profile = dialog.locator('.customer-profile')
+  for (const text of ['Pelanggan QA', '+62215550123', '+6281234567890', 'Jakarta']) {
+    await expect(profile).toContainText(text)
+  }
+  const plateToggle = dialog.getByRole('button', { name: 'Kendaraan tidak memiliki plat?' })
+  await plateToggle.hover()
+  await expect(plateToggle).toHaveCSS('text-decoration-line', 'none')
+  await plateToggle.click()
+  const restorePlate = dialog.getByRole('button', { name: 'Gunakan Nomor Polisi' })
+  await expect(restorePlate).toHaveCSS('text-decoration-line', 'none')
+  await restorePlate.click()
   await dialog.getByRole('textbox', { name: 'Nomor rangka' }).fill('QA-VIN-012')
   await enterPlate(dialog)
   await chooseCatalog(dialog)

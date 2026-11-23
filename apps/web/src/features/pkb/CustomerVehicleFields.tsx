@@ -12,6 +12,7 @@ import { selectCustomer, selectVehicle } from './selection'
 import type { Customer, PkbSelection } from './selection'
 import type { ContextualApi } from './contextualApi'
 import { unavailableContextualApi } from './contextualApi'
+import { useRead } from './useRead'
 
 export function useVehicleReads() {
   const { state } = useAuth()
@@ -48,6 +49,11 @@ export function CustomerVehicleFields({ api: base, customerDialogLayout }: {
     else searchInput.current?.focus()
   }, [customerId])
   const [vehicleRevision, refreshVehicles] = useState(0)
+  const loadOwnedVehicles = useCallback((signal: AbortSignal) => {
+    if (!customerId) throw new Error('Pelanggan belum dipilih.')
+    return loadVehicles(customerId, signal)
+  }, [customerId, loadVehicles])
+  const ownedVehicles = useRead(customerId ? loadOwnedVehicles : null, 0, vehicleRevision)
   const vehicleApi = base === unavailableContextualApi && registry ? { ...api,
     findVehicleCandidates: registry.findVehicleCandidates, registerVehicle: registry.registerVehicle } : api
 
@@ -76,15 +82,16 @@ export function CustomerVehicleFields({ api: base, customerDialogLayout }: {
     <div className="grid min-w-0 gap-4">
       {selection.customer ? (
         <CustomerProfileCard key={`profile-${selection.customer.id}`} customer={selection.customer} getCustomer={api.getCustomer}
+          vehicleCount={ownedVehicles.result.status === 'ready' ? ownedVehicles.result.data.length : undefined}
           onChange={() => { setDialog(null); setSelection({ customer: null, vehicleId: '' }) }}
           onEdit={api.getCustomer && customerId ? () => setDialog({ kind: 'edit', customerId }) : undefined} />
       ) : (
         <CustomerPicker searchCustomers={api.searchCustomers} input={searchInput} onChange={changeCustomer}
           onAdd={(prefill) => setDialog({ kind: 'customer', prefill })} />
       )}
-      <VehiclePicker key={`vehicles-${customerId ?? "none"}`} customerId={customerId} value={selection.vehicleId} revision={vehicleRevision}
+      <VehiclePicker key={`vehicles-${customerId ?? "none"}`} customerId={customerId} value={selection.vehicleId} ownedVehicles={ownedVehicles}
         titleRef={vehicleTitle}
-        loadVehicles={loadVehicles} loadDetail={registry?.detail}
+        loadDetail={registry?.detail}
         onChange={(id, vehicles, vehicleId) => setSelection((previous) => selectVehicle(previous, id, vehicles, vehicleId))}
         onAdd={() => {
           if (selection.customer) setDialog({ kind: 'vehicle', customer: selection.customer })

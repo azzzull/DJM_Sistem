@@ -4,7 +4,8 @@ import { modelsForBrand, selectBrand, selectCustomer, selectModel, selectVehicle
 import type { Brand, PkbSelection, Vehicle } from '../../src/features/pkb/selection.ts'
 import { candidatesAreClear, emptyVehicleDraft, validateVehicleDraft } from '../../src/features/pkb/vehicleRegistration.ts'
 import type { VehicleCandidate } from '../../src/features/pkb/vehicleRegistration.ts'
-import { customerPrefill, normalizeCustomerPhone, validateCustomer } from '../../src/features/pkb/contextualApi.ts'
+import { customerContactDraft, customerPrefill, normalizeCustomerPhone, sameCustomerPhone, validateCustomer } from '../../src/features/pkb/contextualApi.ts'
+import { dateTimeInZone, formatDateTime, withClockTime, workshopTimeZone } from '../../src/shared/ui/dateTime.ts'
 
 const customerA = { id: 'a', name: 'Pelanggan A' }
 const customerB = { id: 'b', name: 'Pelanggan B' }
@@ -73,6 +74,30 @@ test('menormalisasi nomor Indonesia dan mempertahankan nomor historis yang tidak
   const initial = { name: 'Budi', phone: '000123', whatsappPhone: '012', address: '', note: '' }
   assert.equal(validateCustomer({ ...initial, address: 'Jakarta' }, initial).phone, undefined)
   assert.ok(validateCustomer({ ...initial, whatsappPhone: '011' }, initial).whatsappPhone)
+})
+
+test('kontak satu nomor hanya menyalin nomor seluler dan edit lama mempertahankan WhatsApp', () => {
+  const initial = { ...customerPrefill('Budi'), phone: '0812 3456-7890', whatsappPhone: '0813 2222-3333' }
+  assert.equal(customerContactDraft(initial, 'single').whatsappPhone, '+6281234567890')
+  for (const phone of ['021 555 1234', '0800 555 1234']) {
+    assert.equal(customerContactDraft({ ...initial, phone }, 'single').whatsappPhone, '')
+  }
+  assert.equal(customerContactDraft({ ...initial, phone: '021 555 1234' }, 'separate', initial).whatsappPhone, initial.whatsappPhone)
+  const legacy = { ...initial, whatsappPhone: '' }
+  assert.equal(sameCustomerPhone('+6281234567890', legacy.phone), true)
+  assert.equal(customerContactDraft({ ...legacy, phone: '+6281234567890' }, 'initial', legacy).whatsappPhone, '')
+})
+
+test('waktu draft memakai kalender Jakarta dan menerima jam serta menit 24 jam', () => {
+  const day = dateTimeInZone(workshopTimeZone, new Date('2026-11-22T18:30:00Z'))
+  assert.equal(formatDateTime(day), '2026-11-23T01:30')
+  assert.equal(formatDateTime(day, true), '23 Nov 2026, 01:30')
+  const selected = withClockTime(day, '9', '5', workshopTimeZone)
+  assert.ok(selected)
+  assert.equal(formatDateTime(selected), '2026-11-23T09:05')
+  assert.equal(withClockTime(day, '24', '00', workshopTimeZone), null)
+  assert.equal(withClockTime(day, '09', '60', workshopTimeZone), null)
+  assert.equal(withClockTime(day, '09', '', workshopTimeZone), null)
 })
 
 test('keputusan simpan gagal tertutup untuk hasil yang bertentangan, terpotong, atau tidak konsisten', () => {

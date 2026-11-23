@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Button, FormField, Input } from '../../shared/ui/primitives'
-import { customerPrefill, normalizeCustomerPhone, validateCustomer } from './contextualApi'
+import { customerContactDraft, customerPrefill, normalizeCustomerPhone, sameCustomerPhone, validateCustomer } from './contextualApi'
 import type { ContextualApi, CustomerDetail, CustomerDraft } from './contextualApi'
 import type { Customer } from './selection'
 import { useRead } from './useRead'
@@ -10,8 +10,8 @@ import { useCommand } from './useCommand'
 
 const formFields = [
   { field: 'name', label: 'Nama pelanggan', max: 120 },
-  { field: 'phone', label: 'Nomor telepon', max: 32 },
-  { field: 'whatsappPhone', label: 'WhatsApp', max: 32 },
+  { field: 'phone', label: 'Nomor Telepon / WhatsApp', max: 32 },
+  { field: 'whatsappPhone', label: 'Nomor WhatsApp', max: 32 },
   { field: 'address', label: 'Alamat', max: 250 },
   { field: 'note', label: 'Catatan pelanggan', max: 500 },
 ] as const
@@ -56,6 +56,8 @@ export function CustomerForm({ prefill = '', initial, api, canDeactivate = false
   onDismiss: () => void
 }) {
   const [draft, setDraft] = useState<CustomerDraft>(() => initial ?? customerPrefill(prefill))
+  const [contactMode, setContactMode] = useState<'initial' | 'single' | 'separate'>(() =>
+    initial?.whatsappPhone && !sameCustomerPhone(initial.phone, initial.whatsappPhone) ? 'separate' : 'initial')
   const [candidates, setCandidates] = useState<readonly Customer[] | null>(null)
   const [touched, setTouched] = useState<Partial<Record<keyof CustomerDraft, boolean>>>({})
   const command = useCommand()
@@ -68,9 +70,12 @@ export function CustomerForm({ prefill = '', initial, api, canDeactivate = false
   const saveButton = useRef<HTMLButtonElement>(null)
   const request = useRef<{ key: string; data: string; writeStarted: boolean } | null>(null)
   const formId = useId()
-  const errors = validateCustomer(draft, initial)
+  const submission = customerContactDraft(draft, contactMode, initial)
+  const errors = validateCustomer(submission, initial)
   const valid = !errors.name && !errors.phone && !errors.whatsappPhone
-  const dirty = formFields.some(({ field }) => (draft[field] ?? '') !== ((initial ?? customerPrefill(prefill))[field] ?? ''))
+  const prefilled = customerPrefill(prefill)
+  const original = initial ?? customerContactDraft(prefilled, 'initial')
+  const dirty = formFields.some(({ field }) => (submission[field] ?? '') !== (original[field] ?? ''))
   const active = initial?.active !== false
   const canSubmit = active && api.checkCustomer && (initial ? dirty && api.updateCustomer : api.createCustomer) && !command.pending
 
@@ -93,19 +98,19 @@ export function CustomerForm({ prefill = '', initial, api, canDeactivate = false
       return
     }
     setError('')
-    const data = JSON.stringify(draft)
+    const data = JSON.stringify(submission)
     if (request.current?.data !== data) request.current = { key: crypto.randomUUID(), data, writeStarted: false }
     const attempt = request.current
     void command.execute(async (signal) => {
       if (!reviewed && !attempt.writeStarted) {
-        const matches = await checkCustomer({ ...draft, phone: normalizeCustomerPhone(draft.phone) ?? '',
-          whatsappPhone: normalizeCustomerPhone(draft.whatsappPhone ?? '') ?? '' }, signal, initial?.id)
+        const matches = await checkCustomer({ ...submission, phone: normalizeCustomerPhone(submission.phone) ?? '',
+          whatsappPhone: normalizeCustomerPhone(submission.whatsappPhone ?? '') ?? '' }, signal, initial?.id)
         signal.throwIfAborted()
         if (matches.length) return { kind: 'review' as const, matches }
       }
       attempt.writeStarted = true
-      if (initial && api.updateCustomer) return { kind: 'saved' as const, saved: await api.updateCustomer(initial.id, initial.version, draft, signal) }
-      if (!initial && api.createCustomer) return { kind: 'saved' as const, saved: await api.createCustomer(draft, attempt.key, signal) }
+      if (initial && api.updateCustomer) return { kind: 'saved' as const, saved: await api.updateCustomer(initial.id, initial.version, submission, signal) }
+      if (!initial && api.createCustomer) return { kind: 'saved' as const, saved: await api.createCustomer(submission, attempt.key, signal) }
       throw new Error('Penyimpanan belum tersedia.')
     }, (result) => {
       if (result.kind === 'review') setCandidates(result.matches)
@@ -163,16 +168,29 @@ export function CustomerForm({ prefill = '', initial, api, canDeactivate = false
         <div hidden={deactivating || Boolean(candidates)}>
           <div className="grid min-w-0 gap-3">
             {!active && <p>Pelanggan nonaktif.</p>}
-            {formFields.map(({ field, label, max }) => (
-              <FormField key={field} label={label} required={field === 'name'} optional={field !== 'name'} error={touched[field] ? errors[field] : undefined}>
-                {(props) => <Input {...props} name={field} value={draft[field] ?? ''} maxLength={max} disabled={command.pending || !active}
-                  type={field === 'phone' || field === 'whatsappPhone' ? 'tel' : 'text'} required={field === 'name'}
-                  onBlur={() => setTouched((value) => ({ ...value, [field]: true }))}
-                  onChange={(event) => {
-                    setDraft((value) => ({ ...value, [field]: event.target.value }))
+            {formFields.map(({ field, label, max }) => field === 'whatsappPhone' && contactMode !== 'separate' ? null : (
+              <div key={field} className="grid min-w-0">
+                <FormField label={label} required={field === 'name'} error={touched[field] ? errors[field] : undefined}>
+                  {(props) => <Input {...props} name={field} value={draft[field] ?? ''} maxLength={max} disabled={command.pending || !active}
+                    type={field === 'phone' || field === 'whatsappPhone' ? 'tel' : 'text'} required={field === 'name'}
+                    onBlur={() => setTouched((value) => ({ ...value, [field]: true }))}
+                    onChange={(event) => {
+                      const text = event.target.value
+                      if (field === 'phone' && contactMode === 'initial' && initial?.whatsappPhone &&
+                        !sameCustomerPhone(text, initial.phone)) setContactMode('separate')
+                      setDraft((value) => ({ ...value, [field]: text }))
+                      setError('')
+                    }} />}
+                </FormField>
+                {field === 'phone' && <Button variant="text" className="field-action justify-self-start text-start"
+                  disabled={command.pending || !active} aria-expanded={contactMode === 'separate'}
+                  onClick={() => {
+                    setContactMode(contactMode === 'separate' ? 'single' : 'separate')
                     setError('')
-                  }} />}
-              </FormField>
+                  }}>
+                  {contactMode === 'separate' ? 'Gunakan satu nomor' : '+ Gunakan nomor WhatsApp berbeda'}
+                </Button>}
+              </div>
             ))}
           </div>
         </div>

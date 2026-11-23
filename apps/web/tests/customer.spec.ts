@@ -7,7 +7,7 @@ const existing = {
   id: '9d240000-0000-4000-a000-000000000001', name: 'Budi QA', phone: '+6281234567890',
   whatsapp_phone: null, address: null, note: null, is_active: true, row_version: 4,
 }
-const created = { ...existing, id: '9d240000-0000-4000-a000-000000000002', name: 'Budi QA Baru', row_version: 1, address: 'Jakarta' }
+const created = { ...existing, id: '9d240000-0000-4000-a000-000000000002', name: 'Budi QA Baru', row_version: 1, address: 'Jakarta', whatsapp_phone: existing.phone }
 
 test('PKB memakai RPC customer, memperingatkan kontak bersama, dan mengulang create dengan key yang sama', async ({ page, context }) => {
   const requests: unknown[] = []
@@ -26,11 +26,11 @@ test('PKB memakai RPC customer, memperingatkan kontak bersama, dan mengulang cre
         return { status: 200, json: { items: saved ? [existing, created] : [existing], next_offset: null } }
       }
       if (rpc === 'djm_find_customer_candidates') {
-        expect(args).toEqual({ p_name: created.name, p_phone: existing.phone, p_whatsapp_phone: null, p_exclude_id: null })
+        expect(args).toEqual({ p_name: created.name, p_phone: existing.phone, p_whatsapp_phone: existing.phone, p_exclude_id: null })
         return { status: 200, json: { items: [existing], has_more: false } }
       }
       if (rpc === 'djm_create_customer') {
-        expect(args).toMatchObject({ p_name: created.name, p_phone: '0812-3456-7890', p_address: 'Jakarta', p_whatsapp_phone: null })
+        expect(args).toMatchObject({ p_name: created.name, p_phone: '0812-3456-7890', p_address: 'Jakarta', p_whatsapp_phone: existing.phone })
         expect(args.p_request_key).toMatch(/^[0-9a-f-]{36}$/)
         requests.push(args.p_request_key)
         if (requests.length === 1) return { status: 503, json: { code: '503', message: 'Retry' } }
@@ -42,6 +42,9 @@ test('PKB memakai RPC customer, memperingatkan kontak bersama, dan mengulang cre
   })
   await login(page, accounts.admin)
   await expect(page.getByRole('heading', { name: 'Halo, Admin' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Buat PKB', exact: true })).toHaveAttribute('href', '/servis/baru')
+  await expect(page.getByRole('link', { name: 'Buka Servis', exact: true })).toHaveAttribute('href', '/servis')
+  await expect(page.getByText('Mobil masuk', { exact: true })).toBeVisible()
   await page.goto('/servis/baru')
   await page.getByLabel('Keluhan pelanggan').fill('Bunyi di roda depan')
   await page.getByRole('combobox', { name: 'Cari pelanggan' }).fill('Budi QA')
@@ -50,10 +53,10 @@ test('PKB memakai RPC customer, memperingatkan kontak bersama, dan mengulang cre
   const dialog = page.getByRole('dialog', { name: 'Tambah Pelanggan' })
   await expect(dialog.getByLabel('Nama pelanggan')).toHaveValue('Budi QA')
   await dialog.getByLabel('Nama pelanggan').fill(created.name)
-  await dialog.getByLabel('Nomor telepon').fill('0812')
+  await dialog.getByLabel('Nomor Telepon / WhatsApp').fill('0812')
   await dialog.getByRole('button', { name: 'Simpan Pelanggan' }).click()
-  await expect(dialog.getByLabel('Nomor telepon')).toBeFocused()
-  await dialog.getByLabel('Nomor telepon').fill('0812-3456-7890')
+  await expect(dialog.getByLabel('Nomor Telepon / WhatsApp')).toBeFocused()
+  await dialog.getByLabel('Nomor Telepon / WhatsApp').fill('0812-3456-7890')
   await dialog.getByLabel('Alamat').fill('Jakarta')
   await dialog.getByRole('button', { name: 'Simpan Pelanggan' }).click()
   await expect(dialog.getByRole('heading', { name: 'Pelanggan Serupa Ditemukan' })).toBeFocused()
@@ -67,6 +70,7 @@ test('PKB memakai RPC customer, memperingatkan kontak bersama, dan mengulang cre
   await save.click()
   await expect(dialog).toBeHidden()
   await expect(page.locator('.customer-profile')).toContainText(created.name)
+  await expect(page.locator('.customer-profile')).toContainText('0 kendaraan aktif')
   await expect.poll(() => vehicleReads).toEqual([created.id])
   expect(requests).toEqual([requests[0], requests[0]])
   await expect(page.getByRole('combobox', { name: 'Cari pelanggan' })).toHaveCount(0)
@@ -312,7 +316,7 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
   })
   await login(page, accounts.admin, hub)
   await expect(page.getByRole('heading', { name: 'Master Data' })).toBeVisible()
-  await expect(page.getByText('Belum tersedia', { exact: true })).toHaveCount(4)
+  await expect(page.getByText('Belum tersedia', { exact: true })).toHaveCount(3)
   if (screenshots) await page.screenshot({ path: `${screenshots}/01-hub-desktop.png`, fullPage: true })
   await page.getByRole('link', { name: /Pelanggan/ }).click()
   const table = page.getByRole('table', { name: 'Daftar pelanggan' })
@@ -368,6 +372,11 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 850 })
     expect(await noOverflow()).toBe(true)
+    if (width <= 430) {
+      const heading = await page.getByRole('heading', { name: 'Pelanggan', exact: true }).boundingBox()
+      const action = await page.getByRole('button', { name: 'Tambah Pelanggan', exact: true }).boundingBox()
+      expect(heading && action && heading.y < action.y + action.height && action.y < heading.y + heading.height).toBe(true)
+    }
   }
 
   await page.setViewportSize({ width: 390, height: 850 })
@@ -396,6 +405,13 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
   }
   await page.setViewportSize({ width: 390, height: 850 })
   if (screenshots) await page.screenshot({ path: `${screenshots}/06-hub-mobile.png`, fullPage: true })
+  const back = page.getByRole('link', { name: 'Kembali ke Lainnya' })
+  const hubHeading = page.getByRole('heading', { name: 'Master Data', exact: true })
+  expect((await back.boundingBox())!.y).toBeLessThan((await hubHeading.boundingBox())!.y)
+  await back.hover()
+  await expect(back).toHaveCSS('text-decoration-line', 'none')
+  await back.click()
+  await expect(page).toHaveURL('/lainnya')
 })
 
 test('daftar menampilkan gagal dan retry lalu tambah pelanggan membuka detail hasil server', async ({ page, context }) => {

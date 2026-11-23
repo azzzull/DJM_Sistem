@@ -110,11 +110,11 @@ export function VehicleManagementDialog({ action, vehicle, registry, owner, onDi
             setDetails((previous) => ({ ...previous, ...next }))} brandError={submitted ? generalErrors.brandId : undefined}
           modelError={submitted ? generalErrors.modelId : undefined} showCreationHint={false} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <FormField label="Tahun" optional error={submitted ? generalErrors.year : undefined}>
+            <FormField label="Tahun" error={submitted ? generalErrors.year : undefined}>
               {(props) => <Input {...props} inputMode="numeric" maxLength={4} value={details.year} disabled={command.pending}
                 onChange={(event) => setDetails({ ...details, year: event.target.value })} />}
             </FormField>
-            <FormField label="Warna" optional error={submitted ? generalErrors.color : undefined}>
+            <FormField label="Warna" error={submitted ? generalErrors.color : undefined}>
               {(props) => <Input {...props} maxLength={60} value={details.color} disabled={command.pending}
                 onChange={(event) => setDetails({ ...details, color: event.target.value })} />}
             </FormField>
@@ -123,14 +123,14 @@ export function VehicleManagementDialog({ action, vehicle, registry, owner, onDi
       </>}
       {action === 'identity' && <>
         <div className="grid gap-3 sm:grid-cols-2">
-          {identityFields.map((field) => <FormField key={field} label={labels[field]} optional
+          {identityFields.map((field) => <FormField key={field} label={labels[field]}
             hint={field === 'chassis' && !editingVin ? 'Koreksi nomor rangka yang sudah tercatat memerlukan Owner.' : undefined}
             error={submitted ? identityErrors[field] : undefined}>
             {(props) => <Input {...props} spellCheck={false} autoCapitalize="characters" maxLength={field === 'plate' ? 24 : 64}
               disabled={command.pending || (field === 'chassis' && !editingVin)} value={identity[field]}
               onChange={(event) => setIdentity({ ...identity, [field]: event.target.value, verified: false })} />}
           </FormField>)}
-          <FormField label="Tanggal efektif" optional hint="Tanggal hari ini digunakan jika kosong.">
+          <FormField label="Tanggal efektif" hint="Tanggal hari ini digunakan jika kosong.">
             {(props) => <Input {...props} type="date" value={identity.effectiveOn} disabled={command.pending}
               onChange={(event) => setIdentity({ ...identity, effectiveOn: event.target.value })} />}
           </FormField>

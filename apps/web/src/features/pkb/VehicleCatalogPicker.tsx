@@ -9,7 +9,7 @@ import { useCommand } from './useCommand'
 type CatalogField = 'brand' | 'model'
 const unknownModel = '__unknown__'
 
-export function VehicleCatalogPicker({ catalog, loadCatalog, value, onChange, create, onPendingChange, onCatalogChange, disabled, brandError, modelError, showCreationHint = true, showOptionalLabel = true }: {
+export function VehicleCatalogPicker({ catalog, loadCatalog, value, onChange, create, onPendingChange, onCatalogChange, disabled, brandError, modelError, showCreationHint = true }: {
   catalog: readonly Brand[]
   loadCatalog: (signal: AbortSignal) => Promise<readonly Brand[]>
   value: CatalogSelection
@@ -21,7 +21,6 @@ export function VehicleCatalogPicker({ catalog, loadCatalog, value, onChange, cr
   brandError?: string
   modelError?: string
   showCreationHint?: boolean
-  showOptionalLabel?: boolean
 }) {
   const [updated, setUpdated] = useState<readonly Brand[] | null>(null)
   const [error, setError] = useState<{ field: CatalogField; message: string } | null>(null)
@@ -68,7 +67,7 @@ export function VehicleCatalogPicker({ catalog, loadCatalog, value, onChange, cr
         disabled={disabled} pending={command.pending} placeholder="Cari merek" error={error?.field === 'brand' ? error.message : undefined}
         onSelect={(id) => { setError(null); onChange(selectBrand(all, id)) }}
         onCreate={create ? (name) => add('brand', name) : undefined} />
-      <CreatableCombobox key={`model-${value.brandId}-${confirmation.model}`} label="Model kendaraan" optional={showOptionalLabel} fieldError={modelError} options={modelOptions} value={value.modelId}
+      <CreatableCombobox key={`model-${value.brandId}-${confirmation.model}`} label="Model kendaraan" fieldError={modelError} options={modelOptions} value={value.modelId}
         createLabel="+ Tambah Model Baru" nameLabel="Nama model baru" focusOnMount={confirmation.model > 0 && Boolean(value.modelId)}
         disabled={disabled || !value.brandId} pending={command.pending} placeholder={value.brandId ? 'Cari model' : 'Pilih merek dahulu'}
         error={error?.field === 'model' ? error.message : undefined}

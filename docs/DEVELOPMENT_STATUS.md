@@ -2,6 +2,19 @@
 
 **Snapshot 23 November 2026.** Migration 015 live di project Supabase produksi `ymxaebpmxtsecbdrsfrr`. Flag mekanik, registri kendaraan, dan manajemen kendaraan aktif pada localhost.
 
+## Pra-P3 · Penyempurnaan UI/UX
+
+- Dashboard Admin menampilkan aksi utama **Buat PKB**, kartu Pekerjaan Servis, dan empat kartu ringkasan. Ringkasan yang belum terhubung menampilkan status **Belum tersedia**. Kartu KPI dan statistik pelanggan memakai ukuran yang lebih ringkas.
+- Daftar katalog membuka panel model tepat di bawah baris atau kartu merek. Baris model yang dapat diedit membuka dialog Edit Model. Pada mobile, aksi Tambah Pelanggan sejajar dengan judul, opsi urutan plat tampil satu baris, dan daftar kendaraan, katalog, serta mekanik dibuat lebih rapat.
+- Hub Master Data memakai breadcrumb **Kembali ke Lainnya**. Tombol memakai warna dan outline fokus tanpa underline. Tambah Kendaraan dari daftar menggunakan kartu profil bersama untuk pelanggan yang dipilih. Tambah Merek dan Tambah Mekanik memakai bottom sheet di mobile dan modal di desktop. Bingkai tabel bersama membatasi warna hover agar sudut tetap membulat.
+- Draft PKB memakai tautan kembali yang sama dengan Detail Pelanggan dan menampilkan jumlah kendaraan dari respons daftar kepemilikan aktif. Judul Kendaraan tetap menerima fokus programatis untuk navigasi tanpa kotak fokus pada heading.
+- Form pelanggan memakai satu kontak utama dengan opsi nomor WhatsApp terpisah. Nomor seluler pada mode satu nomor dipetakan ke kedua kolom kontak. Edit mempertahankan nomor WhatsApp yang sudah tersimpan saat nomor utama diganti, sampai operator memilih satu nomor atau mengedit WhatsApp.
+- Kalender PKB memakai React DayPicker dan date-fns dalam zona Asia/Jakarta. Nilai draft tetap berbentuk `YYYY-MM-DDTHH:mm`. Filter Sparepart menjadi contoh modal desktop dan bottom sheet mobile. Tambah Kendaraan memakai pola full-screen sheet yang sudah tersedia. [Konvensi UI DJM](uiux/CODEX_IMPLEMENTATION_BRIEF_v1.1.md#konvensi-global-djm)
+- `npm run lint`, `npm run build` (termasuk typecheck), dan `npm run test:unit` (15 tes) lulus dengan Node 24. Dua tes Playwright terarah dengan Chrome dan Supabase mock lulus. Cakupannya kontak tunggal serta retry idempoten pada 320 px, waktu WIB serta validasi 24 jam, dan draft saat dialog pelanggan/kendaraan dibuka. Flag mekanik dinonaktifkan khusus pada run mock karena fixture belum melayani RPC mekanik.
+- Revisi kepadatan lulus lint, typecheck, build, dan enam skenario Chrome terarah dengan Supabase mock. Pengujian meliputi CTA dan ringkasan Admin, baris katalog yang dapat dibuka, izin edit katalog, filter kendaraan, tata letak tombol Pelanggan, serta overflow pada delapan viewport dari 320 hingga 1440 px. Tampilan daftar Mekanik dengan data aktual masih menunggu UAT pengguna.
+- Revisi breadcrumb, tombol, profil registrasi, dan dialog lulus lint, typecheck, build, dan enam skenario Chrome terarah dengan Supabase mock serta flag mekanik aktif. Pengujian meliputi tujuan breadcrumb, underline saat hover dan sesudah klik, radius sudut riwayat saat di-hover, profil dari respons detail pelanggan, posisi Tambah Merek dan Tambah Mekanik, dan pemulihan fokus saat dialog ditutup.
+- UAT perangkat nyata oleh pengguna masih terbuka, terutama Escape, fokus, keyboard lunak, dan audit viewport lengkap. Tahap ini hanya mengubah frontend dan dokumentasi UI. Integrasi penyimpanan draft PKB menunggu P3-01.
+
 ## P2-03M · Master Data Mekanik
 
 - Master Data → Mekanik menyediakan daftar Supabase dengan pencarian, filter status, tambah, edit, dan konfirmasi penonaktifan. Owner/Admin aktif boleh membaca, menambah, dan mengedit. Penonaktifan khusus Owner. UUID kanonik dan histori penugasan tetap tersimpan. Kombinasi nama dan telepon ternormalisasi yang sama ditolak. Kontak dan spesialisasi boleh kosong.

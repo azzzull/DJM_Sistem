@@ -102,7 +102,7 @@ test.describe('Manajemen katalog 011', () => {
     await brandDialog.getByRole('textbox', { name: 'Nama merek' }).fill('  Merek   QA  ')
     await brandDialog.getByRole('textbox', { name: 'Nama merek' }).press('Enter')
     await expect(page.getByRole('heading', { name: 'Model Merek QA' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Merek QA', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('button', { name: 'Merek QA', exact: true })).toHaveAttribute('aria-expanded', 'true')
 
     await page.getByRole('button', { name: 'Tambah Model' }).click()
     const modelDialog = page.getByRole('dialog', { name: 'Tambah Model' })
@@ -125,13 +125,16 @@ test.describe('Manajemen katalog 011', () => {
     await expect(modelCombo).toHaveValue('Model QA')
 
     await page.goto(path)
-    await page.getByRole('button', { name: 'Merek QA', exact: true }).click()
+    const brandRow = page.getByRole('row', { name: /Merek QA.*Aktif.*1/ })
+    await brandRow.click({ position: { x: 200, y: 16 } })
+    await expect(brandRow.locator('xpath=following-sibling::tr[1]').getByRole('region', { name: 'Model Merek QA' })).toBeVisible()
     await page.getByRole('button', { name: 'Edit Merek QA' }).click()
     const renameBrand = page.getByRole('dialog', { name: 'Edit Merek' })
     await renameBrand.getByRole('textbox').fill('Merek QA Baru')
     await renameBrand.getByRole('button', { name: 'Simpan' }).click()
     await expect(page.getByRole('heading', { name: 'Model Merek QA Baru' })).toBeVisible()
-    await page.getByRole('button', { name: 'Edit Model QA' }).click()
+    const modelRow = page.getByRole('table', { name: 'Daftar model kendaraan' }).getByRole('row', { name: /Model QA.*Aktif/ })
+    await modelRow.click({ position: { x: 24, y: 16 } })
     const rename = page.getByRole('dialog', { name: 'Edit Model' })
     await rename.getByRole('textbox').fill('Model QA Baru')
     await rename.getByRole('button', { name: 'Simpan' }).click()
@@ -236,6 +239,20 @@ test.describe('Manajemen katalog 011', () => {
       await page.setViewportSize({ width, height: width === 320 ? 360 : 800 })
       const view = width >= 1024 ? 'table' : 'list'
       await expect(page.getByRole(view, { name: 'Daftar model kendaraan' })).toBeVisible()
+      if (view === 'list') {
+        const brand = page.getByRole('button', { name: longName, exact: true })
+        await expect(brand.locator('xpath=ancestor::li[1]').getByRole('region', { name: `Model ${longName}` })).toBeVisible()
+      }
+      if (width === 390) {
+        const addBrand = page.getByRole('button', { name: 'Tambah Merek', exact: true })
+        await addBrand.click()
+        const brandDialog = page.getByRole('dialog', { name: 'Tambah Merek' })
+        await expect(brandDialog.getByRole('textbox')).toBeFocused()
+        expect(await brandDialog.locator('.dialog-panel').evaluate((panel) =>
+          Math.abs(panel.getBoundingClientRect().bottom - innerHeight) < 1)).toBe(true)
+        await page.keyboard.press('Escape')
+        await expect(addBrand).toBeFocused()
+      }
       expect(await main.evaluate((element) => ({
         doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         main: element.scrollWidth - element.clientWidth,

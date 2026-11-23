@@ -1,9 +1,8 @@
 import { Archive, CarFront, Cog, Layers3, Package, Truck, Users, Wrench } from 'lucide-react'
 import { masterPath } from '../../app/navigation'
-import { ButtonLink, Card } from '../../shared/ui/primitives'
-import { PageHeader } from '../../shared/ui/PageHeader'
+import { Card } from '../../shared/ui/primitives'
 import { EmptyState } from '../../shared/ui/feedback'
-import { ModuleCard } from '../../shared/ui/management'
+import { DetailHeader, ModuleCard } from '../../shared/ui/management'
 import { customerListEnabled } from '../pkb/customerApi'
 import { unavailableContextualApi } from '../pkb/contextualApi'
 import type { ContextualApi } from '../pkb/contextualApi'
@@ -43,8 +42,8 @@ export function MasterDataPage({ path, api = unavailableContextualApi }: { path:
   if (/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return <CustomerDetailPage id={id.toLowerCase()} api={api} />
 
   if (path === masterPath) return <>
-    <PageHeader title="Master Data" description="Kelola data dasar untuk operasional Diant Jaya Motor."
-      action={<ButtonLink variant="ghost" to="/lainnya">Kembali</ButtonLink>} />
+    <DetailHeader title="Master Data" description="Kelola data dasar untuk operasional Diant Jaya Motor."
+      backTo="/lainnya" backLabel="Kembali ke Lainnya" />
     <ul className="module-grid" aria-label="Modul Master Data" role="list">
       {modules.map((module) => <li key={module.title}><ModuleCard {...module}
         status={module.to === customerPath && !customerListEnabled() ? 'Daftar belum tersedia' : module.status} /></li>)}
@@ -53,8 +52,8 @@ export function MasterDataPage({ path, api = unavailableContextualApi }: { path:
 
   const current = modules.find(({ to }) => to === path)
   return <>
-    <PageHeader title={current?.title ?? 'Master Data'} description={current?.description}
-      action={<ButtonLink variant="ghost" to={masterPath}>Kembali ke Master Data</ButtonLink>} />
+    <DetailHeader title={current?.title ?? 'Master Data'} description={current?.description}
+      backTo={masterPath} backLabel="Kembali ke Master Data" />
     <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-6">
       <EmptyState icon={Package} title="Halaman Master Data tidak ditemukan" />
     </Card>

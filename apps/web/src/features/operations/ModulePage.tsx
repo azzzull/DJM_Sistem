@@ -52,6 +52,7 @@ function StockFilter({ open, onDismiss, filter, onApply }: {
     <DialogShell
       open={open}
       onDismiss={onDismiss}
+      layout="compact"
       title="Filter Sparepart"
       description="Pilih ketersediaan yang ingin ditampilkan."
       footer={<Button type="submit" form={formId}>Terapkan</Button>}

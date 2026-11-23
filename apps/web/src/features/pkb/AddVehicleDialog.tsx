@@ -7,6 +7,7 @@ import {
     FormLabel,
     Input,
 } from "../../shared/ui/primitives";
+import { CustomerProfileCard } from "./CustomerProfileCard";
 import { VehicleCatalogPicker } from "./VehicleCatalogPicker";
 import { CustomerPicker } from "./pickers";
 import type { Brand, Customer } from "./selection";
@@ -326,12 +327,14 @@ export function VehicleForm({
             )}
             {customer && (
                 <div hidden={confirming}>
-                    <p className="subheading dialog-description">
+                    {boundCustomer ? <p className="subheading dialog-description">
                         <FormLabel required>
                             Pelanggan terpilih {customer.name}
                         </FormLabel>
                         {phone ? ` · Tel. •••• ${phone.slice(-4)}` : ""}
-                    </p>
+                    </p> : <div className="mb-4">
+                        <CustomerProfileCard customer={customer} getCustomer={api.getCustomer} />
+                    </div>}
                     {candidatePage && (
                         <section
                             aria-labelledby={`${formId}-review`}
@@ -460,9 +463,9 @@ export function VehicleForm({
                                                     />
                                                     {field === "plate" && (
                                                         <div className="flex justify-end">
-                                                            <button
-                                                                type="button"
-                                                                className="min-h-7 text-right text-xs text-muted hover:underline disabled:opacity-50"
+                                                            <Button
+                                                                variant="text"
+                                                                className="text-right text-xs"
                                                                 aria-expanded={
                                                                     withoutPlate
                                                                 }
@@ -484,7 +487,7 @@ export function VehicleForm({
                                                                 {withoutPlate
                                                                     ? "Gunakan Nomor Polisi"
                                                                     : "Kendaraan tidak memiliki plat?"}
-                                                            </button>
+                                                            </Button>
                                                         </div>
                                                     )}
                                                 </>
@@ -561,7 +564,6 @@ export function VehicleForm({
                                             loadCatalog={loadCatalog}
                                             value={draft}
                                             create={api.createCatalogOption}
-                                            showOptionalLabel={false}
                                             brandError={fieldError("brandId")}
                                             modelError={fieldError("modelId")}
                                             onCatalogChange={setUpdatedCatalog}

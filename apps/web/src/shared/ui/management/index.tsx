@@ -1,10 +1,11 @@
-import { useId } from 'react'
+import { Fragment, useId } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { PageHeader } from '../PageHeader'
-import { Button, ButtonLink, StatusBadge } from '../primitives'
+import { PageBackLink } from '../PageBackLink'
+import { Button, StatusBadge } from '../primitives'
 
 export function ModuleCard({ title, description, icon: Icon, to, status }: {
   title: string; description: string; icon: LucideIcon; to?: string; status?: string
@@ -26,38 +27,48 @@ export type DataColumn<T> = {
   key: string; label: string; render: (row: T) => ReactNode; width?: string; rowHeader?: boolean
 }
 
-export function DataTable<T extends { id: string }>({ label, rows, columns }: {
-  label: string; rows: readonly T[]; columns: readonly DataColumn<T>[]
+type ExpandedDataRow = { id: string; render: (layout: 'table' | 'list') => ReactNode }
+
+export function DataTable<T extends { id: string }>({ label, rows, columns, expanded }: {
+  label: string; rows: readonly T[]; columns: readonly DataColumn<T>[]; expanded?: ExpandedDataRow
 }) {
   return (
     <table className="management-table">
       <caption className="sr-only">{label}</caption>
       <thead><tr>{columns.map(({ key, label, width }) => <th key={key} scope="col" style={{ width }}>{label}</th>)}</tr></thead>
       <tbody>
-        {rows.map((row) => <tr key={row.id}>
-          {columns.map(({ key, rowHeader, render }) => rowHeader
-            ? <th key={key} scope="row">{render(row)}</th> : <td key={key}>{render(row)}</td>)}
-        </tr>)}
+        {rows.map((row) => <Fragment key={row.id}>
+          <tr>
+            {columns.map(({ key, rowHeader, render }) => rowHeader
+              ? <th key={key} scope="row">{render(row)}</th> : <td key={key}>{render(row)}</td>)}
+          </tr>
+          {expanded?.id === row.id && <tr className="management-expanded-row">
+            <td colSpan={columns.length}>{expanded.render('table')}</td>
+          </tr>}
+        </Fragment>)}
       </tbody>
     </table>
   )
 }
 
-export function ResponsiveDataList<T extends { id: string }>({ label, rows, columns, renderCard }: {
+export function ResponsiveDataList<T extends { id: string }>({ label, rows, columns, renderCard, expanded }: {
   label: string; rows: readonly T[]; columns: readonly DataColumn<T>[]; renderCard: (row: T) => ReactNode
+  expanded?: ExpandedDataRow
 }) {
   return (
     <div className="responsive-data">
-      <DataTable label={label} rows={rows} columns={columns} />
+      <div className="management-table-frame">
+        <DataTable label={label} rows={rows} columns={columns} expanded={expanded} />
+      </div>
       <ul className="management-list" aria-label={label} role="list">
-        {rows.map((row) => <li key={row.id}>{renderCard(row)}</li>)}
+        {rows.map((row) => <li key={row.id}>{renderCard(row)}{expanded?.id === row.id && expanded.render('list')}</li>)}
       </ul>
     </div>
   )
 }
 
-export function DataToolbar({ children }: { children: ReactNode }) {
-  return <div role="group" aria-label="Filter dan urutan daftar" className="data-toolbar">{children}</div>
+export function DataToolbar({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div role="group" aria-label="Filter dan urutan daftar" className={`data-toolbar ${className}`}>{children}</div>
 }
 
 export function Pagination({ offset, limit, count, total, maxOffset, onChange }: {
@@ -82,12 +93,12 @@ export function Pagination({ offset, limit, count, total, maxOffset, onChange }:
   )
 }
 
-export function DetailHeader({ title, description, backTo, backLabel, action }: {
-  title: string; description?: string; backTo: string; backLabel: string; action?: ReactNode
+export function DetailHeader({ title, description, backTo, backLabel, action, alignActionWithTitle }: {
+  title: string; description?: string; backTo: string; backLabel: string; action?: ReactNode; alignActionWithTitle?: boolean
 }) {
   return <>
-    <ButtonLink className="management-back" to={backTo} variant="text"><ArrowLeft size={16} aria-hidden="true" />{backLabel}</ButtonLink>
-    <PageHeader title={title} description={description} action={action} />
+    <PageBackLink to={backTo}>{backLabel}</PageBackLink>
+    <PageHeader title={title} description={description} action={action} alignActionWithTitle={alignActionWithTitle} />
   </>
 }
 

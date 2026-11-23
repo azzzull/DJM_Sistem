@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef, useState } from 'react'
-import { Plus, Wrench } from 'lucide-react'
+import { CircleMinus, Pencil, Plus, Wrench } from 'lucide-react'
 import { masterPath } from '../../app/navigation'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -60,7 +60,7 @@ function MechanicDialog({ api, editor, onDismiss, onSaved }: {
     return api.create(input, createRequest.current.key, signal)
   }
 
-  return <DialogShell open title={labels[editor.action]} onDismiss={onDismiss} layout="popup"
+  return <DialogShell open title={labels[editor.action]} onDismiss={onDismiss} layout={editor.action === 'create' ? 'compact' : 'popup'}
     initialFocusRef={deactivating ? cancel : nameInput} allowClose={() => !command.pending}
     footer={<>
       <Button ref={cancel} variant="ghost" onClick={onDismiss} disabled={command.pending}>Batal</Button>
@@ -127,12 +127,15 @@ export function MechanicDirectoryPage() {
     setOffset(next)
   }
 
-  function actions(mechanic: Mechanic) {
+  function actions(mechanic: Mechanic, compact = false) {
     const identity = [mechanic.name, mechanic.phone || mechanic.specialization].filter(Boolean).join(' · ')
-    return <div className="flex flex-wrap gap-1">
-      <Button variant="text" aria-label={`Edit ${identity}`} onClick={() => openEditor({ action: 'update', mechanic })}>Edit</Button>
-      {canDeactivate && mechanic.active && <Button variant="text" aria-label={`Nonaktifkan ${identity}`}
-        onClick={() => openEditor({ action: 'deactivate', mechanic })}>Nonaktifkan</Button>}
+    const buttonClass = compact ? 'management-icon-action' : ''
+    return <div className={compact ? 'flex justify-end' : 'flex flex-wrap gap-1'}>
+      <Button variant="text" className={buttonClass} aria-label={`Edit ${identity}`} onClick={() => openEditor({ action: 'update', mechanic })}>
+        {compact ? <Pencil size={16} aria-hidden="true" /> : 'Edit'}
+      </Button>
+      {canDeactivate && mechanic.active && <Button variant="text" className={buttonClass} aria-label={`Nonaktifkan ${identity}`}
+        onClick={() => openEditor({ action: 'deactivate', mechanic })}>{compact ? <CircleMinus size={16} aria-hidden="true" /> : 'Nonaktifkan'}</Button>}
     </div>
   }
 
@@ -167,15 +170,11 @@ export function MechanicDirectoryPage() {
         {result.status === 'error' && <ErrorState title="Daftar mekanik gagal dimuat" description={result.description} onRetry={retry} />}
         {result.status === 'ready' && (result.data.items.length ? <>
           <ResponsiveDataList label="Daftar mekanik" rows={result.data.items} columns={columns} renderCard={(mechanic) => (
-            <div className="management-list-card grid-cols-1 wrap-anywhere">
-              <div>
-                <strong>{mechanic.name}</strong>
-                <p className="subheading">{mechanic.phone || 'Kontak belum diisi'}</p>
-                <div className="management-list-meta"><MechanicStatus active={mechanic.active} />
-                  {mechanic.specialization && <span className="subheading">{mechanic.specialization}</span>}
-                </div>
-              </div>
-              {actions(mechanic)}
+            <div className="management-list-card management-list-compact mechanic-list-card wrap-anywhere">
+              <strong>{mechanic.name}</strong>
+              <MechanicStatus active={mechanic.active} />
+              <div className="subheading">{[mechanic.phone, mechanic.specialization].filter(Boolean).join(' · ')}</div>
+              {actions(mechanic, true)}
             </div>
           )} />
           <Pagination offset={offset} limit={mechanicPageSize} count={result.data.items.length} total={result.data.total}

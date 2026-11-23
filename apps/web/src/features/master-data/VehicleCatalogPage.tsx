@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { ChevronRight, CircleMinus, Pencil, Plus } from 'lucide-react'
 import { masterPath } from '../../app/navigation'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -41,9 +41,10 @@ function CatalogDialog({ edit, api, onDismiss, onConfirmed, onRefresh }: {
   const action = edit.action === 'create' ? 'Tambah' : edit.action === 'update' ? 'Edit' : 'Nonaktifkan'
   const deactivating = edit.action === 'deactivate'
   const clean = normalizeName(name)
+  const layout = edit.kind === 'brand' && edit.action === 'create' ? 'compact' : 'popup'
 
   return (
-    <DialogShell open layout="popup" title={`${action} ${label}`} allowClose={() => !command.pending} onDismiss={onDismiss}
+    <DialogShell open layout={layout} title={`${action} ${label}`} allowClose={() => !command.pending} onDismiss={onDismiss}
       initialFocusRef={nameInput}
       description={edit.kind === 'model' ? `Merek kendaraan ${edit.brand.name}` : undefined}
       footer={<Button type="submit" form={formId} disabled={command.pending || (!deactivating && !clean)}>
@@ -88,7 +89,6 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
   const [notice, setNotice] = useState('')
   const [revision, setRevision] = useState(0)
   const brandsHeading = useRef<HTMLHeadingElement>(null)
-  const modelsHeading = useRef<HTMLHeadingElement>(null)
   const brandsId = useId()
   const modelsId = useId()
   const brands = useRead(api.listBrands, 0, revision)
@@ -97,11 +97,6 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
   const models = useRead(selected ? readModels : null, 0, revision)
   const filtered = brands.result.status === 'ready'
     ? brands.result.data.filter(({ name }) => searchKey(name).includes(searchKey(query))) : []
-
-  function selectBrand(id: string) {
-    setSelected(id)
-    modelsHeading.current?.focus()
-  }
 
   function openEditor(next: Edit) {
     setNotice('')
@@ -112,23 +107,41 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
     setRevision((current) => current + 1)
   }
 
-  function actions(target: Target, record: CatalogRecord) {
+  function actions(target: Target, record: CatalogRecord, compact = false) {
     if (!canEdit || !record.active) return null
-    return <div className="flex flex-wrap gap-1">
-      <Button variant="text" aria-label={`Edit ${record.name}`} onClick={() => openEditor({ ...target, action: 'update', record })}>Edit</Button>
-      {canDeactivate && <Button variant="text" aria-label={`Nonaktifkan ${record.name}`} onClick={() => openEditor({ ...target, action: 'deactivate', record })}>Nonaktifkan</Button>}
+    const buttonClass = compact ? 'management-icon-action' : ''
+    return <div className={compact ? 'flex' : 'flex flex-wrap gap-1'}>
+      <Button variant="text" className={`${buttonClass} ${target.kind === 'model' ? 'management-row-trigger' : 'management-row-action'}`}
+        aria-label={`Edit ${record.name}`} onClick={() => openEditor({ ...target, action: 'update', record })}>
+        {compact ? <Pencil size={16} aria-hidden="true" /> : 'Edit'}
+      </Button>
+      {canDeactivate && <Button variant="text" className={`${buttonClass} management-row-action`}
+        aria-label={`Nonaktifkan ${record.name}`} onClick={() => openEditor({ ...target, action: 'deactivate', record })}>
+        {compact ? <CircleMinus size={16} aria-hidden="true" /> : 'Nonaktifkan'}
+      </Button>}
     </div>
   }
 
-  const brandButton = (brand: CatalogBrand) => <Button variant="text" className="min-w-0 text-left wrap-anywhere"
-    aria-pressed={brand.id === selected} aria-controls={modelsId} onClick={() => selectBrand(brand.id)}>{brand.name}</Button>
+  const brandButton = (brand: CatalogBrand, layout: 'table' | 'list') => {
+    const expanded = brand.id === selected
+    const countId = layout === 'list' ? `${modelsId}-count-${brand.id}` : undefined
+    return <Button variant="text" className="management-row-trigger min-w-0 justify-start text-start wrap-anywhere"
+      aria-label={brand.name} aria-describedby={countId}
+      aria-expanded={expanded} aria-controls={expanded ? `${modelsId}-${layout}` : undefined}
+      onClick={() => setSelected(expanded ? '' : brand.id)}>
+      <ChevronRight size={15} aria-hidden="true" className={expanded ? 'rotate-90' : undefined} />
+      <span>
+        {brand.name}
+        {countId && <span id={countId} className="subheading block font-normal">{brand.modelCount.toLocaleString('id-ID')} model</span>}
+      </span>
+    </Button>
+  }
   const brandColumns: DataColumn<CatalogBrand>[] = [
-    { key: 'name', label: 'Nama merek', rowHeader: true, render: brandButton },
-    { key: 'status', label: 'Status', width: '24%', render: (brand) => <CatalogStatus active={brand.active} /> },
-    { key: 'count', label: 'Jumlah model', width: '25%', render: (brand) => brand.modelCount.toLocaleString('id-ID') },
+    { key: 'name', label: 'Nama merek', rowHeader: true, render: (brand) => brandButton(brand, 'table') },
+    { key: 'status', label: 'Status', width: '17%', render: (brand) => <CatalogStatus active={brand.active} /> },
+    { key: 'count', label: 'Jumlah model', width: '20%', render: (brand) => brand.modelCount.toLocaleString('id-ID') },
   ]
-  const brandActions = (brand: CatalogBrand) => actions({ kind: 'brand' }, brand)
-  if (canEdit) brandColumns.push({ key: 'actions', label: 'Aksi', width: '33%', render: brandActions })
+  if (canEdit) brandColumns.push({ key: 'actions', label: 'Aksi', width: '28%', render: (brand) => actions({ kind: 'brand' }, brand) })
   const modelColumns: DataColumn<CatalogModel>[] = [
     { key: 'name', label: 'Nama model', rowHeader: true, render: (model) => <span className="wrap-anywhere">{model.name}</span> },
     { key: 'status', label: 'Status', width: '24%', render: (model) => <CatalogStatus active={model.active} /> },
@@ -136,61 +149,60 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
   const modelActions = (record: CatalogModel) => selectedBrand && actions({ kind: 'model', brand: selectedBrand }, record)
   if (canEdit) modelColumns.push({ key: 'actions', label: 'Aksi', width: '33%', render: modelActions })
 
+  function renderModels(layout: 'table' | 'list') {
+    if (!selectedBrand) return null
+    const id = `${modelsId}-${layout}`
+    return <section id={id} aria-labelledby={`${id}-title`} className="catalog-model-panel">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+        <h3 id={`${id}-title`} className="min-w-0 font-bold wrap-anywhere">Model {selectedBrand.name}</h3>
+        {selectedBrand.active && <Button variant="light" onClick={() => openEditor({ kind: 'model', brand: selectedBrand, action: 'create' })}>
+          <Plus size={16} aria-hidden="true" />Tambah Model
+        </Button>}
+      </div>
+      {!selectedBrand.active && <p className="field-hint">Merek nonaktif. Seluruh modelnya disembunyikan dari pilihan kendaraan baru.</p>}
+      {models.result.status === 'loading' && <LoadingState label="Memuat daftar model…" />}
+      {models.result.status === 'error' && <ErrorState title="Daftar model gagal dimuat" description={models.result.description} onRetry={models.retry} />}
+      {models.result.status === 'ready' && (models.result.data.length ? (
+        <ResponsiveDataList label="Daftar model kendaraan" rows={models.result.data} columns={modelColumns} renderCard={(model) => (
+          <div className="management-list-card management-list-compact catalog-list-card">
+            <strong className="wrap-anywhere">{model.name}</strong>
+            <CatalogStatus active={model.active} />
+            {actions({ kind: 'model', brand: selectedBrand }, model, true)}
+          </div>
+        )} />
+      ) : <p className="field-hint py-2">Belum ada model untuk merek ini</p>)}
+    </section>
+  }
+
   return (
     <>
       <DetailHeader title="Merek & Model Kendaraan" description="Kelola katalog yang dipakai saat memilih kendaraan."
         backTo={masterPath} backLabel="Kembali ke Master Data"
         action={<Button onClick={() => openEditor({ kind: 'brand', action: 'create' })}><Plus size={16} aria-hidden="true" />Tambah Merek</Button>} />
       <p className={notice ? 'field-hint pb-3' : 'sr-only'} role="status">{notice}</p>
-      <div className="grid min-w-0 gap-4">
-        <Card role="region" aria-labelledby={brandsId}>
-          <div className="grid min-w-0 gap-3 border-b border-line p-4">
-            <h2 id={brandsId} ref={brandsHeading} tabIndex={-1} className="font-bold">Daftar merek</h2>
-            <div className="max-w-sm">
-              <FormField label="Cari merek">
-                {(props) => <Input {...props} type="search" placeholder="Nama merek" maxLength={100}
-                  value={query} onChange={(event) => setQuery(event.target.value)} />}
-              </FormField>
+      <Card role="region" aria-labelledby={brandsId}>
+        <div className="grid min-w-0 gap-3 border-b border-line p-4">
+          <h2 id={brandsId} ref={brandsHeading} tabIndex={-1} className="font-bold">Daftar merek</h2>
+          <div className="max-w-sm">
+            <FormField label="Cari merek">
+              {(props) => <Input {...props} type="search" placeholder="Nama merek" maxLength={100}
+                value={query} onChange={(event) => setQuery(event.target.value)} />}
+            </FormField>
+          </div>
+        </div>
+        {brands.result.status === 'loading' && <LoadingState label="Memuat daftar merek…" />}
+        {brands.result.status === 'error' && <ErrorState title="Daftar merek gagal dimuat" description={brands.result.description} onRetry={brands.retry} />}
+        {brands.result.status === 'ready' && (filtered.length ? (
+          <ResponsiveDataList label="Daftar merek kendaraan" rows={filtered} columns={brandColumns}
+            expanded={selectedBrand ? { id: selectedBrand.id, render: renderModels } : undefined} renderCard={(brand) => (
+            <div className="management-list-card management-list-compact catalog-list-card">
+              {brandButton(brand, 'list')}
+              <CatalogStatus active={brand.active} />
+              {actions({ kind: 'brand' }, brand, true)}
             </div>
-          </div>
-          {brands.result.status === 'loading' && <LoadingState label="Memuat daftar merek…" />}
-          {brands.result.status === 'error' && <ErrorState title="Daftar merek gagal dimuat" description={brands.result.description} onRetry={brands.retry} />}
-          {brands.result.status === 'ready' && (filtered.length ? (
-            <ResponsiveDataList label="Daftar merek kendaraan" rows={filtered} columns={brandColumns} renderCard={(brand) => (
-              <div className="management-list-card grid-cols-1">
-                <div>{brandButton(brand)}</div>
-                <div className="management-list-meta"><CatalogStatus active={brand.active} /><span>{brand.modelCount.toLocaleString('id-ID')} model</span></div>
-                {brandActions(brand)}
-              </div>
-            )} />
-          ) : <EmptyState title={query.trim() ? 'Merek tidak ditemukan' : 'Belum ada merek kendaraan'} />)}
-        </Card>
-        <Card id={modelsId} role="region" aria-labelledby={`${modelsId}-title`}>
-          <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-line p-4">
-            <h2 id={`${modelsId}-title`} ref={modelsHeading} tabIndex={-1} className="min-w-0 font-bold wrap-anywhere">
-              {selectedBrand ? `Model ${selectedBrand.name}` : 'Daftar model'}
-            </h2>
-            {selectedBrand && <div className="flex min-w-0 flex-wrap gap-1">
-              {selectedBrand.active && <Button variant="light" onClick={() => openEditor({ kind: 'model', brand: selectedBrand, action: 'create' })}>
-                <Plus size={16} aria-hidden="true" />Tambah Model
-              </Button>}
-            </div>}
-          </div>
-          {!selected && <EmptyState title="Pilih merek untuk melihat modelnya" />}
-          {selectedBrand && !selectedBrand.active && <p className="field-hint px-4 pt-3">Merek nonaktif. Seluruh modelnya disembunyikan dari pilihan kendaraan baru.</p>}
-          {models.result.status === 'loading' && <LoadingState label="Memuat daftar model…" />}
-          {models.result.status === 'error' && <ErrorState title="Daftar model gagal dimuat" description={models.result.description} onRetry={models.retry} />}
-          {models.result.status === 'ready' && (models.result.data.length ? (
-            <ResponsiveDataList label="Daftar model kendaraan" rows={models.result.data} columns={modelColumns} renderCard={(model) => (
-              <div className="management-list-card grid-cols-1">
-                <strong className="wrap-anywhere">{model.name}</strong>
-                <div><CatalogStatus active={model.active} /></div>
-                {modelActions(model)}
-              </div>
-            )} />
-          ) : <EmptyState title="Belum ada model untuk merek ini" />)}
-        </Card>
-      </div>
+          )} />
+        ) : <EmptyState title={query.trim() ? 'Merek tidak ditemukan' : 'Belum ada merek kendaraan'} />)}
+      </Card>
       {edit && <CatalogDialog edit={edit} api={api} onDismiss={() => setEdit(null)} onRefresh={refreshCatalog} onConfirmed={(id) => {
         const isBrandCreation = edit.kind === 'brand' && edit.action === 'create'
         if (isBrandCreation) {
@@ -199,8 +211,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
         }
         setNotice(edit.action === 'deactivate' ? 'Data katalog sudah dinonaktifkan.' : 'Data katalog sudah dikonfirmasi.')
         refreshCatalog()
-        if (isBrandCreation) brandsHeading.current?.focus()
-        else modelsHeading.current?.focus()
+        brandsHeading.current?.focus({ preventScroll: !isBrandCreation })
       }} />}
     </>
   )

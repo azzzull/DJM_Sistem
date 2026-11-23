@@ -52,7 +52,6 @@ export function CustomerPicker({ searchCustomers, onChange, onAdd, input }: {
   )
 }
 
-export type LoadVehicles = (customerId: string, signal: AbortSignal) => Promise<readonly Vehicle[]>
 
 function vehicleLabel(vehicle: Vehicle) {
   const model = [vehicle.brand, vehicle.model].filter(Boolean).join(' ')
@@ -99,20 +98,18 @@ function SelectedVehicleDetails({ vehicle, loadDetail }: {
   )
 }
 
-export function VehiclePicker({ customerId, value, loadVehicles, loadDetail, onChange, onAdd, titleRef, revision = 0 }: {
+export function VehiclePicker({ customerId, value, ownedVehicles, loadDetail, onChange, onAdd, titleRef }: {
   customerId: string | null
   value: string
-  loadVehicles: LoadVehicles
+  ownedVehicles: ReturnType<typeof useRead<readonly Vehicle[]>>
   loadDetail?: (id: string, signal: AbortSignal) => Promise<VehicleDetail>
   onChange: (customerId: string, vehicles: readonly Vehicle[], id: string) => void
   onAdd: (vehicles: readonly Vehicle[]) => void
   titleRef: RefObject<HTMLHeadingElement | null>
-  revision?: number
 }) {
   const groupName = useId()
   const titleId = useId()
-  const load = useCallback((signal: AbortSignal) => customerId ? loadVehicles(customerId, signal) : Promise.resolve([]), [customerId, loadVehicles])
-  const { result, retry } = useRead(customerId ? load : null, 0, revision)
+  const { result, retry } = ownedVehicles
 
   if (!customerId) {
     return (

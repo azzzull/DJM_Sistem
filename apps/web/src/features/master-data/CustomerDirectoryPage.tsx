@@ -84,8 +84,7 @@ export function CustomerDirectoryPage({ api: base }: { api: ContextualApi }) {
   ]
 
   return <>
-    <DetailHeader title="Pelanggan" backTo={masterPath} backLabel="Master Data"
-      description="Kelola kontak dan lihat kendaraan milik pelanggan."
+    <DetailHeader title="Pelanggan" backTo={masterPath} backLabel="Master Data" alignActionWithTitle
       action={<Button disabled={!canAdd} onClick={() => setAdding(true)}><Plus size={17} aria-hidden="true" />Tambah Pelanggan</Button>} />
 
     {result.status === 'ready' && <dl className="management-stats">

@@ -1,6 +1,9 @@
 import { useState } from 'react'
+import { DateTimePicker } from '../../shared/ui/DateTimePicker'
+import { PageBackLink } from '../../shared/ui/PageBackLink'
 import { PageHeader } from '../../shared/ui/PageHeader'
-import { Button, ButtonLink, Card, FormField, Input } from '../../shared/ui/primitives'
+import { workshopTimeZone } from '../../shared/ui/dateTime'
+import { Button, Card, FormField, Input } from '../../shared/ui/primitives'
 import { MechanicPicker } from '../mechanics/MechanicPicker'
 import { useMechanicManagement } from '../mechanics/mechanicApi'
 import type { MechanicOption } from '../mechanics/mechanicApi'
@@ -13,8 +16,8 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
   const [selectedMechanics, setSelectedMechanics] = useState<MechanicOption[]>([])
   return (
     <>
-      <PageHeader title="Buat PKB" description="Catat kendaraan masuk dan pilih pelanggan serta kendaraannya."
-        action={<ButtonLink variant="ghost" to="/servis">Kembali ke Servis</ButtonLink>} />
+      <PageBackLink to="/servis">Kembali ke Servis</PageBackLink>
+      <PageHeader title="Buat PKB" description="Catat kendaraan masuk dan pilih pelanggan serta kendaraannya." />
       <div className="grid min-w-0 gap-4">
         <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-6">
           <h2 className="font-bold">Pelanggan &amp; Kendaraan</h2>
@@ -28,7 +31,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
                 {(props) => <Input {...props} type="number" inputMode="numeric" min={0} max={2147483647} step={1} name="odometer_km" />}
               </FormField>
               <FormField label="Tanggal dan waktu masuk" hint="Waktu Indonesia Barat (WIB)">
-                {(props) => <Input {...props} type="datetime-local" name="checked_in_at" />}
+                {(props) => <DateTimePicker {...props} name="checked_in_at" timeZone={workshopTimeZone} />}
               </FormField>
             </div>
             <FormField label="Keluhan pelanggan">

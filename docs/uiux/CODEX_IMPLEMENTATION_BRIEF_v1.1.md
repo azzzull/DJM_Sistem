@@ -13,6 +13,14 @@ Implement the approved DJM (Diant Jaya Motor) mobile-first PWA design using the 
 7. **Business safety**: The frontend must call server-protected RPC functions for business operations; never mutate inventory balances or approvals directly. Show loading/error/confirmed-success states clearly. Prototype mock interactions must not be confused with database persistence.
 8. **Responsive test**: verify routes, modals, selects while keyboard is open, table/card content, long names/plates, skeleton/loading states and errors on mobile, iOS Safari, Android Chrome as availability permits.
 
+## Konvensi global DJM
+
+- Letakkan `PageBackLink` di kiri atas area konten sebelum judul. Gunakan ikon panah kiri dan rute tujuan yang eksplisit seperti pada Detail Pelanggan.
+- Gunakan perubahan warna atau latar pada hover dan saat tombol ditekan. Tombol dan tautan bergaya tombol selalu tanpa garis bawah. Pertahankan outline `:focus-visible` untuk navigasi keyboard.
+- Gunakan `FormField` atau `FormLabel`. Field wajib memakai asterisk merah dan semantik wajib pada kontrol. Label field opsional hanya berisi nama field.
+- Gunakan `DialogShell` untuk modal di tengah desktop. Pada lebar ≤700 px, gunakan `layout="compact"` untuk pilihan, filter, atau konfirmasi singkat dan `layout="sheet"` untuk formulir panjang. Sediakan area isi yang bisa digulir, footer yang terjangkau saat keyboard terbuka, dan fokus yang kembali ke pemicu saat ditutup. Gunakan langkah di dialog yang sama untuk konfirmasi terkait.
+- Gunakan `DateTimePicker` untuk tanggal dan waktu operasional baru. Kalender memakai locale Indonesia, kontrol jam dan menit 24 jam, dan zona waktu eksplisit. Draft PKB menampilkan WIB dan menyimpan nilai lokal berbentuk `YYYY-MM-DDTHH:mm`. Integrasi ke API bertipe `timestamptz` perlu mengirim offset yang sesuai dengan zona operasional.
+
 ## Modern Web Guidance installation for Codex (official)
 
 ```sh

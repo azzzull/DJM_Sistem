@@ -12,7 +12,7 @@ type DialogShellProps = {
   lightDismiss?: boolean
   children: ReactNode
   footer?: ReactNode
-  layout?: 'default' | 'sheet' | 'popup'
+  layout?: 'default' | 'compact' | 'sheet' | 'popup'
   allowClose?: () => boolean
   initialFocusRef?: RefObject<HTMLElement | null>
 }
@@ -41,9 +41,12 @@ export function DialogShell({
       if (event?.type === 'resize' && hasScrollableBody && viewport.scale === 1) {
         const body = dialog.querySelector('.dialog-scroll-body')
         const field = document.activeElement
-        if (field instanceof HTMLElement && body?.contains(field) &&
-          field.getBoundingClientRect().bottom > body.getBoundingClientRect().bottom) {
-          field.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+        if (field instanceof HTMLElement && body?.contains(field)) {
+          const visible = body.getBoundingClientRect()
+          const bounds = field.getBoundingClientRect()
+          if (bounds.top < visible.top || bounds.bottom > visible.bottom) {
+            field.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+          }
         }
       }
     }

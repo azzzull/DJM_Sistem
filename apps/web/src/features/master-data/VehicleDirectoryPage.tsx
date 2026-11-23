@@ -25,8 +25,8 @@ const statuses = [
 ]
 
 const sorts = [
-  { value: 'plate_asc', label: 'Nomor polisi A–Z' },
-  { value: 'plate_desc', label: 'Nomor polisi Z–A' },
+  { value: 'plate_asc', label: 'Plat A–Z' },
+  { value: 'plate_desc', label: 'Plat Z–A' },
   { value: 'year_desc', label: 'Tahun terbaru' },
 ]
 
@@ -99,10 +99,10 @@ export function VehicleDirectoryPage({ api: base }: { api: ContextualApi }) {
   ]
 
   return <>
-    <DetailHeader title="Kendaraan" backTo={masterPath} backLabel="Master Data"
+    <DetailHeader title="Kendaraan" backTo={masterPath} backLabel="Master Data" alignActionWithTitle
       action={<Button disabled={!canAdd} onClick={() => setAdding(true)}><Plus size={17} aria-hidden="true" />Tambah Kendaraan</Button>} />
     <Card className="management-panel">
-      {registry && <DataToolbar>
+      {registry && <DataToolbar className="vehicle-toolbar">
         <FormField label="Cari kendaraan">
           {(props) => <Input {...props} type="search" value={query} maxLength={120} placeholder="Nomor polisi, VIN, atau merek/model"
             onChange={(event) => filter('q', event.target.value)} />}
@@ -121,14 +121,13 @@ export function VehicleDirectoryPage({ api: base }: { api: ContextualApi }) {
         {result.status === 'error' && <ErrorState title="Daftar kendaraan gagal dimuat" description={result.description} onRetry={retry} />}
         {result.status === 'ready' && (result.data.items.length > 0 ? <>
           <ResponsiveDataList label="Daftar kendaraan" rows={result.data.items} columns={columns} renderCard={(row) =>
-            <Link to={`${vehiclePath}/${row.id}`} state={{ returnTo }} className="management-list-card">
-              <div>
+            <Link to={`${vehiclePath}/${row.id}`} state={{ returnTo }} className="management-list-card management-list-compact">
+              <div className="min-w-0">
                 <strong>{row.plate || 'Plat belum diisi'}</strong>
                 <p>{[vehicleMake(row), row.year].filter(Boolean).join(' · ')}</p>
                 <p className="subheading">{row.ownerName || 'Pemilik aktif belum tercatat'}</p>
-                <div className="management-list-meta"><VehicleStatusBadge active={row.active} /></div>
               </div>
-              <ChevronRight size={18} aria-hidden="true" />
+              <VehicleStatusBadge active={row.active} />
             </Link>} />
           <Pagination offset={offset} limit={vehiclePageSize} count={result.data.items.length} total={result.data.total}
             maxOffset={vehicleMaxOffset} onChange={changePage} />

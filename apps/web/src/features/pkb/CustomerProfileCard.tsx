@@ -1,13 +1,15 @@
 import { useCallback } from 'react'
 import { Button, Card } from '../../shared/ui/primitives'
 import type { ContextualApi } from './contextualApi'
+import { sameCustomerPhone } from './contextualApi'
 import type { Customer } from './selection'
 import { useRead } from './useRead'
 
-export function CustomerProfileCard({ customer, getCustomer, onChange, onEdit }: {
+export function CustomerProfileCard({ customer, getCustomer, vehicleCount, onChange, onEdit }: {
   customer: Customer
   getCustomer?: ContextualApi['getCustomer']
-  onChange: () => void
+  vehicleCount?: number
+  onChange?: () => void
   onEdit?: () => void
 }) {
   const { id, address, whatsappPhone } = customer
@@ -27,16 +29,18 @@ export function CustomerProfileCard({ customer, getCustomer, onChange, onEdit }:
         <p className="text-xs font-semibold text-action">Pelanggan terpilih</p>
         <p className="font-bold">{profile.name}</p>
         {profile.phone && <p className="subheading">Tel. {profile.phone}</p>}
-        {profile.whatsappPhone && profile.whatsappPhone !== profile.phone && <p className="subheading">WA {profile.whatsappPhone}</p>}
-        {profile.address && <p className="subheading line-clamp-2" title={profile.address}>{profile.address}</p>}
+        {profile.whatsappPhone && !sameCustomerPhone(profile.whatsappPhone, profile.phone ?? '') &&
+          <p className="subheading">WA {profile.whatsappPhone}</p>}
+        {profile.address && <p className="subheading">{profile.address}</p>}
+        {vehicleCount !== undefined && <p className="subheading">{vehicleCount.toLocaleString('id-ID')} kendaraan aktif</p>}
         {result.status === 'error' && <p className="subheading" role="status">Detail pelanggan gagal dimuat. {result.description}
           <Button variant="text" onClick={retry}>Coba lagi</Button>
         </p>}
       </div>
-      <div className="flex flex-wrap gap-x-2">
+      {(onEdit || onChange) && <div className="flex flex-wrap gap-x-2">
         {onEdit && <Button variant="text" onClick={onEdit}>Edit Pelanggan</Button>}
-        <Button variant="text" onClick={onChange}>Ganti Pelanggan</Button>
-      </div>
+        {onChange && <Button variant="text" onClick={onChange}>Ganti Pelanggan</Button>}
+      </div>}
     </Card>
   )
 }

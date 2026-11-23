@@ -36,6 +36,20 @@ export function normalizeCustomerPhone(value: string) {
   return /^62[1-9][0-9]{6,12}$/.test(canonical) ? `+${canonical}` : null
 }
 
+export function sameCustomerPhone(first: string, second: string) {
+  const normalized = normalizeCustomerPhone(first)
+  return first.trim() === second.trim() || (normalized !== null && normalized === normalizeCustomerPhone(second))
+}
+
+export function customerContactDraft(draft: CustomerDraft, mode: 'initial' | 'single' | 'separate', initial?: CustomerDraft): CustomerDraft {
+  if (mode === 'separate') return draft
+  if (mode === 'initial' && initial && sameCustomerPhone(draft.phone, initial.phone)) {
+    return { ...draft, whatsappPhone: initial.whatsappPhone }
+  }
+  const phone = normalizeCustomerPhone(draft.phone)
+  return { ...draft, whatsappPhone: phone && /^\+628[1-9]/.test(phone) ? phone : '' }
+}
+
 export function validateCustomer(draft: CustomerDraft, initial?: CustomerDraft): Partial<Record<keyof CustomerDraft, string>> {
   function phoneError(value = '', previous?: string) {
     return value.trim() && value !== previous && !normalizeCustomerPhone(value)
