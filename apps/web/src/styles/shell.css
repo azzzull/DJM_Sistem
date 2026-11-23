@@ -258,7 +258,8 @@
       display: grid;
       align-content: center;
       min-inline-size: 0;
-      padding: 0 max(0.4375rem, var(--safe-right)) var(--safe-bottom) max(0.4375rem, var(--safe-left));
+      padding-block: 0.375rem max(0.125rem, var(--safe-bottom));
+      padding-inline: max(0.4375rem, var(--safe-left)) max(0.4375rem, var(--safe-right));
       background: var(--color-surface);
       box-shadow: 0 -1px 0 var(--color-line), 0 -7px 22px rgb(40 45 52 / 6%);
     }

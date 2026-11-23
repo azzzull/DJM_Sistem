@@ -296,7 +296,9 @@ test('keyboard simulasi PKB mengisolasi scroll form dan memulihkan posisi bottom
   })
   const originalNav = await navGeometry()
   expect(originalNav.bottom).toBe(780)
-  expect(originalNav.height).toBe(44)
+  expect(originalNav.height).toBe(52)
+  await expect(nav).toHaveCSS('padding-top', '6px')
+  await expect(nav).toHaveCSS('padding-bottom', '2px')
   expect(await nav.getByRole('link').first().evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
 
   async function simulateKeyboard(inset: number, offsetTop = 0) {
