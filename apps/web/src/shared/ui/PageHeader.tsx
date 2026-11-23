@@ -8,14 +8,16 @@ export function PageHeader({ title, description, action, alignActionWithTitle }:
   alignActionWithTitle?: boolean
 }) {
   useEffect(() => { document.title = `${title} | Diant Jaya Motor` }, [title])
+  const summary = description && <p className="subheading">{description}</p>
   return (
     <header className={alignActionWithTitle ? 'page-heading page-heading--title-action' : 'page-heading'}>
       <div className="min-w-0">
         <p className="eyebrow">Diant Jaya Motor</p>
         <h1>{title}</h1>
-        {description && <p className="subheading">{description}</p>}
+        {!alignActionWithTitle && summary}
       </div>
       {action}
+      {alignActionWithTitle && summary}
     </header>
   )
 }

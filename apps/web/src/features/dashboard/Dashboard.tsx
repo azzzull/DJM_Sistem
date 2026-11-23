@@ -26,12 +26,13 @@ export function Dashboard({ role }: { role: Role }) {
       <PageHeader
         title={owner ? 'Ringkasan Bengkel' : 'Halo, Admin'}
         description="Data operasional bengkel belum tersedia."
+        alignActionWithTitle={!owner}
         action={owner ? (
           <ButtonLink to="/persetujuan">
             Buka Persetujuan <ArrowRight size={16} aria-hidden="true" />
           </ButtonLink>
         ) : (
-          <ButtonLink className="dashboard-create" to={pkbPath}>
+          <ButtonLink to={pkbPath}>
             <Plus size={16} aria-hidden="true" /> Buat PKB
           </ButtonLink>
         )}

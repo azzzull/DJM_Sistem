@@ -184,25 +184,45 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
     if (!region) return
     const mobile = window.matchMedia('(max-width: 700px)')
     const viewport = window.visualViewport
+    let frame = 0
 
-    function keepFocusedFieldVisible() {
+    function syncKeyboardViewport() {
+      if (!region) return
       const field = document.activeElement
-      if (!region || !mobile.matches || (viewport && viewport.scale !== 1) ||
-        !field?.matches('input, textarea, [contenteditable="true"]') || !main.current?.contains(field)) return
+      const editing = mobile.matches && (!viewport || viewport.scale === 1) && main.current?.contains(field) &&
+        field?.matches('input:not([type="checkbox"], [type="radio"], [readonly]), textarea:not([readonly]), [contenteditable="true"]')
+      const visibleBottom = editing && viewport ? viewport.offsetTop + viewport.height : window.innerHeight
+      const inset = Math.max(0, window.innerHeight - visibleBottom)
+      if (inset > 1) region.style.setProperty('--keyboard-inset', `${inset}px`)
+      else region.style.removeProperty('--keyboard-inset')
 
-      // A keyboard can shrink the visual viewport after the browser has already focused the field.
-      const bottom = Math.min(region.getBoundingClientRect().bottom,
-        viewport ? viewport.offsetTop + viewport.height : window.innerHeight)
-      const padding = parseFloat(getComputedStyle(region).scrollPaddingBlockEnd) || 0
+      // DialogShell already fits and scrolls its body against the visual viewport.
+      if (!editing || !field || field.closest('dialog')) return
+      const scroller = field.closest<HTMLElement>('[popover]') ?? region
+      const bottom = Math.min(scroller.getBoundingClientRect().bottom, visibleBottom)
+      const padding = parseFloat(getComputedStyle(scroller).scrollPaddingBlockEnd) || 0
       const clipped = field.getBoundingClientRect().bottom - bottom + padding
-      if (clipped > 0) region.scrollBy({ top: clipped, behavior: 'instant' })
+      if (clipped > 0) scroller.scrollBy({ top: Math.ceil(clipped), behavior: 'instant' })
     }
 
-    window.addEventListener('resize', keepFocusedFieldVisible)
-    viewport?.addEventListener('resize', keepFocusedFieldVisible)
+    function scheduleSync() {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(syncKeyboardViewport)
+    }
+
+    window.addEventListener('resize', scheduleSync)
+    viewport?.addEventListener('resize', scheduleSync)
+    viewport?.addEventListener('scroll', scheduleSync)
+    region.addEventListener('focusin', scheduleSync)
+    region.addEventListener('focusout', scheduleSync)
     return () => {
-      window.removeEventListener('resize', keepFocusedFieldVisible)
-      viewport?.removeEventListener('resize', keepFocusedFieldVisible)
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', scheduleSync)
+      viewport?.removeEventListener('resize', scheduleSync)
+      viewport?.removeEventListener('scroll', scheduleSync)
+      region.removeEventListener('focusin', scheduleSync)
+      region.removeEventListener('focusout', scheduleSync)
+      region.style.removeProperty('--keyboard-inset')
     }
   }, [])
 

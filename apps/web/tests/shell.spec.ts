@@ -53,6 +53,39 @@ async function assertFits(locator: Locator, page: Page) {
   expect(noOverflow).toBe(true)
 }
 
+test('Buat PKB sejajar dengan judul Admin dan fokus navigasi bebas bingkai halaman', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 })
+  await enterShell(page)
+  const main = page.getByRole('main')
+  const greeting = page.getByRole('heading', { name: 'Halo, Admin', exact: true })
+  const create = main.getByRole('link', { name: 'Buat PKB', exact: true })
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 780 })
+    const [titleBox, actionBox] = await Promise.all([greeting.boundingBox(), create.boundingBox()])
+    expect(titleBox && actionBox && titleBox.x < actionBox.x &&
+      Math.abs(titleBox.y + titleBox.height / 2 - actionBox.y - actionBox.height / 2) < 8).toBe(true)
+    await assertNoOverflow(page)
+  }
+
+  await page.setViewportSize({ width: 390, height: 780 })
+  await create.click()
+  await expect(page).toHaveURL('/servis/baru')
+  await expect(main).toBeFocused()
+  await expect(main).toHaveCSS('outline-style', 'none')
+  await page.getByRole('navigation', { name: 'Navigasi utama' }).getByRole('link', { name: 'Beranda' }).click()
+  await expect(main).toBeFocused()
+  await expect(main).toHaveCSS('outline-style', 'none')
+
+  const skip = page.getByRole('link', { name: 'Lewati ke konten' })
+  await skip.focus()
+  await skip.press('Enter')
+  await expect(main).toBeFocused()
+  await expect(greeting).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Tab')
+  await expect(create).toBeFocused()
+  await expect(create).toHaveCSS('outline-style', 'solid')
+})
+
 for (const width of viewports) {
   test(`audit shell dan overlay pada ${width}px`, async ({ page }, testInfo) => {
     const errors: string[] = []
@@ -250,6 +283,63 @@ test('Admin melihat halaman akses terbatas dan 404 yang dapat dinavigasi', async
   await expect(page.getByRole('heading', { name: 'Halo, Admin' })).toBeVisible()
 })
 
+test('keyboard simulasi PKB memperpendek area form dan menjaga posisi bottom nav', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 })
+  await login(page, accounts.admin, '/servis/baru')
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /interactive-widget=resizes-visual/)
+  const shell = page.locator('.shell')
+  const nav = page.locator('.bottom-nav')
+  const note = page.getByRole('textbox', { name: 'Catatan tambahan' })
+  const navGeometry = () => nav.evaluate((element) => {
+    const { top, bottom, height } = element.getBoundingClientRect()
+    return { top, bottom, height }
+  })
+  const originalNav = await navGeometry()
+  expect(originalNav.bottom).toBe(780)
+  expect(originalNav.height).toBeLessThanOrEqual(50)
+  expect(await nav.getByRole('link').first().evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
+
+  async function simulateKeyboard(inset: number) {
+    await page.evaluate((pixels) => {
+      const viewport = window.visualViewport!
+      if (pixels) Object.defineProperty(viewport, 'height', { value: innerHeight - pixels, configurable: true })
+      else Reflect.deleteProperty(viewport, 'height')
+      viewport.dispatchEvent(new Event('resize'))
+    }, inset)
+  }
+
+  await note.focus()
+  await note.fill('Hubungi sebelum estimasi')
+  for (const inset of [320, 360]) {
+    await simulateKeyboard(inset)
+    await expect.poll(async () => (await shell.boundingBox())!.height).toBe(780 - inset)
+    await expect.poll(async () => {
+      const { y, height } = (await note.boundingBox())!
+      return y + height
+    }).toBeLessThanOrEqual(780 - inset)
+    expect(await navGeometry()).toEqual(originalNav)
+    await simulateKeyboard(0)
+    await expect.poll(async () => (await shell.boundingBox())!.height).toBe(originalNav.top)
+    expect(await navGeometry()).toEqual(originalNav)
+  }
+  await expect(note).toHaveValue('Hubungi sebelum estimasi')
+
+  await page.getByRole('button', { name: 'Tanggal dan waktu masuk' }).click()
+  const picker = page.getByRole('dialog', { name: 'Pilih tanggal dan waktu' })
+  const hour = picker.getByRole('textbox', { name: 'Jam (00–23)' })
+  await hour.focus()
+  await simulateKeyboard(360)
+  await expect.poll(async () => {
+    const { y, height } = (await hour.boundingBox())!
+    return y + height
+  }).toBeLessThanOrEqual(420)
+  expect(await navGeometry()).toEqual(originalNav)
+  await simulateKeyboard(0)
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeHidden()
+  await assertNoOverflow(page)
+})
+
 test('safe area simulasi memisahkan bottom nav dan form saat viewport memendek', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 })
   await enterShell(page)
@@ -263,7 +353,7 @@ test('safe area simulasi memisahkan bottom nav dan form saat viewport memendek',
   await expect(page.locator('.topbar')).toHaveCSS('padding-top', '24px')
   const bottom = page.locator('.bottom-nav')
   const lastTab = bottom.getByRole('link', { name: 'Lainnya' })
-  expect(await bottom.evaluate((element) => parseFloat(getComputedStyle(element).paddingBottom))).toBeGreaterThanOrEqual(34)
+  await expect(bottom).toHaveCSS('padding-bottom', '34px')
   const tab = (await lastTab.boundingBox())!
   await expect.poll(async () => {
     const field = (await input.boundingBox())!
