@@ -283,7 +283,7 @@ test('Admin melihat halaman akses terbatas dan 404 yang dapat dinavigasi', async
   await expect(page.getByRole('heading', { name: 'Halo, Admin' })).toBeVisible()
 })
 
-test('keyboard simulasi PKB memperpendek area form dan menjaga posisi bottom nav', async ({ page }) => {
+test('keyboard simulasi PKB mengisolasi scroll form dan memulihkan posisi bottom nav', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 })
   await login(page, accounts.admin, '/servis/baru')
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /interactive-widget=resizes-visual/)
@@ -296,47 +296,87 @@ test('keyboard simulasi PKB memperpendek area form dan menjaga posisi bottom nav
   })
   const originalNav = await navGeometry()
   expect(originalNav.bottom).toBe(780)
-  expect(originalNav.height).toBeLessThanOrEqual(50)
+  expect(originalNav.height).toBe(44)
   expect(await nav.getByRole('link').first().evaluate((element) => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44)
 
-  async function simulateKeyboard(inset: number) {
-    await page.evaluate((pixels) => {
+  async function simulateKeyboard(inset: number, offsetTop = 0) {
+    await page.evaluate(({ inset, offsetTop }) => {
       const viewport = window.visualViewport!
-      if (pixels) Object.defineProperty(viewport, 'height', { value: innerHeight - pixels, configurable: true })
-      else Reflect.deleteProperty(viewport, 'height')
-      viewport.dispatchEvent(new Event('resize'))
-    }, inset)
+      if (inset) {
+        Object.defineProperty(viewport, 'height', { value: innerHeight - inset, configurable: true })
+        Object.defineProperty(viewport, 'offsetTop', { value: offsetTop, configurable: true })
+      } else {
+        Reflect.deleteProperty(viewport, 'height')
+        Reflect.deleteProperty(viewport, 'offsetTop')
+      }
+      viewport.dispatchEvent(new Event(offsetTop ? 'scroll' : 'resize'))
+    }, { inset, offsetTop })
   }
 
+  await expect(page.locator('#root')).toHaveCSS('position', 'fixed')
   await note.focus()
   await note.fill('Hubungi sebelum estimasi')
   for (const inset of [320, 360]) {
     await simulateKeyboard(inset)
+    await expect(nav).toBeHidden()
     await expect.poll(async () => (await shell.boundingBox())!.height).toBe(780 - inset)
     await expect.poll(async () => {
       const { y, height } = (await note.boundingBox())!
       return y + height
     }).toBeLessThanOrEqual(780 - inset)
-    expect(await navGeometry()).toEqual(originalNav)
+    await shell.evaluate((element) => { element.scrollTop = 0 })
+    await simulateKeyboard(inset, 32)
+    await expect.poll(async () => (await shell.boundingBox())!.height).toBe(780 - inset + 32)
+    expect(await shell.evaluate((element) => element.scrollTop)).toBe(0)
+    // The browser must let the user scroll away from the active field.
+    await page.mouse.move(190, 160)
+    await page.mouse.wheel(0, 500)
+    await expect.poll(() => shell.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    await expect(nav).toBeHidden()
     await simulateKeyboard(0)
+    await expect(nav).toBeVisible()
     await expect.poll(async () => (await shell.boundingBox())!.height).toBe(originalNav.top)
     expect(await navGeometry()).toEqual(originalNav)
   }
   await expect(note).toHaveValue('Hubungi sebelum estimasi')
+
+  // Some platforms shrink the layout viewport too.
+  await page.setViewportSize({ width: 390, height: 420 })
+  await expect(nav).toBeHidden()
+  await page.setViewportSize({ width: 390, height: 780 })
+  await expect(nav).toBeVisible()
+  expect(await navGeometry()).toEqual(originalNav)
+
+  // Recover on blur even if the browser hasn't reported the full viewport yet.
+  await simulateKeyboard(320)
+  await expect(nav).toBeHidden()
+  await note.blur()
+  await expect(nav).toBeVisible()
+  expect(await navGeometry()).toEqual(originalNav)
+  await simulateKeyboard(0)
 
   await page.getByRole('button', { name: 'Tanggal dan waktu masuk' }).click()
   const picker = page.getByRole('dialog', { name: 'Pilih tanggal dan waktu' })
   const hour = picker.getByRole('textbox', { name: 'Jam (00–23)' })
   await hour.focus()
   await simulateKeyboard(360)
+  await expect(nav).toBeHidden()
   await expect.poll(async () => {
     const { y, height } = (await hour.boundingBox())!
     return y + height
   }).toBeLessThanOrEqual(420)
-  expect(await navGeometry()).toEqual(originalNav)
   await simulateKeyboard(0)
   await page.keyboard.press('Escape')
   await expect(picker).toBeHidden()
+  await expect(nav).toBeVisible()
+  expect(await navGeometry()).toEqual(originalNav)
+  await shell.evaluate((element) => { element.scrollTop = 0 })
+  await page.mouse.move(190, 160)
+  await page.mouse.wheel(0, 500)
+  await expect.poll(() => shell.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  expect(await navGeometry()).toEqual(originalNav)
   await assertNoOverflow(page)
 })
 

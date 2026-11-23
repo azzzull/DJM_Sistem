@@ -215,6 +215,11 @@
       block-size: 100dvh;
     }
 
+    /* PKB scrolls inside the form area instead of the browser document. */
+    :root:has(#root > .shell--pkb) { overscroll-behavior-y: none; }
+    #root:has(> .shell--pkb) { position: fixed; inset: 0; block-size: auto; }
+    .shell--pkb[data-keyboard-open] + .bottom-nav { display: none; }
+
     .sidebar { display: none; }
     .shell {
       min-block-size: 0;
@@ -244,7 +249,7 @@
 
     .content {
       max-inline-size: 37.5rem;
-      padding: 1.3125rem max(var(--gutter), var(--safe-right)) 0.75rem
+      padding: 1.3125rem max(var(--gutter), var(--safe-right)) 0.5rem
         max(var(--gutter), var(--safe-left));
     }
 
@@ -253,10 +258,9 @@
       display: grid;
       align-content: center;
       min-inline-size: 0;
-      padding: 0.125rem max(0.4375rem, var(--safe-right)) max(0.125rem, var(--safe-bottom)) max(0.4375rem, var(--safe-left));
-      border-block-start: 1px solid var(--color-line);
+      padding: 0 max(0.4375rem, var(--safe-right)) var(--safe-bottom) max(0.4375rem, var(--safe-left));
       background: var(--color-surface);
-      box-shadow: 0 -7px 22px rgb(40 45 52 / 6%);
+      box-shadow: 0 -1px 0 var(--color-line), 0 -7px 22px rgb(40 45 52 / 6%);
     }
 
     .bottom-nav .nav-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.125rem; }

@@ -6,7 +6,7 @@ import { useAuth, useCurrentStaff } from '../features/auth/AuthProvider'
 import { DialogShell } from '../shared/ui/DialogShell'
 import { EmptyState, OfflineNotice } from '../shared/ui/feedback'
 import { Button } from '../shared/ui/primitives'
-import { masterPath, primaryNav, roleLabels, sections } from './navigation'
+import { masterPath, pkbPath, primaryNav, roleLabels, sections } from './navigation'
 import type { Role, Section } from './navigation'
 
 const logo = '/djm-logo-official-reference.jpg'
@@ -161,6 +161,7 @@ function ShellDialogs({ role, staffName, active, dismiss }: {
 
 export function AppShell({ role, section, children }: NavProps & { children: ReactNode }) {
   const { pathname } = useLocation()
+  const isPkb = pathname.replace(/\/+$/, '') === pkbPath
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop)
   const staffName = useCurrentStaff()?.full_name || roleLabels[role]
   const [overlay, setOverlay] = useState<{ path: string; type: 'notifications' | 'account' } | null>(null)
@@ -185,19 +186,31 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
     const mobile = window.matchMedia('(max-width: 700px)')
     const viewport = window.visualViewport
     let frame = 0
+    let shouldRevealField = false
+    let layoutWidth = window.innerWidth
+    let restingHeight = window.innerHeight
 
     function syncKeyboardViewport() {
       if (!region) return
+      const revealField = shouldRevealField
+      shouldRevealField = false
       const field = document.activeElement
       const editing = mobile.matches && (!viewport || viewport.scale === 1) && main.current?.contains(field) &&
         field?.matches('input:not([type="checkbox"], [type="radio"], [readonly]), textarea:not([readonly]), [contenteditable="true"]')
-      const visibleBottom = editing && viewport ? viewport.offsetTop + viewport.height : window.innerHeight
-      const inset = Math.max(0, window.innerHeight - visibleBottom)
+      const { innerHeight, innerWidth } = window
+      const visibleBottom = editing && viewport ? viewport.offsetTop + viewport.height : innerHeight
+      const inset = Math.max(0, innerHeight - visibleBottom)
       if (inset > 1) region.style.setProperty('--keyboard-inset', `${inset}px`)
       else region.style.removeProperty('--keyboard-inset')
 
+      // Compare with the last full height for browsers that resize both viewports.
+      restingHeight = editing && layoutWidth === innerWidth ? Math.max(restingHeight, innerHeight) : innerHeight
+      layoutWidth = innerWidth
+      const keyboardOpen = isPkb && editing && restingHeight - (viewport?.height ?? innerHeight) >= 80
+      region.toggleAttribute('data-keyboard-open', Boolean(keyboardOpen))
+
       // DialogShell already fits and scrolls its body against the visual viewport.
-      if (!editing || !field || field.closest('dialog')) return
+      if (!revealField || !editing || !field || (isPkb && !keyboardOpen) || field.closest('dialog')) return
       const scroller = field.closest<HTMLElement>('[popover]') ?? region
       const bottom = Math.min(scroller.getBoundingClientRect().bottom, visibleBottom)
       const padding = parseFloat(getComputedStyle(scroller).scrollPaddingBlockEnd) || 0
@@ -205,32 +218,38 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
       if (clipped > 0) scroller.scrollBy({ top: Math.ceil(clipped), behavior: 'instant' })
     }
 
-    function scheduleSync() {
+    function scheduleSync(reveal: boolean) {
+      shouldRevealField ||= reveal
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(syncKeyboardViewport)
     }
+    const onResize = () => scheduleSync(true)
+    const onViewportScroll = () => scheduleSync(!isPkb)
+    const onBlur = () => scheduleSync(false)
 
-    window.addEventListener('resize', scheduleSync)
-    viewport?.addEventListener('resize', scheduleSync)
-    viewport?.addEventListener('scroll', scheduleSync)
-    region.addEventListener('focusin', scheduleSync)
-    region.addEventListener('focusout', scheduleSync)
+    window.addEventListener('resize', onResize)
+    viewport?.addEventListener('resize', onResize)
+    viewport?.addEventListener('scroll', onViewportScroll)
+    region.addEventListener('focusin', onResize)
+    region.addEventListener('focusout', onBlur)
+    onBlur()
     return () => {
       cancelAnimationFrame(frame)
-      window.removeEventListener('resize', scheduleSync)
-      viewport?.removeEventListener('resize', scheduleSync)
-      viewport?.removeEventListener('scroll', scheduleSync)
-      region.removeEventListener('focusin', scheduleSync)
-      region.removeEventListener('focusout', scheduleSync)
+      window.removeEventListener('resize', onResize)
+      viewport?.removeEventListener('resize', onResize)
+      viewport?.removeEventListener('scroll', onViewportScroll)
+      region.removeEventListener('focusin', onResize)
+      region.removeEventListener('focusout', onBlur)
       region.style.removeProperty('--keyboard-inset')
+      region.removeAttribute('data-keyboard-open')
     }
-  }, [])
+  }, [isPkb])
 
   return (
     <>
       <a className="skip-link" href="#konten">Lewati ke konten</a>
       <Sidebar role={role} section={section} desktop={desktop} notify={notify} account={account} name={staffName} />
-      <div className="shell" ref={scrollRegion}>
+      <div className={isPkb ? 'shell shell--pkb' : 'shell'} ref={scrollRegion}>
         {!desktop && <Topbar role={role} section={section} notify={notify} account={account} />}
         <main className="content" id="konten" tabIndex={-1} ref={main}>
           <OfflineNotice />
