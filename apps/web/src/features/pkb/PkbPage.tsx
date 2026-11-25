@@ -6,9 +6,6 @@ import { PageBackLink } from '../../shared/ui/PageBackLink'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { workshopTimeZone } from '../../shared/ui/dateTime'
 import { Button, Card, FormField, Input } from '../../shared/ui/primitives'
-import { MechanicPicker } from '../mechanics/MechanicPicker'
-import { useMechanicManagement } from '../mechanics/mechanicApi'
-import type { MechanicOption } from '../mechanics/mechanicApi'
 import { CustomerVehicleFields } from './CustomerVehicleFields'
 import { unavailableContextualApi } from './contextualApi'
 import type { ContextualApi } from './contextualApi'
@@ -19,14 +16,11 @@ import type { PkbSelection } from './selection'
 import { useCommand } from './useCommand'
 
 export default function PkbPage({ api = unavailableContextualApi }: { api?: ContextualApi }) {
-  const { api: mechanics } = useMechanicManagement()
   const pkb = usePkbApi()
   const navigate = useNavigate()
   const command = useCommand()
   const [selection, setSelection] = useState<PkbSelection>({ customer: null, vehicleId: '' })
-  const [selectedMechanics, setSelectedMechanics] = useState<MechanicOption[]>([])
   const [vehicleRevision, refreshVehicles] = useState(0)
-  const [mechanicRevision, refreshMechanics] = useState(0)
   const [failure, setFailure] = useState<{ message: string; unconfirmed?: boolean; terminal?: boolean }>()
   const attempt = useRef<{ key: string; draft: PkbDraft } | null>(null)
   const feedback = useRef<HTMLParagraphElement>(null)
@@ -40,8 +34,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
     event.preventDefault()
     if (!pkb || command.pending || failure?.terminal) return
     if (!attempt.current) {
-      const input = readPkbDraft(new FormData(event.currentTarget), selection.customer?.id ?? '', selection.vehicleId,
-        selectedMechanics.map(({ id }) => id))
+      const input = readPkbDraft(new FormData(event.currentTarget), selection.customer?.id ?? '', selection.vehicleId)
       if ('error' in input) {
         setFailure({ message: input.error })
         return
@@ -67,11 +60,6 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
           setSelection((current) => ({ ...current, vehicleId: '' }))
           refreshVehicles((version) => version + 1)
           setFailure({ message: 'Kendaraan sudah tidak tersedia untuk pelanggan ini. Pilih kembali kendaraan.' })
-          return
-        case 'pkb_mechanic_inactive':
-          attempt.current = null
-          refreshMechanics((version) => version + 1)
-          setFailure({ message: 'Salah satu mekanik sudah tidak aktif. Perbarui pilihan mekanik.' })
           return
         case 'pkb_request_mismatch':
           setFailure({ message: 'Kunci ini sudah terhubung dengan PKB lain. Periksa daftar Servis sebelum membuat PKB baru.',
@@ -109,7 +97,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
           onKeyDown={(event) => {
             const field = event.target
             if (event.key === 'Enter' && field instanceof HTMLInputElement &&
-              (event.nativeEvent.isComposing || field.name === 'mechanic_id' || field.getAttribute('role') === 'combobox' || field.closest('dialog, [popover]'))) {
+              (event.nativeEvent.isComposing || field.getAttribute('role') === 'combobox' || field.closest('dialog, [popover]'))) {
               event.preventDefault()
             }
           }}>
@@ -126,15 +114,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
             <FormField label="Keluhan pelanggan">
               {(props) => <textarea {...props} className="field-control" name="complaint" rows={3} />}
             </FormField>
-            <label className="flex min-h-11 items-center gap-2">
-              <input type="checkbox" name="handover_requested" className="size-5 accent-action" />
-              Kendaraan dititipkan
-            </label>
-          </Card>
-          <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-6" inert={locked}>
-            <h2 className="font-bold">Penugasan</h2>
-            <MechanicPicker key={mechanicRevision} load={mechanics?.listActive} value={selectedMechanics} onChange={setSelectedMechanics} />
-            <FormField label="Catatan tambahan">
+            <FormField label="Catatan tambahan" hint="Catat barang titipan bila ada.">
               {(props) => <textarea {...props} className="field-control" name="note" rows={2} />}
             </FormField>
           </Card>

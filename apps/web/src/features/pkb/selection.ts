@@ -1,6 +1,12 @@
 export type Customer = { id: string; name: string; phone?: string | null; whatsappPhone?: string | null; address?: string | null; active?: boolean }
 export type SearchCustomers = (query: string, signal: AbortSignal) => Promise<readonly Customer[]>
 
+export function customerPrimaryContact(customer: Customer) {
+  const whatsapp = customer.whatsappPhone?.trim()
+  const telephone = customer.phone?.trim()
+  return whatsapp ? `WA ${whatsapp}` : telephone ? `Tel. ${telephone}` : null
+}
+
 export type Vehicle = { id: string; plate: string | null; brand: string | null; model: string | null }
 export type Brand = { id: string; name: string; models: readonly { id: string; name: string }[] }
 

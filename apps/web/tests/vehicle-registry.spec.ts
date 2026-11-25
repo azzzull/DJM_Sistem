@@ -302,7 +302,7 @@ test('PKB mempertahankan draft, memakai request key yang sama saat retry dan mem
   await login(page, accounts.admin, '/servis/baru')
   await page.getByLabel('Kilometer masuk').fill('55555')
   await page.getByLabel('Keluhan pelanggan').fill('Tes draft kendaraan')
-  await page.getByLabel('Kendaraan dititipkan').check()
+  await page.getByLabel('Catatan tambahan').fill('Dongkrak dititipkan')
   await keyboardChoose(page.getByRole('combobox', { name: 'Cari pelanggan' }), 'Pelanggan QA')
   await page.getByRole('button', { name: 'Tambah Kendaraan' }).click()
   const dialog = page.getByRole('dialog', { name: 'Tambah Kendaraan' })
@@ -320,7 +320,7 @@ test('PKB mempertahankan draft, memakai request key yang sama saat retry dan mem
   await expect(page.getByText('Riwayat oli belum tersedia')).toBeVisible()
   await expect(page.getByLabel('Kilometer masuk')).toHaveValue('55555')
   await expect(page.getByLabel('Keluhan pelanggan')).toHaveValue('Tes draft kendaraan')
-  await expect(page.getByLabel('Kendaraan dititipkan')).toBeChecked()
+  await expect(page.getByLabel('Catatan tambahan')).toHaveValue('Dongkrak dititipkan')
   await expect(page.getByRole('button', { name: 'Simpan PKB' })).toBeDisabled()
 })
 

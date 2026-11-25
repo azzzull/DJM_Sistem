@@ -5,8 +5,10 @@ import { pkbIdPattern } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
 import type { MechanicOption } from '../mechanics/mechanicApi'
 import type { PkbDraft } from './pkbDraft'
+import { serviceJobsApi } from './serviceJobsApi'
 
 declare const __DJM_PKB_API_ENABLED__: boolean
+declare const __DJM_SERVICE_JOBS_API_ENABLED__: boolean
 
 export const pkbStatusLabels = {
   received: 'Diterima',
@@ -76,6 +78,7 @@ function publicApi(token: string) {
   }
 
   return {
+    jobs: __DJM_SERVICE_JOBS_API_ENABLED__ ? serviceJobsApi(rpc) : null,
     async recent(signal: AbortSignal): Promise<PkbSummary[]> {
       const rows = await rpc('djm_list_recent_pkb', {}, signal)
       if (!Array.isArray(rows) || rows.length > 5) throw new Error('Daftar PKB terbaru tidak valid.')
@@ -95,7 +98,7 @@ function publicApi(token: string) {
         p_request_key: requestKey, p_customer_id: draft.customerId, p_vehicle_id: draft.vehicleId,
         p_checked_in_at: draft.checkedInAt, p_odometer_km: draft.odometerKm,
         p_complaint: draft.complaint || null, p_note: draft.note || null,
-        p_handover_requested: draft.handoverRequested, p_mechanic_ids: draft.mechanicIds,
+        p_handover_requested: false, p_mechanic_ids: [],
       }, signal))
       const number = text(result.order_number)
       if (!number.trim() || result.status !== 'received') throw new Error('Penyimpanan PKB belum terkonfirmasi.')
@@ -129,24 +132,6 @@ function publicApi(token: string) {
       return { ...base, odometerKm, complaint: text(row.complaint), note: nullableText(row.note),
         customerId: row.customer_id === undefined ? null : uuid(row.customer_id),
         entrustedItems: strings(row.entrusted_items), mechanics, assignment, creator: nullableText(row.created_by_name) }
-    },
-    async setMechanics(id: string, version: number, mechanicIds: string[], signal: AbortSignal) {
-      const row = record(await rpc('djm_set_pkb_mechanics', {
-        p_pkb_id: id, p_expected_version: version, p_mechanic_ids: mechanicIds,
-      }, signal))
-      const ids = strings(row.mechanic_ids).map(uuid)
-      const confirmedIds = new Set(ids)
-      if (uuid(row.pkb_id) !== id || (row.assignment_version !== version && row.assignment_version !== version + 1) ||
-        ids.length !== mechanicIds.length || confirmedIds.size !== ids.length ||
-        !mechanicIds.every((mechanicId) => confirmedIds.has(mechanicId))) {
-        throw new Error('Penugasan PKB belum terkonfirmasi.')
-      }
-    },
-    async startDiagnosis(id: string, signal: AbortSignal) {
-      const row = record(await rpc('djm_transition_pkb_status', {
-        p_pkb_id: id, p_expected_status: 'received', p_next_status: 'diagnosing',
-      }, signal))
-      if (uuid(row.pkb_id) !== id || row.status !== 'diagnosing') throw new Error('Status PKB belum terkonfirmasi.')
     },
     async list(query: string, status: PkbStatus | '', limit: number, offset: number, signal: AbortSignal) {
       const row = record(await rpc('djm_list_pkb', { p_query: query, p_status: status, p_limit: limit, p_offset: offset }, signal))

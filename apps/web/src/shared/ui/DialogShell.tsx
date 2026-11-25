@@ -93,6 +93,8 @@ export function DialogShell({
       aria-describedby={description ? descriptionId : undefined}
       onClose={(event) => { if (!event.currentTarget.open && open) finishDismiss() }}
       onCancel={(event) => {
+        // A file input also emits a bubbling cancel event when its picker is dismissed.
+        if (event.target !== event.currentTarget) return
         event.preventDefault()
         requestClose()
       }}

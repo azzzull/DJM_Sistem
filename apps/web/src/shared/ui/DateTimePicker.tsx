@@ -10,6 +10,8 @@ import { Button, FormField, Input } from './primitives'
 type DateTimePickerProps = Pick<ComponentProps<'button'>, 'id' | 'aria-describedby' | 'aria-invalid'> & {
   name: string
   timeZone: string
+  optional?: boolean
+  initialValue?: string | null
 }
 
 const popoverSupported = typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype
@@ -19,10 +21,11 @@ function editDateTime(date: Date) {
   return { day: date, hour: String(date.getHours()).padStart(2, '0'), minute: String(date.getMinutes()).padStart(2, '0') }
 }
 
-export function DateTimePicker({ name, timeZone, id, 'aria-describedby': description, ...buttonProps }: DateTimePickerProps) {
+export function DateTimePicker({ name, timeZone, id, optional = false, initialValue, 'aria-describedby': description, ...buttonProps }: DateTimePickerProps) {
   const popupId = useId()
-  const [value, setValue] = useState(() => dateTimeInZone(timeZone))
-  const [draft, setDraft] = useState(() => editDateTime(value))
+  const [value, setValue] = useState(() => initialValue ? dateTimeInZone(timeZone, new Date(initialValue))
+    : optional ? null : dateTimeInZone(timeZone))
+  const [draft, setDraft] = useState(() => editDateTime(value ?? dateTimeInZone(timeZone)))
   const [open, setOpen] = useState(false)
   const next = withClockTime(draft.day, draft.hour, draft.minute, timeZone)
   const displayId = `${popupId}-value`
@@ -59,6 +62,10 @@ export function DateTimePicker({ name, timeZone, id, 'aria-describedby': descrip
   )
   const actions = <>
     <Button variant="ghost" {...closeProps} onClick={close}>Batal</Button>
+    {optional && value && <Button variant="text" {...closeProps} onClick={() => {
+      setValue(null)
+      close()
+    }}>Kosongkan</Button>}
     <Button disabled={!next} {...closeProps} onClick={() => {
       if (next) setValue(next)
       close()
@@ -67,15 +74,15 @@ export function DateTimePicker({ name, timeZone, id, 'aria-describedby': descrip
 
   return (
     <>
-      <input type="hidden" name={name} value={formatDateTime(value)} />
+      <input type="hidden" name={name} value={value ? formatDateTime(value) : ''} />
       <button {...buttonProps} id={id} type="button" className="field-control date-time-trigger"
         aria-haspopup="dialog" aria-expanded={open} aria-describedby={[description, displayId].filter(Boolean).join(' ')}
         popoverTarget={popoverSupported ? popupId : undefined} onClick={(event) => {
           event.currentTarget.focus({ preventScroll: true })
-          setDraft(editDateTime(value))
+          setDraft(editDateTime(value ?? dateTimeInZone(timeZone)))
           if (!popoverSupported) setOpen(true)
         }}>
-        <span id={displayId}>{formatDateTime(value, true)}</span>
+        <span id={displayId}>{value ? formatDateTime(value, true) : 'Pilih tanggal dan waktu'}</span>
         <CalendarDays size={17} aria-hidden="true" />
       </button>
       {popoverSupported ? (

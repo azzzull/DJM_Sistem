@@ -73,6 +73,12 @@ export function Card({ className = '', ...props }: ComponentProps<'div'>) {
   return <div {...props} className={`card ${className}`} />
 }
 
+export function ProfileAvatar({ name }: { name: string }) {
+  const initials = name.trim().split(/\s+/).slice(0, 2)
+    .map((part) => Array.from(part)[0]).join('').toLocaleUpperCase('id-ID')
+  return <span className="avatar" aria-hidden="true">{initials}</span>
+}
+
 export function MetricCard({ title, icon: Icon, value, note = 'Belum tersedia' }: {
   title: string; icon: LucideIcon; value?: number; note?: string
 }) {

@@ -27,6 +27,10 @@ export default defineConfig(({ mode }) => {
     );
     const mechanicEnv = loadEnv(mode, process.cwd(), "VITE_DJM_MECHANIC_");
     const pkbEnv = loadEnv(mode, process.cwd(), "VITE_DJM_PKB_API");
+    const jobsEnv = loadEnv(mode, process.cwd(), "VITE_DJM_SERVICE_JOBS_API");
+    const overnightEnv = loadEnv(mode, process.cwd(), "VITE_DJM_VEHICLE_OVERNIGHT_API");
+    const custodyEnv = loadEnv(mode, process.cwd(), "VITE_DJM_VEHICLE_CUSTODY_FLOW");
+    const recordEnv = loadEnv(mode, process.cwd(), "VITE_DJM_WORKSHOP_RECORD_API");
     const dashboardEnv = loadEnv(mode, process.cwd(), "VITE_DJM_DASHBOARD_");
     const customerApi = customerEnv.VITE_DJM_CUSTOMER_API === "true";
     const customerList =
@@ -55,6 +59,18 @@ export default defineConfig(({ mode }) => {
                 mechanicEnv.VITE_DJM_MECHANIC_REACTIVATION_API === "true",
             ),
             __DJM_PKB_API_ENABLED__: JSON.stringify(pkbEnv.VITE_DJM_PKB_API === "true"),
+            __DJM_SERVICE_JOBS_API_ENABLED__: JSON.stringify(
+                jobsEnv.VITE_DJM_SERVICE_JOBS_API === "true",
+            ),
+            __DJM_VEHICLE_OVERNIGHT_API_ENABLED__: JSON.stringify(
+                overnightEnv.VITE_DJM_VEHICLE_OVERNIGHT_API === "true",
+            ),
+            __DJM_VEHICLE_CUSTODY_FLOW_ENABLED__: JSON.stringify(
+                custodyEnv.VITE_DJM_VEHICLE_CUSTODY_FLOW === "true",
+            ),
+            __DJM_WORKSHOP_RECORD_API_ENABLED__: JSON.stringify(
+                recordEnv.VITE_DJM_WORKSHOP_RECORD_API === "true",
+            ),
             __DJM_DASHBOARD_KPI_API_ENABLED__: JSON.stringify(
                 dashboardEnv.VITE_DJM_DASHBOARD_KPI_API === "true",
             ),
@@ -114,7 +130,23 @@ export default defineConfig(({ mode }) => {
                 },
                 workbox: {
                     globPatterns: ["**/*.{html,js,css,png,jpg}"],
-                    navigateFallbackDenylist: [/^\/api(?:\/|$)/],
+                    navigateFallbackDenylist: [
+                        /^\/api(?:\/|$)/,
+                        /^\/servis(?:[/?]|$)/,
+                    ],
+                    runtimeCaching: [
+                        {
+                            // Resolve the current release for a new Servis navigation.
+                            urlPattern: ({ request, sameOrigin, url }) =>
+                                request.mode === "navigate" &&
+                                sameOrigin &&
+                                /^\/servis(?:\/|$)/.test(url.pathname),
+                            handler: "NetworkOnly",
+                            options: {
+                                precacheFallback: { fallbackURL: "/index.html" },
+                            },
+                        },
+                    ],
                 },
             }),
         ],

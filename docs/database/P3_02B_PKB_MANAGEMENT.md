@@ -1,5 +1,7 @@
 # P3-02B · Pengelolaan PKB
 
+Kontrak ini mencatat rilis 019–020. Sejak migration 023, penugasan diatur pada pemeriksaan atau pekerjaan. Detail Servis menampilkan penugasan PKB lama sebagai riwayat. [Alur workshop aktif](P3_03_SERVICE_JOBS.md#penugasan-per-tugas-dan-keberadaan-kendaraan)
+
 Daftar Servis memakai `djm_list_pkb` untuk pencarian literal nomor PKB, plat, dan nama pelanggan serta filter status yang tersedia di layar. Detail `/servis/:id` memakai UUID dan `djm_get_service_order` untuk menampilkan status serta nama mekanik dari database. Pekerjaan Terbaru dan KPI membaca status yang sama melalui RPC Dashboard 018.
 
 Migration 019 diterapkan ke Supabase produksi setelah gerbang ledger, skema, backup dan restore, uji keamanan, checksum, serta dry-run lulus. [SQL 019](../../supabase/migrations/20261123001900_019_pkb_management.sql) · [Bukti deployment](../../supabase/MIGRATION_STATUS.md#pengelolaan-pkb--migration-019)

@@ -13,12 +13,13 @@ export function MechanicCardInfo({ mechanic }: { mechanic: Pick<MechanicOption, 
   </span>
 }
 
-export function MechanicPicker({ load, value, assigned = [], onChange, disabled = false }: {
+export function MechanicPicker({ load, value, assigned = [], onChange, disabled = false, label = 'Mekanik' }: {
   load?: LoadActiveMechanics
   value: readonly MechanicOption[]
   assigned?: readonly MechanicOption[]
   onChange: (selected: MechanicOption[]) => void
   disabled?: boolean
+  label?: string
 }) {
   const id = useId()
   const { result, retry } = useRead(load ?? null)
@@ -31,7 +32,7 @@ export function MechanicPicker({ load, value, assigned = [], onChange, disabled 
   const chosenIds = new Set(value.map(({ id }) => id))
 
   return <section aria-labelledby={id} className="grid min-w-0 gap-2">
-    <h3 id={id} className="field-label">Mekanik</h3>
+    <h3 id={id} className="field-label">{label}</h3>
     {result.status === 'idle' && <p className="field-hint">Daftar mekanik belum terhubung.</p>}
     {result.status === 'loading' && <LoadingState label="Memuat mekanik aktif…" />}
     {result.status === 'error' && <ErrorState title="Mekanik gagal dimuat" description={result.description}

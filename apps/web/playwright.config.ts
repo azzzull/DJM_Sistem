@@ -32,6 +32,10 @@ export default defineConfig({
       VITE_DJM_VEHICLE_CATALOG_API: process.env.DJM_E2E_VEHICLE_CATALOG ?? 'true',
       VITE_DJM_VEHICLE_REGISTRY_API: process.env.DJM_E2E_VEHICLE_REGISTRY ?? 'true',
       VITE_DJM_VEHICLE_MANAGEMENT_API: process.env.DJM_E2E_VEHICLE_MANAGEMENT ?? 'true',
+      VITE_DJM_SERVICE_JOBS_API: process.env.VITE_DJM_SERVICE_JOBS_API ?? 'false',
+      VITE_DJM_VEHICLE_OVERNIGHT_API: process.env.VITE_DJM_VEHICLE_OVERNIGHT_API ?? 'false',
+      VITE_DJM_VEHICLE_CUSTODY_FLOW: process.env.VITE_DJM_VEHICLE_CUSTODY_FLOW ?? 'false',
+      VITE_DJM_WORKSHOP_RECORD_API: process.env.VITE_DJM_WORKSHOP_RECORD_API ?? 'false',
     },
   },
 })

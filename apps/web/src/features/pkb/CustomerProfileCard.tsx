@@ -1,17 +1,18 @@
 import { useCallback } from 'react'
-import { Button, Card } from '../../shared/ui/primitives'
+import { Button, Card, ProfileAvatar } from '../../shared/ui/primitives'
 import type { ContextualApi } from './contextualApi'
 import { sameCustomerPhone } from './contextualApi'
+import { customerPrimaryContact } from './selection'
 import type { Customer } from './selection'
 import { useRead } from './useRead'
 
 export function CustomerProfileCard({ customer, getCustomer, vehicleCount, onChange, onEdit,
-  label = 'Pelanggan terpilih', showContactDetails = false }: {
+  label = 'Pelanggan terpilih', serviceDetail = false }: {
   customer: Customer
   getCustomer?: ContextualApi['getCustomer']
   vehicleCount?: number
   label?: string
-  showContactDetails?: boolean
+  serviceDetail?: boolean
   onChange?: () => void
   onEdit?: () => void
 }) {
@@ -23,22 +24,24 @@ export function CustomerProfileCard({ customer, getCustomer, vehicleCount, onCha
   }, [getCustomer, id])
   const { result, retry } = useRead(getCustomer && (address === undefined || whatsappPhone === undefined) ? load : null)
   const profile = result.status === 'ready' ? result.data : customer
-  const fullContacts = showContactDetails && result.status === 'ready'
-  const initials = profile.name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase('id-ID')
+  const primaryPhone = customerPrimaryContact(profile)
 
   return (
     <Card className="customer-profile">
-      <span className="avatar" aria-hidden="true">{initials}</span>
+      <ProfileAvatar name={profile.name} />
       <div className="customer-profile-details">
         <p className="text-xs font-semibold text-action">{label}</p>
         <p className="font-bold">{profile.name}</p>
-        {showContactDetails && result.status === 'loading' && <p className="subheading" role="status">Memuat profil pelanggan…</p>}
-        {(fullContacts || profile.phone) && <p className="subheading">Tel. {profile.phone || 'belum tercatat'}</p>}
-        {(fullContacts || (profile.whatsappPhone && !sameCustomerPhone(profile.whatsappPhone, profile.phone ?? ''))) &&
-          <p className="subheading">WA {profile.whatsappPhone || 'belum tercatat'}</p>}
-        {fullContacts ? <p className="subheading">Alamat {profile.address || 'belum tercatat'}</p>
-          : profile.address && <p className="subheading">{profile.address}</p>}
-        {vehicleCount !== undefined && <p className="subheading">{vehicleCount.toLocaleString('id-ID')} kendaraan aktif</p>}
+        {serviceDetail ? <>
+          {result.status === 'loading' && <p className="subheading" role="status">Memuat profil pelanggan…</p>}
+          {primaryPhone && <p className="subheading">{primaryPhone}</p>}
+        </> : <>
+          {profile.phone && <p className="subheading">Tel. {profile.phone}</p>}
+          {profile.whatsappPhone && !sameCustomerPhone(profile.whatsappPhone, profile.phone ?? '') &&
+            <p className="subheading">WA {profile.whatsappPhone}</p>}
+        </>}
+        {profile.address && <p className="subheading">{profile.address}</p>}
+        {!serviceDetail && vehicleCount !== undefined && <p className="subheading">{vehicleCount.toLocaleString('id-ID')} kendaraan aktif</p>}
         {result.status === 'error' && <p className="subheading" role="status">Detail pelanggan gagal dimuat. {result.description}
           <Button variant="text" onClick={retry}>Coba lagi</Button>
         </p>}
