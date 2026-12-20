@@ -38,15 +38,15 @@ const definitions = {
   VITE_DJM_PKB_COMPLETION_API: ['__DJM_PKB_COMPLETION_API_ENABLED__', true],
   VITE_DJM_PHASE_A_API: ['__DJM_PHASE_A_API_ENABLED__', true],
   // Inbox Persetujuan Owner dan permintaan harga memerlukan migration 045. Aktifkan hanya setelah 045 terverifikasi di target.
-  VITE_DJM_OWNER_INBOX_API: ['__DJM_OWNER_INBOX_API_ENABLED__', false],
+  VITE_DJM_OWNER_INBOX_API: ['__DJM_OWNER_INBOX_API_ENABLED__', true],
   // Penanda sparepart universal memerlukan migration 046. Aktifkan hanya setelah 046 terverifikasi di target.
-  VITE_DJM_SPAREPART_UNIVERSAL_API: ['__DJM_SPAREPART_UNIVERSAL_API_ENABLED__', false],
+  VITE_DJM_SPAREPART_UNIVERSAL_API: ['__DJM_SPAREPART_UNIVERSAL_API_ENABLED__', true],
   // ACC Owner dan diskon penawaran memerlukan migration 047. Aktifkan hanya setelah 047 terverifikasi di target.
-  VITE_DJM_QUOTE_OWNER_REVIEW_API: ['__DJM_QUOTE_OWNER_REVIEW_API_ENABLED__', false],
+  VITE_DJM_QUOTE_OWNER_REVIEW_API: ['__DJM_QUOTE_OWNER_REVIEW_API_ENABLED__', true],
   // Diskon per item, "lain kali", dan tagihan aktual memerlukan migration 048 (di atas 047). Aktifkan hanya setelah 048 terverifikasi.
-  VITE_DJM_PKB_FINAL_BILL_API: ['__DJM_PKB_FINAL_BILL_API_ENABLED__', false],
+  VITE_DJM_PKB_FINAL_BILL_API: ['__DJM_PKB_FINAL_BILL_API_ENABLED__', true],
   // Status PKB otomatis dan Riwayat memerlukan migration 049. Aktifkan hanya setelah 049 terverifikasi di target.
-  VITE_DJM_PKB_STATUS_SYNC_API: ['__DJM_PKB_STATUS_SYNC_API_ENABLED__', false],
+  VITE_DJM_PKB_STATUS_SYNC_API: ['__DJM_PKB_STATUS_SYNC_API_ENABLED__', true],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))

@@ -5,10 +5,10 @@ import { productionFlags, resolveFlags } from '../../release/target.ts'
 const approved = Object.fromEntries(Object.entries(productionFlags).map(([name, value]) => [name, String(value)]))
 
 test('Workers Builds memakai profil produksi dari repo saat variabel flag hilang atau usang', () => {
-  const stale = { VITE_DJM_PHASE_A_API: 'false', VITE_DJM_OWNER_INBOX_API: 'true',
-    VITE_DJM_SPAREPART_UNIVERSAL_API: 'true', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'true' }
+  const stale = { VITE_DJM_PHASE_A_API: 'false', VITE_DJM_OWNER_INBOX_API: 'false',
+    VITE_DJM_SPAREPART_UNIVERSAL_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false' }
   assert.deepEqual(resolveFlags(stale, true, true).flags, productionFlags)
-  assert.throws(() => resolveFlags(stale, true), /QUOTE_OWNER_REVIEW_API harus false/)
+  assert.throws(() => resolveFlags(stale, true), /QUOTE_OWNER_REVIEW_API harus true/)
   assert.equal(resolveFlags({ VITE_DJM_SPAREPART_UNIVERSAL_API: 'true' }, false, true).flags.VITE_DJM_SPAREPART_UNIVERSAL_API, true)
 })
 
@@ -27,8 +27,8 @@ test('produksi mewajibkan penyelesaian PKB 043 setelah postflight', () => {
   for (const env of [baseline, { ...approved, VITE_DJM_PKB_COMPLETION_API: 'false' }]) {
     assert.throws(() => resolveFlags(env, true), /PKB_COMPLETION_API harus true/)
   }
-  assert.equal(resolveFlags({ ...baseline, VITE_DJM_PHASE_A_API: 'false' }, false).flags.VITE_DJM_PKB_COMPLETION_API, false)
-  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_WORKSHOP_PARTS_API: 'false' }, false), /PKB_COMPLETION_API memerlukan/)
+  assert.equal(resolveFlags({ ...baseline, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', VITE_DJM_PHASE_A_API: 'false' }, false).flags.VITE_DJM_PKB_COMPLETION_API, false)
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', VITE_DJM_WORKSHOP_PARTS_API: 'false' }, false), /PKB_COMPLETION_API memerlukan/)
 })
 
 test('produksi mewajibkan alur bengkel 042 setelah postflight', () => {
@@ -38,10 +38,10 @@ test('produksi mewajibkan alur bengkel 042 setelah postflight', () => {
   for (const env of [baseline, { ...approved, VITE_DJM_WORKSHOP_PARTS_API: 'false' }]) {
     assert.throws(() => resolveFlags(env, true), /WORKSHOP_PARTS_API harus true/)
   }
-  assert.equal(resolveFlags({ ...baseline, VITE_DJM_PKB_COMPLETION_API: 'false', VITE_DJM_PHASE_A_API: 'false' }, false)
+  assert.equal(resolveFlags({ ...baseline, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', VITE_DJM_PKB_COMPLETION_API: 'false', VITE_DJM_PHASE_A_API: 'false' }, false)
     .define.__DJM_WORKSHOP_PARTS_API_ENABLED__, 'false')
   for (const dependency of ['VITE_DJM_PROCUREMENT_API', 'VITE_DJM_REGISTERED_VEHICLE_CONFIGURATION_API']) {
-    assert.throws(() => resolveFlags({ ...approved, [dependency]: 'false' }, false), /WORKSHOP_PARTS_API memerlukan/)
+    assert.throws(() => resolveFlags({ ...approved, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', [dependency]: 'false' }, false), /WORKSHOP_PARTS_API memerlukan/)
   }
 })
 
@@ -50,13 +50,13 @@ test('produksi mewajibkan 041 setelah postflight registri dan estimasi PKB', () 
   assert.equal(VITE_DJM_REGISTERED_VEHICLE_CONFIGURATION_API, 'true')
   assert.equal(resolveFlags(approved, true).define.__DJM_REGISTERED_VEHICLE_CONFIGURATION_API_ENABLED__, 'true')
   assert.throws(() => resolveFlags(baseline, true), /REGISTERED_VEHICLE_CONFIGURATION_API harus true/)
-  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_REGISTERED_VEHICLE_CONFIGURATION_API: 'false' }, true),
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', VITE_DJM_REGISTERED_VEHICLE_CONFIGURATION_API: 'false' }, true),
     /REGISTERED_VEHICLE_CONFIGURATION_API harus true/)
-  assert.equal(resolveFlags({ ...baseline, VITE_DJM_WORKSHOP_PARTS_API: 'false', VITE_DJM_PKB_COMPLETION_API: 'false',
+  assert.equal(resolveFlags({ ...baseline, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', VITE_DJM_WORKSHOP_PARTS_API: 'false', VITE_DJM_PKB_COMPLETION_API: 'false',
     VITE_DJM_PHASE_A_API: 'false' }, false)
     .define.__DJM_REGISTERED_VEHICLE_CONFIGURATION_API_ENABLED__, 'false')
   for (const dependency of ['VITE_DJM_VEHICLE_REGISTRY_API', 'VITE_DJM_PKB_STOCK_ISSUE_API']) {
-    assert.throws(() => resolveFlags({ ...approved, [dependency]: 'false' }, false), /REGISTERED_VEHICLE_CONFIGURATION_API memerlukan/)
+    assert.throws(() => resolveFlags({ ...approved, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', [dependency]: 'false' }, false), /REGISTERED_VEHICLE_CONFIGURATION_API memerlukan/)
   }
 })
 
@@ -67,12 +67,12 @@ test('produksi mewajibkan pengeluaran stok PKB 040 beserta dependensinya', () =>
   for (const env of [baseline, { ...approved, VITE_DJM_PKB_STOCK_ISSUE_API: 'false' }]) {
     assert.throws(() => resolveFlags(env, true), /PKB_STOCK_ISSUE_API harus true/)
   }
-  assert.equal(resolveFlags({ ...baseline, VITE_DJM_REGISTERED_VEHICLE_CONFIGURATION_API: 'false', VITE_DJM_WORKSHOP_PARTS_API: 'false',
+  assert.equal(resolveFlags({ ...baseline, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', VITE_DJM_REGISTERED_VEHICLE_CONFIGURATION_API: 'false', VITE_DJM_WORKSHOP_PARTS_API: 'false',
     VITE_DJM_PKB_COMPLETION_API: 'false', VITE_DJM_PHASE_A_API: 'false' }, false)
     .flags.VITE_DJM_PKB_STOCK_ISSUE_API, false)
   for (const dependency of ['VITE_DJM_PKB_API', 'VITE_DJM_SERVICE_JOBS_API', 'VITE_DJM_SERVICE_PRICELIST_API',
     'VITE_DJM_INVENTORY_STOCK_API', 'VITE_DJM_VEHICLE_CONFIGURATION_API']) {
-    assert.throws(() => resolveFlags({ ...approved, [dependency]: 'false' }, false), /PKB_STOCK_ISSUE_API memerlukan/)
+    assert.throws(() => resolveFlags({ ...approved, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', [dependency]: 'false' }, false), /PKB_STOCK_ISSUE_API memerlukan/)
   }
 })
 
@@ -81,10 +81,10 @@ test('produksi mewajibkan konfigurasi kendaraan 039 yang sudah diverifikasi', ()
   assert.equal(VITE_DJM_VEHICLE_CONFIGURATION_API, 'true')
   assert.throws(() => resolveFlags(baseline, true), /VEHICLE_CONFIGURATION_API harus true/)
   assert.equal(resolveFlags(approved, true).define.__DJM_VEHICLE_CONFIGURATION_API_ENABLED__, 'true')
-  assert.equal(resolveFlags({ ...baseline, VITE_DJM_PKB_STOCK_ISSUE_API: 'false', VITE_DJM_REGISTERED_VEHICLE_CONFIGURATION_API: 'false',
+  assert.equal(resolveFlags({ ...baseline, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', VITE_DJM_PKB_STOCK_ISSUE_API: 'false', VITE_DJM_REGISTERED_VEHICLE_CONFIGURATION_API: 'false',
     VITE_DJM_WORKSHOP_PARTS_API: 'false', VITE_DJM_PKB_COMPLETION_API: 'false', VITE_DJM_PHASE_A_API: 'false' }, false)
     .define.__DJM_VEHICLE_CONFIGURATION_API_ENABLED__, 'false')
-  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_VEHICLE_MANAGEMENT_API: 'false' }, false),
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_OWNER_INBOX_API: 'false', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'false', VITE_DJM_VEHICLE_MANAGEMENT_API: 'false' }, false),
     /VEHICLE_CONFIGURATION_API memerlukan/)
 })
 
@@ -192,19 +192,19 @@ test('produksi mewajibkan Master Rak 032 dan fixture memerlukan referensi 030', 
   assert.throws(() => resolveFlags({ VITE_DJM_RACK_MASTER_API: 'true' }, false), /memerlukan VITE_DJM_SPAREPART_REFERENCE_API/)
 })
 
-test('inbox Owner (045) mati di produksi sampai migrasi terverifikasi dan memerlukan Phase A', () => {
-  assert.equal(productionFlags.VITE_DJM_OWNER_INBOX_API, false)
-  assert.equal(productionFlags.VITE_DJM_QUOTE_OWNER_REVIEW_API, false)
-  assert.equal(resolveFlags(approved, true).define.__DJM_OWNER_INBOX_API_ENABLED__, 'false')
-  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_OWNER_INBOX_API: 'true' }, true), /OWNER_INBOX_API/)
+test('inbox Owner (045) menyala di produksi setelah migrasi terverifikasi dan memerlukan Phase A', () => {
+  assert.equal(productionFlags.VITE_DJM_OWNER_INBOX_API, true)
+  assert.equal(productionFlags.VITE_DJM_QUOTE_OWNER_REVIEW_API, true)
+  assert.equal(resolveFlags(approved, true).define.__DJM_OWNER_INBOX_API_ENABLED__, 'true')
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_OWNER_INBOX_API: 'false' }, true), /OWNER_INBOX_API harus true/)
   assert.throws(() => resolveFlags({ ...approved, VITE_DJM_PHASE_A_API: 'false', VITE_DJM_PKB_COMPLETION_API: 'false', VITE_DJM_OWNER_INBOX_API: 'true' }, false), /OWNER_INBOX_API memerlukan/)
 })
 
-test('tagihan aktual (048) mati di produksi dan memerlukan ACC Owner 047', () => {
-  assert.equal(productionFlags.VITE_DJM_PKB_FINAL_BILL_API, false)
-  assert.equal(productionFlags.VITE_DJM_PKB_STATUS_SYNC_API, false)
-  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_PKB_FINAL_BILL_API: 'true' }, true), /PKB_FINAL_BILL_API/)
-  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_PKB_FINAL_BILL_API: 'true' }, false), /PKB_FINAL_BILL_API memerlukan/)
+test('tagihan aktual (048) dan status PKB (049) menyala di produksi; tagihan memerlukan ACC Owner 047', () => {
+  assert.equal(productionFlags.VITE_DJM_PKB_FINAL_BILL_API, true)
+  assert.equal(productionFlags.VITE_DJM_PKB_STATUS_SYNC_API, true)
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_PKB_FINAL_BILL_API: 'false' }, true), /PKB_FINAL_BILL_API harus true/)
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_QUOTE_OWNER_REVIEW_API: 'false', VITE_DJM_PKB_FINAL_BILL_API: 'true' }, false), /PKB_FINAL_BILL_API memerlukan/)
   assert.equal(resolveFlags({ ...approved, VITE_DJM_QUOTE_OWNER_REVIEW_API: 'true', VITE_DJM_PKB_FINAL_BILL_API: 'true' }, false)
     .define.__DJM_PKB_FINAL_BILL_API_ENABLED__, 'true')
 })
