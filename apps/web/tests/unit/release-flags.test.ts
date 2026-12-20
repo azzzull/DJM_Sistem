@@ -4,6 +4,14 @@ import { productionFlags, resolveFlags } from '../../release/target.ts'
 
 const approved = Object.fromEntries(Object.entries(productionFlags).map(([name, value]) => [name, String(value)]))
 
+test('Workers Builds memakai profil produksi dari repo saat variabel flag hilang atau usang', () => {
+  const stale = { VITE_DJM_PHASE_A_API: 'false', VITE_DJM_OWNER_INBOX_API: 'true',
+    VITE_DJM_SPAREPART_UNIVERSAL_API: 'true', VITE_DJM_QUOTE_OWNER_REVIEW_API: 'true' }
+  assert.deepEqual(resolveFlags(stale, true, true).flags, productionFlags)
+  assert.throws(() => resolveFlags(stale, true), /QUOTE_OWNER_REVIEW_API harus false/)
+  assert.equal(resolveFlags({ VITE_DJM_SPAREPART_UNIVERSAL_API: 'true' }, false, true).flags.VITE_DJM_SPAREPART_UNIVERSAL_API, true)
+})
+
 test('produksi mewajibkan Phase A 044 setelah postflight SQL', () => {
   const { VITE_DJM_PHASE_A_API, ...baseline } = approved
   assert.equal(VITE_DJM_PHASE_A_API, 'true')

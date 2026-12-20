@@ -7,14 +7,15 @@ import { VitePWA } from "vite-plugin-pwa";
 import { readSupabaseConfig } from "./src/features/auth/config";
 import { resolveFlags, target } from "./release/target";
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
     const env = loadEnv(mode, process.cwd(), ["VITE_SUPABASE_", "VITE_DJM_"]);
     const supabase = readSupabaseConfig(env);
     const production = URL.parse(env.VITE_SUPABASE_URL ?? "")?.origin === target.supabase;
     if ((mode === "release" && !production) || (production && !supabase)) {
         throw new Error("Konfigurasi rilis DJM harus memakai origin produksi dan publishable key atau legacy anon key.");
     }
-    const { flags, define } = resolveFlags(env, production);
+    const workersBuild = command === "build" && process.env.WORKERS_CI === "1";
+    const { flags, define } = resolveFlags(env, production, workersBuild);
     const release = { id: randomUUID(), environment: production ? "production" : "development", flags };
 
     return {

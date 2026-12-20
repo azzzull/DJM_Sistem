@@ -2,6 +2,11 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Git build Cloudflare · Profil flag produksi
+
+- Git build berhenti di validasi Vite karena flag produksi hilang atau berbeda dari profil repo. Build Workers CI dengan target Supabase produksi kini memakai profil `apps/web/release/target.ts`. Flag fitur yang bergantung pada 045–047 tetap `false`. Build lokal tetap memvalidasi flag yang diberikan. [Playbook rilis](RELEASE_PLAYBOOK.md)
+- **PASS lokal.** `npm run lint`, `npm run typecheck`, `npm run test:unit` (48 tes), dan `npm run build` dengan simulasi `WORKERS_CI=1` lulus. `release.json` hasil build mengaktifkan Phase A dan mempertahankan tiga flag berikutnya dalam kondisi nonaktif. Build Git di Cloudflare belum dijalankan dengan perubahan ini.
+
 ## Phase A · Finalisasi PKB dan pembelian · 20 Desember 2026
 
 - Pemilih penawaran, jasa, dan pengadaan memakai combobox katalog dengan pilihan UUID. Hasil awal penawaran terbatas pada kecocokan konfigurasi aktif yang terverifikasi. Pencarian tambahan menampilkan fitment yang belum diketahui dan memerlukan konfirmasi petugas. Untuk kategori fluida, SKU harus memiliki spesifikasi tercatat dan fitment konfigurasi terverifikasi. Kecocokan terverifikasi untuk ruang lingkup lain diperlakukan sebagai batas bila konfigurasi kendaraan ini tidak memiliki catatan pemeriksaan.

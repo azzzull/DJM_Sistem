@@ -47,11 +47,11 @@ const definitions = {
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))
 
-export function resolveFlags(env: Record<string, string | undefined>, strict: boolean) {
+export function resolveFlags(env: Record<string, string | undefined>, strict: boolean, useProductionProfile = false) {
   const flags: Record<string, boolean> = {}
   const errors: string[] = []
   for (const [name, [, expected]] of Object.entries(definitions)) {
-    const configured = env[name]
+    const configured = strict && useProductionProfile ? String(expected) : env[name]
     if (strict ? (configured ?? (expected ? undefined : 'false')) !== String(expected)
       : configured !== undefined && configured !== 'true' && configured !== 'false') {
       errors.push(strict ? `${name} harus ${expected}` : `${name} harus true atau false`)
