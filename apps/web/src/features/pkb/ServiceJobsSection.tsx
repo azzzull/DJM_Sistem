@@ -484,7 +484,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     </DetailSection>
     {estimateJobs.length > 0 && <DetailSection title="Penawaran" action={quotedJobs.length > 0 ? <QuotePdfButton pkb={pkb} jobs={quotedJobs} /> : undefined}>
       <QuoteBill pkb={pkb} flow={flow} jobs={estimateJobs}>
-        {(estimate) => <EstimateJobDetails job={estimate} flow={flow} pkbNumber={pkb.number} />}
+        {(estimate) => <EstimateJobDetails job={estimate} flow={flow} pkbNumber={pkb.number} actionsOnly />}
       </QuoteBill>
     </DetailSection>}
     </div>

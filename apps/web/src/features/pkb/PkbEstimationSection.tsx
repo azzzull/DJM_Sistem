@@ -41,7 +41,7 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
   }
   const context = result.status === 'ready' ? result.data : null
   // Keputusan pelanggan baru boleh dicatat setelah Owner menyetujui (bila ACC Owner aktif dan diwajibkan).
-  const awaitingOwner = Boolean(review?.required) && review?.reviews[0]?.status !== 'approved'
+  const awaitingOwner = Boolean(review?.required) && (review!.unsubmitted.length > 0 || review!.reviews[0]?.status !== 'approved')
   return { api, awaitingOwner, owner, result, retry, context, review, reviewResult, retryReview, selected, notice, open, close, saved }
 }
 export type EstimationFlow = ReturnType<typeof usePkbEstimationFlow>
@@ -68,7 +68,7 @@ export function EstimateDialogs({ flow, pkb }: { flow: EstimationFlow; pkb: PkbD
 }
 
 /** Isi kartu pekerjaan: barang non-stok, penawaran terbaru, serta riwayat versi dan barang keluar. */
-export function EstimateJobDetails({ job, flow, pkbNumber }: { job: EstimateJob; flow: EstimationFlow; pkbNumber: string }) {
+export function EstimateJobDetails({ job, flow, pkbNumber, actionsOnly }: { job: EstimateJob; flow: EstimationFlow; pkbNumber: string; actionsOnly?: boolean }) {
   const { context, owner, open } = flow
   const latest = job.quotes[0]
   const editable = Boolean(context?.can_write) && job.status !== 'completed'
@@ -79,8 +79,8 @@ export function EstimateJobDetails({ job, flow, pkbNumber }: { job: EstimateJob;
         onAction={(operation, item) => open({ action: 'non-stock', job, operation, item })} />}
     {latest && <QuoteDetails quote={latest} pkbNumber={pkbNumber} completed={pkbCompletionEnabled && job.status === 'completed'}
       decide={editable && !flow.awaitingOwner && latest.status === 'sent' ? () => open({ action: 'decision' }) : undefined}
-      issue={editable && job.work_approved ? (line) => open({ action: 'issue', job, line }) : undefined} />}
-    {job.quotes.length > 1 && <details className="grid min-w-0 gap-2">
+      issue={editable && job.work_approved ? (line) => open({ action: 'issue', job, line }) : undefined} actionsOnly={actionsOnly} />}
+    {!actionsOnly && job.quotes.length > 1 && <details className="grid min-w-0 gap-2">
       <summary className="min-h-11 cursor-pointer py-2 font-semibold">Penawaran sebelumnya</summary>
       <div className="grid min-w-0 gap-3">
         {job.quotes.slice(1).map((quote) => <QuoteDetails key={quote.id} quote={quote} />)}
@@ -152,9 +152,32 @@ function NonStockItems({ job, items, editable, owner, onAction }: {
   </div>
 }
 
-function QuoteDetails({ quote, decide, issue, pkbNumber, completed }: {
-  quote: Quote; decide?: () => void; issue?: (line: QuotedLine) => void; pkbNumber?: string; completed?: boolean
+function QuoteDetails({ quote, decide, issue, pkbNumber, completed, actionsOnly }: {
+  quote: Quote; decide?: () => void; issue?: (line: QuotedLine) => void; pkbNumber?: string; completed?: boolean; actionsOnly?: boolean
 }) {
+  if (actionsOnly) {
+    // Rincian harga sudah ada di lembar penawaran; di sini hanya tindakan yang masih bisa dilakukan.
+    const lines = quote.lines.filter((line) => {
+      const remaining = (line.stock && stockMillis(line.stock.remaining) > 0n) ?? false
+      return Boolean(issue) && line.decision?.outcome === 'approved' && remaining
+    })
+    return <div className="grid min-w-0 gap-2 empty:hidden">
+      {lines.map((line) => {
+        const available = (line.stock && stockMillis(line.stock.available) > 0n) ?? false
+        const shortage = line.stock ? stockMillis(line.stock.remaining) - stockMillis(line.stock.available) : 0n
+        const name = [line.label, line.brand, line.part_number].filter(Boolean).join(' ')
+        return <div key={line.id} className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="min-w-0 grow text-sm wrap-anywhere">{name}{line.stock && !completed && <span className="field-hint"> · Sisa {quantityText(line.stock.remaining, line.unit)} · Rak {line.stock.rack || '—'}</span>}</span>
+          {pkbCompletionEnabled ? available && <details>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm">Pengeluaran sebelum selesai</summary>
+            <Button variant="light" onClick={() => issue!(line)}>Keluarkan Sparepart</Button>
+          </details> : <Button variant="light" disabled={!available} onClick={() => issue!(line)}>Keluarkan Sparepart</Button>}
+          {workshopPartsEnabled && shortage > 0n && <ButtonLink variant="ghost"
+            to={procurementForPart(line.reference_id, stockAmount(shortage, false), pkbNumber ?? '', true)}>Pembelian Langsung</ButtonLink>}
+        </div>
+      })}
+    </div>
+  }
   return <div className="grid min-w-0 gap-2">
     <p className="font-semibold wrap-anywhere">{'Penawaran v' + quote.version + ' · ' + estimateMoney(quote.total)}</p>
     <p className="field-hint wrap-anywhere">{approvalChannels[quote.channel]} · {formatWorkshopTimestamp(quote.sent_at)}

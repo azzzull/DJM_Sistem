@@ -608,3 +608,6 @@
   .qs-preview { margin: 0; }
   .qs-note { margin: 0; padding: 0.75rem; border-radius: 0.5rem; background: #fef2f2; color: #991b1b; }
 }
+@layer components {
+  .qs-cta { display: grid; gap: 0.5rem; }
+}

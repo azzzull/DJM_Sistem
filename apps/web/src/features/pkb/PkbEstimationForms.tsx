@@ -758,7 +758,7 @@ export function DecisionForm({ api, pkbId, pending, onClose, onSaved }: Operatio
   const total = accepted.reduce((sum, { line }) => sum + estimateCents(line.amount), 0n)
   const setAll = (value: boolean) => setApproved(Object.fromEntries(entries.map(({ line }) => [line.id, value])))
   return <OperationForm title="Catat Keputusan Pelanggan" submit={`Simpan ${entries.length} Keputusan`}
-    notice="Keputusan pelanggan tercatat." ready={entries.length > 0} onClose={onClose} onSaved={onSaved}
+    notice={() => accepted.length === entries.length ? "Keputusan pelanggan tercatat. Pekerjaan dapat dikerjakan." : "Ada item ditolak. Revisi penawaran lalu ajukan ke Owner."} ready={entries.length > 0} onClose={onClose} onSaved={onSaved}
     save={async (values, _key, signal) => {
       const at = field(values, 'confirmedAt')
       if (!channel || !at) throw new Error('Isi kanal dan waktu konfirmasi.')
@@ -804,6 +804,9 @@ export function DecisionForm({ api, pkbId, pending, onClose, onSaved }: Operatio
       </li>)}
     </ul>
     <p className="font-semibold" role="status">{accepted.length} disetujui · {entries.length - accepted.length} ditolak · Total disetujui {formatRupiahCents(total)}</p>
+    <p className="field-hint">{entries.length > 0 && accepted.length === entries.length
+      ? 'Semua disetujui: pekerjaan langsung dapat dikerjakan.'
+      : 'Ada item ditolak: penawaran dikembalikan ke Owner untuk revisi harga atau diskon, lalu dikirim ulang ke pelanggan sebagai versi berikutnya.'}</p>
     <ChannelField value={channel} onChange={setChannel} label="Kanal konfirmasi" />
     <FormField label="Waktu konfirmasi (WIB)" required>{(props) =>
       <Input {...props} name="confirmedAt" type="datetime-local" step={1} defaultValue={now} required />}</FormField>

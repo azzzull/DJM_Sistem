@@ -265,10 +265,10 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
   }
   await checkLayout(page, offer)
   await offer.getByRole('button', { name: 'Catat Penawaran Disampaikan' }).click()
-  await expect(region.getByText(`Penawaran v1 · ${offerAmount}`)).toBeVisible()
+  await expect(region.getByRole('article', { name: 'Lembar penawaran' })).toContainText(offerAmount)
   await expect(region.getByRole('button', { name: 'Keluarkan Sparepart' })).toHaveCount(0)
 
-  await region.getByRole('button', { name: 'Catat Keputusan' }).first().click()
+  await region.getByRole('button', { name: 'Pelanggan Menyetujui Penawaran' }).first().click()
   const decision = page.getByRole('dialog', { name: 'Catat Keputusan Pelanggan' })
   await expect(decision.getByRole('checkbox')).toHaveCount(2)
   await expect(decision.getByRole('status')).toContainText('2 disetujui · 0 ditolak')
