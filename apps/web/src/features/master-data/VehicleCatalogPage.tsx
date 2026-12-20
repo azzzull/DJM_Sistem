@@ -13,6 +13,8 @@ import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { catalogWriteError, useVehicleCatalogManagement } from '../vehicle-catalog/catalogApi'
 import type { CatalogBrand, CatalogModel, CatalogRecord } from '../vehicle-catalog/catalogApi'
+import { vehicleConfigurationEnabled } from '../vehicle-catalog/configurationApi'
+import { VehicleConfigurationDialog } from '../vehicle-catalog/VehicleConfigurationDialog'
 
 type CatalogApi = NonNullable<ReturnType<typeof useVehicleCatalogManagement>['api']>
 type Target = { kind: 'brand' } | { kind: 'model'; brand: CatalogBrand }
@@ -86,6 +88,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState('')
   const [edit, setEdit] = useState<Edit | null>(null)
+  const [configuration, setConfiguration] = useState<{ model: CatalogModel; brand: CatalogBrand } | null>(null)
   const [notice, setNotice] = useState('')
   const [revision, setRevision] = useState(0)
   const brandsHeading = useRef<HTMLHeadingElement>(null)
@@ -111,7 +114,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
     if (!canEdit || !record.active) return null
     const buttonClass = compact ? 'management-icon-action' : ''
     return <div className={compact ? 'flex' : 'flex flex-wrap gap-1'}>
-      <Button variant="text" className={`${buttonClass} ${target.kind === 'model' ? 'management-row-trigger' : 'management-row-action'}`}
+      <Button variant="text" className={`${buttonClass} ${target.kind === 'model' && !vehicleConfigurationEnabled ? 'management-row-trigger' : 'management-row-action'}`}
         aria-label={`Edit ${record.name}`} onClick={() => openEditor({ ...target, action: 'update', record })}>
         {compact ? <Pencil size={16} aria-hidden="true" /> : 'Edit'}
       </Button>
@@ -142,8 +145,13 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
     { key: 'count', label: 'Jumlah model', width: '20%', render: (brand) => brand.modelCount.toLocaleString('id-ID') },
   ]
   if (canEdit) brandColumns.push({ key: 'actions', label: 'Aksi', width: '28%', render: (brand) => actions({ kind: 'brand' }, brand) })
+  const modelName = (model: CatalogModel) => vehicleConfigurationEnabled && selectedBrand
+    ? <Button variant="text" className="management-row-trigger min-w-0 justify-start text-start wrap-anywhere"
+      aria-haspopup="dialog" aria-label={`Konfigurasi ${model.name}`}
+      onClick={() => setConfiguration({ model, brand: selectedBrand })}>{model.name}</Button>
+    : <strong className="wrap-anywhere">{model.name}</strong>
   const modelColumns: DataColumn<CatalogModel>[] = [
-    { key: 'name', label: 'Nama model', rowHeader: true, render: (model) => <span className="wrap-anywhere">{model.name}</span> },
+    { key: 'name', label: 'Nama model', rowHeader: true, render: modelName },
     { key: 'status', label: 'Status', width: '24%', render: (model) => <CatalogStatus active={model.active} /> },
   ]
   const modelActions = (record: CatalogModel) => selectedBrand && actions({ kind: 'model', brand: selectedBrand }, record)
@@ -165,7 +173,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
       {models.result.status === 'ready' && (models.result.data.length ? (
         <ResponsiveDataList label="Daftar model kendaraan" rows={models.result.data} columns={modelColumns} renderCard={(model) => (
           <div className="management-list-card management-list-compact catalog-list-card">
-            <strong className="wrap-anywhere">{model.name}</strong>
+            {modelName(model)}
             <CatalogStatus active={model.active} />
             {actions({ kind: 'model', brand: selectedBrand }, model, true)}
           </div>
@@ -203,6 +211,8 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
           )} />
         ) : <EmptyState title={query.trim() ? 'Merek tidak ditemukan' : 'Belum ada merek kendaraan'} />)}
       </Card>
+      {configuration && <VehicleConfigurationDialog model={configuration.model.name} brand={configuration.brand.name}
+        modelId={configuration.model.id} onDismiss={() => setConfiguration(null)} />}
       {edit && <CatalogDialog edit={edit} api={api} onDismiss={() => setEdit(null)} onRefresh={refreshCatalog} onConfirmed={(id) => {
         const isBrandCreation = edit.kind === 'brand' && edit.action === 'create'
         if (isBrandCreation) {

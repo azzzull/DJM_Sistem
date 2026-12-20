@@ -1,0 +1,17 @@
+[
+  {
+    "path": "/lainnya/master-data/jasa-servis",
+    "heading": "Katalog & Pricelist Jasa",
+    "readRpc": ["djm_list_service_catalog", "djm_list_vehicle_catalog"],
+    "roles": {
+      "owner": {
+        "open": "Tambah Jasa",
+        "dialog": "Tambah Jasa",
+        "labels": ["Nama Jasa", "Kategori", "Tarif Umum"],
+        "action": "Simpan"
+      },
+      "admin": { "absentActions": ["Tambah Jasa", "Edit Jasa"] }
+    }
+  },
+  { "path": "/lainnya/master-data/jasa-servis/00000000-0000-4000-a000-000000000034" }
+]

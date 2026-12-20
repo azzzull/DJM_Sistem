@@ -1,9 +1,10 @@
 import { ArrowRight, Bell, FileText, Settings, Truck, Users } from 'lucide-react'
 import { Link } from 'react-router'
-import { masterPath, sections } from '../../app/navigation'
+import { masterPath, procurementPath, sections } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card, StatusBadge } from '../../shared/ui/primitives'
+import { procurementEnabled } from '../procurement/procurementConfig'
 
 const supportingModules = [
   { label: 'Pengingat Ganti Oli', description: 'Tindak lanjut pelanggan', icon: Bell },
@@ -34,7 +35,13 @@ export function MorePage({ role }: { role: Role }) {
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </li>
-          {supportingModules.map(({ label, description, icon: Icon }) => (
+          {supportingModules.map(({ label, description, icon: Icon }) => procurementEnabled && Icon === Truck ? (
+            <li key={label}><Link className="menu-row menu-link" to={procurementPath}>
+              <span className="menu-icon"><Truck size={21} aria-hidden="true" /></span>
+              <div className="min-w-0"><strong>Pengadaan</strong><small>Ajukan, beli, dan terima sparepart</small></div>
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link></li>
+          ) : (
             <li key={label}>
               <div className="menu-row">
                 <span className="menu-icon"><Icon size={21} aria-hidden="true" /></span>

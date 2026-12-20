@@ -11,15 +11,16 @@ type SelectFieldProps = Pick<
 > & Pick<ComponentProps<typeof Select.Trigger>, 'id' | 'aria-describedby' | 'aria-invalid' | 'aria-label'> & {
   options: readonly SelectOption[]
   placeholder?: string
+  wrapLabels?: boolean
 }
 
 export function SelectField({
-  id, options, placeholder = 'Pilih opsi', value, onValueChange, name, required, disabled, ...aria
+  id, options, placeholder = 'Pilih opsi', value, onValueChange, name, required, disabled, wrapLabels, ...aria
 }: SelectFieldProps) {
   const portalHost = useContext(DialogPortal)
   return (
     <Select.Root value={value} onValueChange={onValueChange} name={name} required={required} disabled={disabled}>
-      <Select.Trigger {...aria} id={id} className="field-control select-trigger">
+      <Select.Trigger {...aria} id={id} className={wrapLabels ? 'field-control select-trigger wrap-anywhere' : 'field-control select-trigger'}>
         <Select.Value placeholder={placeholder} />
         <Select.Icon asChild><ChevronDown size={16} aria-hidden="true" /></Select.Icon>
       </Select.Trigger>
@@ -30,7 +31,7 @@ export function SelectField({
             <Select.Viewport className="select-viewport">
               {options.map(({ value, label, disabled }) => (
                 <Select.Item key={value} value={value} disabled={disabled} className="select-option">
-                  <Select.ItemText>{label}</Select.ItemText>
+                  <Select.ItemText className={wrapLabels ? 'wrap-anywhere' : undefined}>{label}</Select.ItemText>
                   <Select.ItemIndicator><Check size={16} aria-hidden="true" /></Select.ItemIndicator>
                 </Select.Item>
               ))}

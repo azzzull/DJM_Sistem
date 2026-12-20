@@ -64,7 +64,7 @@ export function UnifiedWorkshopForm({ api, pkbId, inspection, allowInspection, l
     setPhotos([...photos, ...next.map((file) => ({ id: crypto.randomUUID(), file }))])
   }
 
-  return <DialogShell open title="Record Pengecekan" layout="compact"
+  return <DialogShell open title="Catat Pengecekan" layout="compact"
     initialFocusRef={inspectable ? initialFocus : undefined}
     onDismiss={failure?.next === 'retry' && attempt.current ? onRefresh : onDismiss}
     allowClose={() => !command.pending} footer={<>

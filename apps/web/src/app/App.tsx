@@ -1,3 +1,4 @@
+import { ownerInboxEnabled } from '../features/approvals/approvalsConfig'
 import { Component, lazy, Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { Route, Routes, useLocation } from 'react-router'
@@ -6,18 +7,23 @@ import { AuthStatus } from '../features/auth/AuthScreens'
 import { OwnerOnlyRoute, ProtectedRoute } from '../features/auth/guards'
 import { LoginPage } from '../features/auth/LoginPage'
 import { Dashboard } from '../features/dashboard/Dashboard'
+import { inventoryStockEnabled } from '../features/inventory-stock/stockConfig'
 import { MorePage } from '../features/more/MorePage'
+import { procurementEnabled } from '../features/procurement/procurementConfig'
 import { EmptyState, ErrorState, LoadingState } from '../shared/ui/feedback'
 import { PageHeader } from '../shared/ui/PageHeader'
 import { ButtonLink, Card } from '../shared/ui/primitives'
 import { AppShell } from './AppShell'
-import { masterPath, pkbIdPattern, pkbPath, sections } from './navigation'
+import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections } from './navigation'
 import type { Section } from './navigation'
 
 const ModulePage = lazy(() => import('../features/operations/ModulePage'))
+const ApprovalsPage = lazy(() => import('../features/approvals/ApprovalsPage').then((module) => ({ default: module.ApprovalsPage })))
 const PkbPage = lazy(() => import('../features/pkb/PkbPage'))
 const PkbDetailPage = lazy(() => import('../features/pkb/PkbDetailPage'))
 const MasterDataPage = lazy(() => import('../features/master-data/MasterDataPage').then(({ MasterDataPage }) => ({ default: MasterDataPage })))
+const StockPage = inventoryStockEnabled ? lazy(() => import('../features/inventory-stock/StockPage')) : null
+const ProcurementPage = procurementEnabled ? lazy(() => import('../features/procurement/ProcurementPage')) : null
 
 class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -54,8 +60,16 @@ function OperationalRoutes() {
   const creatingPkb = path === pkbPath || path === '/servis/buat-pkb'
   const serviceId = path.startsWith('/servis/') ? path.slice('/servis/'.length).toLowerCase() : ''
   const readingPkb = pkbIdPattern.test(serviceId)
+  const stockPath = sections.stock.path
+  const stockId = path.startsWith(`${stockPath}/`) ? path.slice(stockPath.length + 1).toLowerCase() : ''
+  const stock = StockPage !== null && (path === stockPath || pkbIdPattern.test(stockId))
   const masterData = path === masterPath || path.startsWith(`${masterPath}/`)
-  const section = creatingPkb || readingPkb ? 'service' : masterData ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
+  const [requestId, stage, ...remaining] = path.startsWith(procurementPath + '/') ? path.slice(procurementPath.length + 1).split('/') : []
+  const requestDetail = requestId && pkbIdPattern.test(requestId) && !remaining.length
+  const mode = stage === 'revisi' || stage === 'pembelian' || stage === 'penerimaan' ? stage : undefined
+  const requestCreate = path === procurementPath + '/baru'
+  const procurement = ProcurementPage !== null && (path === procurementPath || requestCreate || (requestDetail && (!stage || mode)))
+  const section = creatingPkb || readingPkb ? 'service' : stock ? 'stock' : masterData || procurement ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
   if (!staff) return <AuthStatus />
 
   const ownerOnly = section === 'approvals' || section === 'reports'
@@ -63,8 +77,11 @@ function OperationalRoutes() {
   const page = creatingPkb ? <PkbPage />
     : readingPkb ? <PkbDetailPage id={serviceId} />
     : masterData ? <MasterDataPage path={path} />
+    : stock ? <StockPage path={stockPath} id={stockId || undefined} />
+    : procurement ? <ProcurementPage id={requestDetail ? requestId : undefined} mode={requestCreate ? 'baru' : mode} />
     : section === 'home' ? <Dashboard role={staff.role} />
     : section === 'more' ? <MorePage role={staff.role} />
+    : section === 'approvals' && ownerInboxEnabled ? <ApprovalsPage />
     : section ? <ModulePage section={section} />
     : <UnavailablePage denied={false} />
 

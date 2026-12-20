@@ -9,6 +9,8 @@ import { useRead } from '../pkb/useRead'
 import { VehicleCatalogPicker } from '../pkb/VehicleCatalogPicker'
 import { identityFields, normalizeIdentity, validateVehicleDetails, validateVehicleIdentifier } from '../pkb/vehicleRegistration'
 import type { useVehicleRegistry, VehicleDetail, VehicleIdentityChange } from '../vehicles/vehicleApi'
+import { configurationIncludesYear, RegisteredConfigurationField } from '../vehicle-catalog/RegisteredConfigurationField'
+import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
 
 type Registry = NonNullable<ReturnType<typeof useVehicleRegistry>>
 export type VehicleManagementAction = 'details' | 'identity' | 'deactivate'
@@ -29,6 +31,7 @@ function errorMessage(error: unknown, action: VehicleManagementAction) {
   if (code === '23514' && action === 'deactivate') return 'Selesaikan PKB, titipan, tagihan, atau pengingat aktif sebelum menonaktifkan.'
   if (code === '55P03') return 'Ada transaksi terkait yang sedang berjalan. Coba lagi.'
   if (code === 'PGRST202') return 'Layanan perubahan kendaraan belum tersedia pada server.'
+  if (code === 'DJ076') return 'Pilih konfigurasi yang sesuai dengan merek, model, dan tahun kendaraan.'
   if (code === '22023') return action === 'identity' ? 'Periksa identitas, alasan, jenis perubahan mesin, dan tanggal terhadap histori terakhir.'
     : 'Periksa kelengkapan data dan status aktif merek/model.'
   return 'Perubahan belum terkonfirmasi. Periksa detail sebelum mencoba kembali.'
@@ -44,6 +47,7 @@ export function VehicleManagementDialog({ action, vehicle, registry, owner, onDi
   const [details, setDetails] = useState({
     brandId: vehicle.brandId ?? '', modelId: vehicle.modelId ?? '', year: vehicle.year?.toString() ?? '', color: vehicle.color ?? '',
   })
+  const [configuration, setConfiguration] = useState(vehicle.configuration)
   const original = { plate: vehicle.plate ?? '', chassis: vehicle.chassis ?? '', engine: vehicle.engine ?? '' }
   const [identity, setIdentity] = useState<VehicleIdentityChange>({
     ...original, reason: '', verified: false, effectiveOn: '', engineChange: '',
@@ -80,7 +84,9 @@ export function VehicleManagementDialog({ action, vehicle, registry, owner, onDi
       })
       return
     }
-    const send = (signal: AbortSignal) => action === 'details' ? registry.updateDetails(vehicle, details, signal)
+    const send = (signal: AbortSignal) => action === 'details' ? registry.updateDetails(vehicle, {
+      ...details, configurationId: configuration?.id ?? null,
+    }, signal)
       : action === 'identity' ? registry.updateIdentity(vehicle, identity, signal)
       : registry.deactivate(vehicle, identity.reason, signal)
     void command.execute(send, () => { dialog?.close(); onSaved() }, (failure) => setError(errorMessage(failure, action)))
@@ -106,19 +112,27 @@ export function VehicleManagementDialog({ action, vehicle, registry, owner, onDi
         {catalogRead.result.status === 'loading' && <LoadingState label="Memuat katalog kendaraan…" />}
         {catalogRead.result.status === 'error' && <ErrorState title="Katalog gagal dimuat" onRetry={catalogRead.retry} />}
         {catalogRead.result.status === 'ready' && <>
-          <VehicleCatalogPicker catalog={catalog} loadCatalog={loadCatalog} value={details} disabled={command.pending} onChange={(next) =>
-            setDetails((previous) => ({ ...previous, ...next }))} brandError={submitted ? generalErrors.brandId : undefined}
+          <VehicleCatalogPicker catalog={catalog} loadCatalog={loadCatalog} value={details} disabled={command.pending} onChange={(next) => {
+            if (details.brandId !== next.brandId || details.modelId !== next.modelId) setConfiguration(null)
+            setDetails((previous) => ({ ...previous, ...next }))
+          }} brandError={submitted ? generalErrors.brandId : undefined}
           modelError={submitted ? generalErrors.modelId : undefined} showCreationHint={false} />
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField label="Tahun" error={submitted ? generalErrors.year : undefined}>
               {(props) => <Input {...props} inputMode="numeric" maxLength={4} value={details.year} disabled={command.pending}
-                onChange={(event) => setDetails({ ...details, year: event.target.value })} />}
+                onChange={(event) => {
+                  const year = event.target.value
+                  if (configuration && !configurationIncludesYear(configuration, year)) setConfiguration(null)
+                  setDetails({ ...details, year })
+                }} />}
             </FormField>
             <FormField label="Warna" error={submitted ? generalErrors.color : undefined}>
               {(props) => <Input {...props} maxLength={60} value={details.color} disabled={command.pending}
                 onChange={(event) => setDetails({ ...details, color: event.target.value })} />}
             </FormField>
           </div>
+          {registeredConfigurationEnabled && <RegisteredConfigurationField modelId={details.modelId} year={details.year}
+            value={configuration} onChange={setConfiguration} disabled={command.pending} />}
         </>}
       </>}
       {action === 'identity' && <>

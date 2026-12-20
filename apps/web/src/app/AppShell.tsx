@@ -1,12 +1,16 @@
-import { Bell, ChevronUp, ShieldCheck, Users } from 'lucide-react'
+import { Bell, ChevronUp, ShieldCheck, Truck, Users } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth, useCurrentStaff } from '../features/auth/AuthProvider'
+import { ownerInboxEnabled } from '../features/approvals/approvalsConfig'
+import { useInboxBadge, useInboxPolling } from '../features/approvals/approvalsApi'
+import { procurementEnabled } from '../features/procurement/procurementConfig'
 import { DialogShell } from '../shared/ui/DialogShell'
 import { EmptyState, OfflineNotice } from '../shared/ui/feedback'
+import { AppUpdateNotice } from './AppUpdateNotice'
 import { Button } from '../shared/ui/primitives'
-import { masterPath, pkbPath, primaryNav, roleLabels, sections } from './navigation'
+import { masterPath, pkbPath, primaryNav, procurementPath, roleLabels, sections } from './navigation'
 import type { Role, Section } from './navigation'
 
 const logo = '/djm-logo-official-reference.jpg'
@@ -20,6 +24,7 @@ function NavItems({ role, section, items, desktop = false }: NavProps & {
   const { pathname } = useLocation()
   const path = pathname.replace(/\/+$/, '') || '/'
   const current = section && (desktop || primaryNav[role].includes(section) ? section : 'more')
+  const badge = useInboxBadge()
   return (
     <ul className="nav-list">
       {(items ?? primaryNav[role]).map((item) => {
@@ -30,6 +35,9 @@ function NavItems({ role, section, items, desktop = false }: NavProps & {
             <Link to={href} className="nav-link" aria-current={item === current ? (exact ? 'page' : 'location') : undefined}>
               <Icon aria-hidden="true" />
               <span>{desktop && item === 'service' ? 'Servis / PKB' : label}</span>
+              {ownerInboxEnabled && item === 'approvals' && role === 'owner' && badge.count > 0 &&
+                <span className={'nav-badge' + (badge.fresh ? ' nav-badge--new' : '')}
+                  aria-label={`${badge.count} menunggu keputusan${badge.fresh ? ', ada yang baru' : ''}`}>{badge.count > 99 ? '99+' : badge.count}</span>}
             </Link>
           </li>
         )
@@ -56,6 +64,7 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
 }) {
   const path = useLocation().pathname.replace(/\/+$/, '') || '/'
   const masterActive = path === masterPath || path.startsWith(`${masterPath}/`)
+  const procurementActive = path === procurementPath || path.startsWith(procurementPath + '/')
 
   return (
     <aside className={`sidebar${desktop ? ' sidebar--desktop' : ''}`}>
@@ -78,6 +87,10 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
               <NavItems role={role} section={section} desktop items={['approvals', 'reports']} />
             </div>}
             <ul className="nav-list sidebar-master">
+              {procurementEnabled && <li><Link to={procurementPath} className="nav-link"
+                aria-current={procurementActive ? (path === procurementPath ? 'page' : 'location') : undefined}>
+                <Truck aria-hidden="true" /><span>Pengadaan</span>
+              </Link></li>}
               <li><Link to={masterPath} className="nav-link" aria-current={masterActive ? (path === masterPath ? 'page' : 'location') : undefined}>
                 <Users aria-hidden="true" /><span>Master Data</span>
               </Link></li>
@@ -160,6 +173,7 @@ function ShellDialogs({ role, staffName, active, dismiss }: {
 }
 
 export function AppShell({ role, section, children }: NavProps & { children: ReactNode }) {
+  useInboxPolling(ownerInboxEnabled && role === 'owner')
   const { pathname } = useLocation()
   const isPkb = pathname.replace(/\/+$/, '') === pkbPath
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop)
@@ -253,6 +267,7 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
         {!desktop && <Topbar role={role} section={section} notify={notify} account={account} />}
         <main className="content" id="konten" tabIndex={-1} ref={main}>
           <OfflineNotice />
+          <AppUpdateNotice />
           {children}
         </main>
       </div>

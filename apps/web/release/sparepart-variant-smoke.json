@@ -1,0 +1,44 @@
+[
+  {
+    "path": "/lainnya/master-data/sparepart",
+    "heading": "Master Sparepart",
+    "readRpc": [
+      "djm_list_inventory_spareparts",
+      "djm_list_inventory_suppliers",
+      "djm_list_inventory_racks",
+      "djm_list_sparepart_brands",
+      "djm_list_vehicle_catalog"
+    ],
+    "roles": {
+      "owner": {
+        "open": "Tambah Sparepart",
+        "dialog": "Tambah Sparepart",
+        "labels": ["Merek sparepart", "Nomor part / OEM", "Spesifikasi sparepart"],
+        "action": "Simpan"
+      },
+      "admin": {
+        "open": "Tambah Sparepart",
+        "dialog": "Tambah Sparepart",
+        "labels": ["Merek sparepart", "Nomor part / OEM", "Spesifikasi sparepart"],
+        "absentLabels": ["Modal acuan", "Harga jual resmi"],
+        "action": "Ajukan Sparepart"
+      }
+    }
+  },
+  {
+    "path": "/pengadaan/baru",
+    "heading": "Permintaan Pembelian",
+    "readRpc": [
+      "djm_list_inventory_spareparts",
+      "djm_list_inventory_suppliers",
+      "djm_list_vehicle_catalog",
+      "djm_list_procurement_staff"
+    ]
+  },
+  {
+    "path": "/pengadaan"
+  },
+  {
+    "path": "/stok"
+  }
+]

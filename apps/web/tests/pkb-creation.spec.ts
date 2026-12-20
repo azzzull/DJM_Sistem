@@ -131,9 +131,10 @@ test.describe('P3-01 dengan flag PKB aktif', () => {
     await expect(intake.getByText('Kendaraan dititipkan', { exact: true })).toHaveCount(0)
     await expect(intake.getByText('Permintaan titipan kendaraan')).toHaveCount(0)
     if (process.env.VITE_DJM_SERVICE_JOBS_API === 'true') {
-      const stage = page.getByRole('region', { name: 'Tahap Servis' })
+      const stage = page.getByRole('region', { name: 'Langkah Berikutnya' })
+      await expect(stage.getByRole('button', { name: 'Catat Pengecekan' })).toBeEnabled()
+      await stage.getByText('Lainnya', { exact: true }).click()
       await expect(stage.getByRole('button', { name: 'Tambah Rekomendasi' })).toBeEnabled()
-      await expect(stage.getByRole('button', { name: 'Lakukan Pengecekan' })).toBeEnabled()
     }
     await expect(customerCard.getByText('WA +6281223000012')).toBeVisible()
     await page.getByRole('link', { name: 'Kembali ke Servis' }).click()
@@ -162,7 +163,7 @@ test.describe('P3-01 dengan flag PKB aktif', () => {
     await expect(intake.getByText('Tercatat saat penerimaan')).toBeVisible()
     await expect(intake.getByText('Dongkrak Kunci roda')).toBeVisible()
     if (process.env.VITE_DJM_SERVICE_JOBS_API === 'true') {
-      await page.getByRole('region', { name: 'Ringkasan Servis' }).getByText('Mekanik Terlibat', { exact: true }).click()
+      await page.getByRole('region', { name: 'Riwayat' }).getByText('Mekanik Terlibat', { exact: true }).click()
     }
     await expect(page.getByRole('list', { name: 'Mekanik terlibat' }).getByText('Mekanik Historis')).toBeVisible()
   })

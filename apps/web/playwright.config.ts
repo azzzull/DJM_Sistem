@@ -5,6 +5,9 @@ const output = 'node_modules/.cache/djm-e2e'
 const host = '127.0.0.1'
 const port = Number(process.env.DJM_E2E_PORT ?? 4173)
 const baseURL = `http://${host}:${port}`
+const upgradeBuild = process.env.DJM_E2E_PWA_UPGRADE === 'true'
+  ? ' && node node_modules/vite/bin/vite.js build --mode e2e --outDir node_modules/.cache/djm-e2e-next'
+  : ''
 
 export default defineConfig({
   testDir: './tests',
@@ -20,13 +23,30 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `node node_modules/vite/bin/vite.js build --mode e2e --outDir ${output} && node node_modules/vite/bin/vite.js preview --mode e2e --outDir ${output} --host ${host} --port ${port} --strictPort`,
+    command: `node node_modules/vite/bin/vite.js build --mode e2e --outDir ${output}${upgradeBuild} && node node_modules/vite/bin/vite.js preview --mode e2e --outDir ${output} --host ${host} --port ${port} --strictPort`,
     url: baseURL,
     timeout: 120_000,
     env: {
       VITE_SUPABASE_URL: mockUrl,
       VITE_SUPABASE_PUBLISHABLE_KEY: mockKey,
       VITE_SUPABASE_ANON_KEY: '',
+      VITE_DJM_SPAREPART_WORKFLOW_API: process.env.DJM_E2E_SPAREPART_WORKFLOW ?? 'false',
+      VITE_DJM_SPAREPART_EDIT_API: process.env.DJM_E2E_SPAREPART_EDIT ?? 'false',
+      VITE_DJM_SPAREPART_REFERENCE_API: process.env.DJM_E2E_SPAREPART_REFERENCE ?? 'false',
+      VITE_DJM_SPAREPART_REJECT_API: process.env.DJM_E2E_SPAREPART_REJECT ?? 'false',
+      VITE_DJM_RACK_MASTER_API: process.env.DJM_E2E_RACK_MASTER ?? 'false',
+      VITE_DJM_SERVICE_PRICELIST_API: process.env.DJM_E2E_SERVICE_PRICELIST ?? 'false',
+      VITE_DJM_INVENTORY_STOCK_API: process.env.DJM_E2E_INVENTORY_STOCK ?? 'false',
+      VITE_DJM_PROCUREMENT_API: process.env.DJM_E2E_PROCUREMENT ?? 'false',
+      VITE_DJM_SPAREPART_VARIANT_API: process.env.DJM_E2E_SPAREPART_VARIANT ?? 'false',
+      VITE_DJM_SPAREPART_VARIANT_BATCH_API: process.env.DJM_E2E_SPAREPART_VARIANT_BATCH ?? 'false',
+      VITE_DJM_VEHICLE_CONFIGURATION_API: process.env.DJM_E2E_VEHICLE_CONFIGURATION ?? 'false',
+      VITE_DJM_PKB_STOCK_ISSUE_API: process.env.DJM_E2E_PKB_STOCK_ISSUE ?? 'false',
+      VITE_DJM_REGISTERED_VEHICLE_CONFIGURATION_API: process.env.DJM_E2E_REGISTERED_CONFIGURATION ?? 'false',
+      VITE_DJM_WORKSHOP_PARTS_API: process.env.DJM_E2E_WORKSHOP_PARTS ?? 'false',
+      VITE_DJM_PKB_COMPLETION_API: process.env.DJM_E2E_PKB_COMPLETION ?? 'false',
+      VITE_DJM_PHASE_A_API: process.env.DJM_E2E_PHASE_A ?? 'false',
+      VITE_DJM_OWNER_INBOX_API: process.env.DJM_E2E_OWNER_INBOX ?? 'false',
       VITE_DJM_CUSTOMER_API: 'true',
       VITE_DJM_CUSTOMER_LIST_API: process.env.DJM_E2E_CUSTOMER_LIST ?? 'true',
       VITE_DJM_VEHICLE_CATALOG_API: process.env.DJM_E2E_VEHICLE_CATALOG ?? 'true',

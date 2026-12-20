@@ -69,8 +69,8 @@ export function catalogWriteError(error: unknown, fallback: string) {
   }
 }
 
-function catalogRpc(token: string) {
-  return async (name: string, args: Record<string, string | number> | undefined, signal: AbortSignal) => {
+export function catalogRpc(token: string) {
+  return async (name: string, args: Record<string, unknown> | undefined, signal: AbortSignal) => {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
       .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)

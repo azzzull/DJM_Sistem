@@ -54,7 +54,7 @@ export function InspectionFindingsForm({ api, pkbId, inspection, allowCorrection
     return Boolean(text)
   }
 
-  return <DialogShell open title="Lakukan Pengecekan" layout="compact" initialFocusRef={firstField}
+  return <DialogShell open title="Catat Pengecekan" layout="compact" initialFocusRef={firstField}
     onDismiss={assignmentSaved || failure?.next === 'retry' ? onRefresh : onDismiss}
     allowClose={() => !command.pending} footer={<>
       <Button variant="ghost" disabled={command.pending} onClick={(event) => event.currentTarget.closest('dialog')?.close()}>

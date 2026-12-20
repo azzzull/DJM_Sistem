@@ -4,7 +4,7 @@ import type { Brand, CatalogSelection } from './selection'
 export const identityFields = ['plate', 'chassis', 'engine'] as const
 export type IdentityField = typeof identityFields[number]
 export type VehicleIdentity = Record<IdentityField, string | null>
-export type VehicleDraft = CatalogSelection & Record<IdentityField | 'year' | 'color', string>
+export type VehicleDraft = CatalogSelection & Record<IdentityField | 'year' | 'color', string> & { configurationId?: string | null }
 export type DraftField = keyof VehicleDraft | 'identity'
 
 export const emptyVehicleDraft: VehicleDraft = {

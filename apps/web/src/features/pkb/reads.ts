@@ -1,5 +1,7 @@
 import { supabase } from '../auth/supabase'
 import type { Vehicle } from './selection'
+import { parseConfiguration } from '../vehicle-catalog/configurationApi'
+import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
 
 function requireClient() {
   if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
@@ -33,8 +35,12 @@ export async function listCustomerVehicles(token: string, customerId: string, si
   if (error) throw error
 
   return rows(data).map((item) => {
-    const { vehicle_id, plate, brand, model } = fields(item)
-    return { id: text(vehicle_id), plate: nullableText(plate), brand: nullableText(brand), model: nullableText(model) }
+    const { vehicle_id, plate, brand, model, brand_id, model_id, year, configuration } = fields(item)
+    const vehicle = { id: text(vehicle_id), plate: nullableText(plate), brand: nullableText(brand), model: nullableText(model) }
+    if (!registeredConfigurationEnabled) return vehicle
+    if (year !== null && (typeof year !== 'number' || !Number.isInteger(year))) throw new Error('Tahun kendaraan tidak valid.')
+    return { ...vehicle, brandId: nullableText(brand_id), modelId: nullableText(model_id), year,
+      configuration: configuration === null ? null : parseConfiguration(configuration) }
   })
 }
 

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { accounts, login, stubSupabase } from './supabase-mock'
+import { accounts, login, stubSupabase, openSection } from './supabase-mock'
 
 const pkbId = '02500000-0000-4000-a000-000000000012'
 const customerId = '02500000-0000-4000-a000-000000000010'
@@ -65,6 +65,7 @@ test('Surat Inap memerlukan konfirmasi tersimpan dan titip aktual dengan waktu t
   })
   await login(page, accounts.admin, path)
   const custody = page.getByRole('region', { name: 'Penitipan Kendaraan' })
+  await openSection(custody)
   const download = custody.getByRole('button', { name: 'Unduh PDF Surat Inap' })
   const print = custody.getByRole('button', { name: 'Cetak Surat Inap' })
   await expect(custody.getByRole('radio', { name: 'Belum dipastikan' })).toBeChecked()
@@ -78,12 +79,14 @@ test('Surat Inap memerlukan konfirmasi tersimpan dan titip aktual dengan waktu t
 
   actual = 'time_missing'
   await page.reload()
+  await openSection(custody)
   await expect(custody.getByText('Ditinggal di bengkel')).toBeVisible()
   await expect(custody.getByRole('radio', { name: 'Ya, menginap di bengkel' })).toBeChecked()
   await expect(download).toHaveCount(0)
 
   actual = 'left'
   await page.reload()
+  await openSection(custody)
   await expect(download).toBeVisible()
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })

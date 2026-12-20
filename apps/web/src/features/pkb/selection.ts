@@ -1,3 +1,5 @@
+import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
+
 export type Customer = { id: string; name: string; phone?: string | null; whatsappPhone?: string | null; address?: string | null; active?: boolean }
 export type SearchCustomers = (query: string, signal: AbortSignal) => Promise<readonly Customer[]>
 
@@ -7,7 +9,8 @@ export function customerPrimaryContact(customer: Customer) {
   return whatsapp ? `WA ${whatsapp}` : telephone ? `Tel. ${telephone}` : null
 }
 
-export type Vehicle = { id: string; plate: string | null; brand: string | null; model: string | null }
+export type Vehicle = { id: string; plate: string | null; brand: string | null; model: string | null
+  brandId?: string | null; modelId?: string | null; year?: number | null; configuration?: VehicleConfiguration | null }
 export type Brand = { id: string; name: string; models: readonly { id: string; name: string }[] }
 
 export type PkbSelection = { customer: Customer | null; vehicleId: string }

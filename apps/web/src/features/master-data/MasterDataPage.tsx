@@ -1,5 +1,5 @@
 import { Archive, CarFront, Cog, Layers3, Package, Truck, Users, Wrench } from 'lucide-react'
-import { masterPath } from '../../app/navigation'
+import { masterPath, sparepartMasterPath as sparepartPath } from '../../app/navigation'
 import { Card } from '../../shared/ui/primitives'
 import { EmptyState } from '../../shared/ui/feedback'
 import { DetailHeader, ModuleCard } from '../../shared/ui/management'
@@ -15,8 +15,16 @@ import { VehicleCatalogPage } from './VehicleCatalogPage'
 import { vehicleIdPattern, vehicleRegistryEnabled } from '../vehicles/vehicleApi'
 import { VehicleDirectoryPage, vehiclePath } from './VehicleDirectoryPage'
 import { VehicleDetailPage } from './VehicleDetailPage'
+import { SparepartDirectoryPage, SparepartDetailPage } from '../inventory-master/SparepartPages'
+import { SupplierDirectoryPage, SupplierDetailPage } from '../inventory-master/SupplierPages'
+import { RackDirectoryPage, RackDetailPage } from '../inventory-master/RackPages'
+import { rackMasterEnabled } from '../inventory-master/inventoryApi'
+import { ServiceCatalogPage, ServiceCatalogDetailPage, serviceCatalogPath } from '../service-pricelist/ServiceCatalogPages'
+import { servicePricelistEnabled } from '../service-pricelist/servicePricelistApi'
 
 const catalogPath = `${masterPath}/katalog-kendaraan`
+const supplierPath = `${masterPath}/supplier`
+const rackPath = `${masterPath}/rak`
 
 const modules = [
   { title: 'Pelanggan', description: 'Kelola kontak, status, dan profil pelanggan.', icon: Users, to: customerPath },
@@ -26,9 +34,12 @@ const modules = [
     status: vehicleCatalogManagementEnabled() ? undefined : 'Akses terbatas' },
   { title: 'Mekanik', description: 'Kelola kontak, spesialisasi, dan status mekanik.', icon: Wrench, to: mechanicPath,
     status: mechanicManagementEnabled() ? undefined : 'API belum aktif' },
-  { title: 'Supplier', description: 'Kelola kontak pemasok dan mitra bengkel.', icon: Truck, status: 'Belum tersedia' },
-  { title: 'Sparepart', description: 'Kelola katalog suku cadang dan satuannya.', icon: Cog, status: 'Belum tersedia' },
-  { title: 'Lokasi Rak', description: 'Kelola lokasi penyimpanan suku cadang.', icon: Archive, status: 'Belum tersedia' },
+  { title: 'Supplier', description: 'Kelola kontak pemasok dan mitra bengkel.', icon: Truck, to: supplierPath },
+  { title: 'Sparepart', description: 'Kelola katalog suku cadang dan satuannya.', icon: Cog, to: sparepartPath },
+  { title: 'Lokasi Rak', description: 'Kelola lokasi penyimpanan suku cadang.', icon: Archive,
+    to: rackMasterEnabled ? rackPath : undefined, status: rackMasterEnabled ? undefined : 'Belum tersedia' },
+  ...(servicePricelistEnabled ? [{ title: 'Jasa Servis', description: 'Lihat katalog dan tarif jasa per model kendaraan.',
+    icon: Wrench, to: serviceCatalogPath }] : []),
 ]
 
 export function MasterDataPage({ path, api = unavailableContextualApi }: { path: string; api?: ContextualApi }) {
@@ -36,6 +47,22 @@ export function MasterDataPage({ path, api = unavailableContextualApi }: { path:
   if (path === vehiclePath) return <VehicleDirectoryPage api={api} />
   if (path === catalogPath) return <VehicleCatalogPage />
   if (path === mechanicPath) return <MechanicDirectoryPage />
+  if (path === sparepartPath) return <SparepartDirectoryPage path={sparepartPath} />
+  if (path === supplierPath) return <SupplierDirectoryPage path={supplierPath} />
+  if (rackMasterEnabled && path === rackPath) return <RackDirectoryPage path={rackPath} />
+  const rackId = path.startsWith(`${rackPath}/`) ? path.slice(rackPath.length + 1) : ''
+  if (rackMasterEnabled && vehicleIdPattern.test(rackId)) {
+    return <RackDetailPage key={rackId} path={rackPath} sparepartPath={sparepartPath} id={rackId.toLowerCase()} />
+  }
+  if (servicePricelistEnabled && path === serviceCatalogPath) return <ServiceCatalogPage />
+  const serviceId = path.startsWith(`${serviceCatalogPath}/`) ? path.slice(serviceCatalogPath.length + 1) : ''
+  if (servicePricelistEnabled && vehicleIdPattern.test(serviceId)) {
+    return <ServiceCatalogDetailPage key={serviceId} id={serviceId.toLowerCase()} />
+  }
+  const sparepartId = path.startsWith(`${sparepartPath}/`) ? path.slice(sparepartPath.length + 1) : ''
+  if (vehicleIdPattern.test(sparepartId)) return <SparepartDetailPage path={sparepartPath} supplierPath={supplierPath} id={sparepartId.toLowerCase()} />
+  const supplierId = path.startsWith(`${supplierPath}/`) ? path.slice(supplierPath.length + 1) : ''
+  if (vehicleIdPattern.test(supplierId)) return <SupplierDetailPage path={supplierPath} id={supplierId.toLowerCase()} />
   const vehicleId = path.startsWith(`${vehiclePath}/`) ? path.slice(vehiclePath.length + 1) : ''
   if (vehicleIdPattern.test(vehicleId)) return <VehicleDetailPage id={vehicleId.toLowerCase()} />
   const id = path.startsWith(`${customerPath}/`) ? path.slice(customerPath.length + 1) : ''

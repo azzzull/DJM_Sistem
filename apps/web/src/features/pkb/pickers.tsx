@@ -7,6 +7,7 @@ import { SearchableCombobox } from '../../shared/ui/Combobox'
 import { useRead } from './useRead'
 import type { Customer, SearchCustomers, Vehicle } from './selection'
 import type { VehicleDetail } from '../vehicles/vehicleApi'
+import { RegisteredConfigurationSummary } from '../vehicle-catalog/RegisteredConfigurationField'
 
 export function CustomerPicker({ searchCustomers, onChange, onAdd, input }: {
   searchCustomers?: SearchCustomers
@@ -73,6 +74,7 @@ function SelectedVehicleDetails({ vehicle, loadDetail }: {
     <section aria-labelledby={titleId} className="card grid min-w-0 gap-3 p-4">
       <h4 id={titleId} className="font-bold">Detail kendaraan terpilih</h4>
       <p className="[overflow-wrap:anywhere]">{vehicleLabel(vehicle)}</p>
+      {vehicle.configuration !== undefined && <p className="field-hint"><RegisteredConfigurationSummary value={vehicle.configuration} /></p>}
       {result.status === 'loading' && <LoadingState label="Memuat detail kendaraan…" />}
       {result.status === 'error' && <ErrorState title="Detail kendaraan gagal dimuat" description={result.description} onRetry={retry} />}
       {(result.status === 'idle' || detail) && (

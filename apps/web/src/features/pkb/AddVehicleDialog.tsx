@@ -8,6 +8,9 @@ import {
     Input,
 } from "../../shared/ui/primitives";
 import { CustomerProfileCard } from "./CustomerProfileCard";
+import { configurationIncludesYear, RegisteredConfigurationField } from "../vehicle-catalog/RegisteredConfigurationField";
+import type { VehicleConfiguration } from "../vehicle-catalog/configurationApi";
+import { registeredConfigurationEnabled } from "../vehicle-catalog/registeredConfiguration";
 import { VehicleCatalogPicker } from "./VehicleCatalogPicker";
 import { CustomerPicker } from "./pickers";
 import type { Brand, Customer } from "./selection";
@@ -61,6 +64,7 @@ export function VehicleForm({
         updatedCatalog ??
         (catalogRead.result.status === "ready" ? catalogRead.result.data : []);
     const [draft, setDraft] = useState<VehicleDraft>(emptyVehicleDraft);
+    const [configuration, setConfiguration] = useState<VehicleConfiguration | null>(null);
     const [touched, setTouched] = useState<
         Partial<Record<DraftField, boolean>>
     >({});
@@ -86,7 +90,9 @@ export function VehicleForm({
     const formId = useId();
     const reviewTitle = useRef<HTMLHeadingElement>(null);
     const saveButton = useRef<HTMLButtonElement>(null);
-    const registrationDraft = withoutPlate ? { ...draft, plate: "" } : draft;
+    const registrationDraft = {
+        ...draft, plate: withoutPlate ? "" : draft.plate, configurationId: configuration?.id ?? null,
+    };
     const validation = validateVehicleDraft(registrationDraft, catalog);
     const needsConfirmation = Boolean(
         validation.identity.chassis || validation.identity.engine,
@@ -100,7 +106,7 @@ export function VehicleForm({
         !catalogPending,
     );
     const dirty =
-        withoutPlate || Object.values(draft).some((value) => value.trim());
+        withoutPlate || configuration !== null || Object.values(draft).some((value) => value?.trim());
     const phone = customer?.phone?.replace(/\D/g, "");
 
     useEffect(() => {
@@ -134,6 +140,9 @@ export function VehicleForm({
         setRegistrationError("");
         if (field === "chassis" || field === "engine")
             setIdentityConfirmed(false);
+        if (field === "year" && configuration && !configurationIncludesYear(configuration, value)) {
+            setConfiguration(null);
+        }
         setDraft((previous) => ({ ...previous, [field]: value }));
     }
 
@@ -241,7 +250,9 @@ export function VehicleForm({
                         ? "Sesi berakhir. Masuk kembali untuk melanjutkan."
                         : code === "42501" || status === 403
                           ? "Akses registrasi ditolak. Periksa izin staf."
-                          : code === "22023"
+                          : code === "DJ076"
+                            ? "Pilih konfigurasi yang sesuai dengan merek, model, dan tahun kendaraan."
+                            : code === "22023"
                             ? "Registrasi ditolak. Periksa data kendaraan serta status pelanggan dan katalog."
                             : attempt.writeStarted
                               ? "Penyimpanan belum terkonfirmasi. Gunakan Simpan kendaraan untuk mencoba lagi dengan permintaan yang sama."
@@ -569,12 +580,13 @@ export function VehicleForm({
                                             onCatalogChange={setUpdatedCatalog}
                                             onPendingChange={setCatalogPending}
                                             disabled={command.pending}
-                                            onChange={(value) =>
+                                            onChange={(value) => {
+                                                if (draft.brandId !== value.brandId || draft.modelId !== value.modelId) setConfiguration(null);
                                                 setDraft((previous) => ({
                                                     ...previous,
                                                     ...value,
-                                                }))
-                                            }
+                                                }));
+                                            }}
                                         />
                                         <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                                             <FormField
@@ -629,6 +641,8 @@ export function VehicleForm({
                                                 )}
                                             </FormField>
                                         </div>
+                                        {registeredConfigurationEnabled && <RegisteredConfigurationField modelId={draft.modelId}
+                                            year={draft.year} value={configuration} onChange={setConfiguration} disabled={command.pending} />}
                                     </>
                                 )}
                             </div>

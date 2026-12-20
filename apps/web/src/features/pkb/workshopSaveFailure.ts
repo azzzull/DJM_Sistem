@@ -9,6 +9,11 @@ export function saveFailure(error: unknown): WorkshopSaveFailure {
     return { next: 'close', message: 'Sesi tidak berlaku. Masuk kembali untuk melanjutkan.' }
   if (status === 403 || code === '42501') return { next: 'close', message: 'Akses ditolak. Periksa izin staf.' }
   if (code === 'PGRST202') return { next: 'close', message: 'Layanan bengkel belum tersedia.' }
+  if (code === 'DJ083' || code === 'DJ080') return { next: 'edit', message: 'Periksa jumlah aktual, satuan, dan batas persetujuan setiap SKU.' }
+  if (code === 'DJ084') return { next: 'close', message: 'Catat retur fisik untuk barang yang sudah keluar dan tidak dipakai, lalu buka kembali penyelesaian.' }
+  if (code === 'DJ073') return { next: 'edit', message: 'Stok fisik tidak mencukupi atau satuan SKU sudah berubah.' }
+  if (code === 'DJ079' || code === 'DJ085' || code === 'DJ071' || code === 'DJ074')
+    return { next: 'refresh', message: 'Periksa status, persetujuan, dan kecocokan pada PKB terbaru.' }
   if (details === 'job_approval_required')
     return { next: 'refresh', message: 'Persetujuan pelanggan untuk item estimasi pekerjaan ini belum tercatat.' }
   if (details === 'workshop_mechanic_ineligible' || details === 'job_mechanic_ineligible')

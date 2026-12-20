@@ -134,7 +134,7 @@ test.describe('Manajemen katalog 011', () => {
     await renameBrand.getByRole('button', { name: 'Simpan' }).click()
     await expect(page.getByRole('heading', { name: 'Model Merek QA Baru' })).toBeVisible()
     const modelRow = page.getByRole('table', { name: 'Daftar model kendaraan' }).getByRole('row', { name: /Model QA.*Aktif/ })
-    await modelRow.click({ position: { x: 24, y: 16 } })
+    await modelRow.getByRole('button', { name: 'Edit Model QA', exact: true }).click()
     const rename = page.getByRole('dialog', { name: 'Edit Model' })
     await rename.getByRole('textbox').fill('Model QA Baru')
     await rename.getByRole('button', { name: 'Simpan' }).click()
@@ -155,11 +155,15 @@ test.describe('Manajemen katalog 011', () => {
 
   test('Admin membuat katalog inline setelah retry tanpa kehilangan draft PKB dan kendaraan', async ({ page, context }) => {
     const { writes } = await catalogFixture(context, true)
+    const pkbWrites: string[] = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('/rpc/djm_create_service_order')) pkbWrites.push(request.url())
+    })
     await login(page, accounts.admin, '/servis/baru')
     const complaint = page.getByRole('textbox', { name: 'Keluhan pelanggan' })
     await complaint.fill('Mesin bergetar saat dingin')
     const vehicle = await openVehicle(page)
-    const plate = vehicle.getByRole('textbox', { name: 'Nomor polisi' })
+    const plate = vehicle.getByRole('textbox', { name: 'Plat Nomer', exact: true })
     await plate.fill('B 2026 QA')
     const brand = vehicle.getByRole('combobox', { name: 'Merek kendaraan' })
     const model = vehicle.getByRole('combobox', { name: 'Model kendaraan' })
@@ -194,7 +198,9 @@ test.describe('Manajemen katalog 011', () => {
     await page.keyboard.press('Escape')
     await vehicle.getByRole('button', { name: 'Buang perubahan' }).click()
     await expect(complaint).toHaveValue('Mesin bergetar saat dingin')
-    await expect(page.getByRole('button', { name: 'Simpan PKB' })).toBeDisabled()
+    await page.getByRole('button', { name: 'Simpan PKB' }).click()
+    await expect(page.getByRole('alert')).toHaveText('Pilih pelanggan dan kendaraan yang akan masuk.')
+    expect(pkbWrites).toHaveLength(0)
 
     await page.goto(path)
     await page.getByRole('button', { name: 'Merek Baru QA', exact: true }).click()

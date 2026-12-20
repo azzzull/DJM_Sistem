@@ -1,0 +1,111 @@
+import { useCallback, useState } from 'react'
+import { Button, FormField } from '../../shared/ui/primitives'
+import { SelectField } from '../../shared/ui/SelectField'
+import { useCommand } from '../pkb/useCommand'
+import { useRead } from '../pkb/useRead'
+import { configurationError, configurationFitmentLabel, configurationLabel, fitsConfiguration, useConfigurations } from '../vehicle-catalog/configurationApi'
+import type { Alternative, ConfigurationApi } from '../vehicle-catalog/configurationApi'
+import { InventoryRead } from './InventoryUi'
+import type { InventoryApi, SparepartDetail } from './inventoryApi'
+import { fitmentLabel, variantLabel } from './sparepartVariant'
+
+export function alternativeLabel(item: Alternative) {
+  return `${item.sku} · ${item.name} · ${variantLabel(item)}`
+}
+
+export function SparepartCompatibility({ item, inventory, onMapped }: {
+  item: SparepartDetail; inventory: InventoryApi; onMapped: () => void
+}) {
+  const { api, owner } = useConfigurations()
+  const command = useCommand()
+  const [error, setError] = useState('')
+  const configurations = item.catalog?.configurations ?? []
+  return <div className="grid min-w-0 gap-3">
+    {configurations.length ? <ul className="grid min-w-0 gap-2">
+      {configurations.map((entry) => <li key={entry.id} className="wrap-anywhere">{configurationFitmentLabel(entry)}</li>)}
+    </ul> : <p className="field-hint">Kompatibilitas konfigurasi belum dicatat.</p>}
+    {item.vehicleModels.length > 0 && <details className="min-w-0">
+      <summary className="min-h-11 cursor-pointer py-2 font-semibold">Catatan fitment lama</summary>
+      <ul className="grid min-w-0 gap-2">
+        {item.vehicleModels.map((model) => <li key={model.id} className="grid min-w-0 gap-1 border-t border-line pt-2">
+          <span className="wrap-anywhere">{fitmentLabel(model)} (status asal)</span>
+          <span className="field-hint">{model.legacyReview === false ? 'Sudah dipetakan' : 'Perlu ditinjau'}</span>
+          {owner && api && model.legacyReview !== false && <Button variant="light" className="justify-self-start"
+            disabled={command.pending} onClick={() => {
+              setError('')
+              void command.execute((signal) => api.reviewLegacy(item.id, model.id, signal), onMapped,
+                (failure) => setError(configurationError(failure)))
+            }}>Petakan jika cocok tunggal</Button>}
+        </li>)}
+      </ul>
+      {error && <p className="field-error" role="alert">{error}</p>}
+    </details>}
+    {api && item.master_status === 'active' && configurations.some((entry) => entry.verified && entry.catalog_active) &&
+      <Alternatives item={item} api={api} inventory={inventory} owner={owner} />}
+  </div>
+}
+
+function Alternatives({ item, api, inventory, owner }: {
+  item: SparepartDetail; api: ConfigurationApi; inventory: InventoryApi; owner: boolean
+}) {
+  const [configuration, setConfiguration] = useState('')
+  const [candidate, setCandidate] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const command = useCommand()
+  const reader = useCallback((signal: AbortSignal) => api.alternatives(item.id, configuration, signal), [api, item.id, configuration])
+  const alternatives = useRead(configuration ? reader : null)
+  const parts = useRead(owner && adding ? inventory.listParts : null)
+  const choices = item.catalog?.configurations?.filter((entry) => entry.catalog_active && entry.verified) ?? []
+  const current = alternatives.result.status === 'ready' ? alternatives.result.data : []
+
+  function save(id: string, active: boolean) {
+    if (!configuration || !id) return
+    setError('')
+    setNotice('')
+    void command.execute((signal) => api.saveAlternative(item.id, id, configuration, active, signal), () => {
+      setAdding(false)
+      setCandidate('')
+      setNotice(active ? 'Alternatif terverifikasi tersimpan.' : 'Alternatif dinonaktifkan.')
+      alternatives.retry()
+    }, (failure) => setError(configurationError(failure)))
+  }
+
+  return <section className="grid min-w-0 gap-2 rounded-lg border border-line p-3" aria-label="SKU alternatif">
+    <FormField label="Konfigurasi untuk alternatif">{(props) => <SelectField {...props} value={configuration}
+      options={choices.map((entry) => ({ value: entry.id, label: configurationLabel(entry) }))} disabled={command.pending}
+      onValueChange={(value) => {
+        setConfiguration(value)
+        setAdding(false)
+        setCandidate('')
+        setError('')
+        setNotice('')
+      }} wrapLabels />}</FormField>
+    {configuration && <InventoryRead read={alternatives} label="SKU alternatif">{(items) => items.length ? (
+      <ul className="grid min-w-0 gap-2">{items.map((alternative) => <li key={alternative.id} className="grid min-w-0 gap-1">
+        <span className="wrap-anywhere">{alternativeLabel(alternative)}</span>
+        {owner && <Button variant="text" className="justify-self-start" disabled={command.pending}
+          onClick={() => save(alternative.id, false)}>Nonaktifkan alternatif</Button>}
+      </li>)}</ul>
+    ) : <p className="field-hint">Belum ada alternatif terverifikasi untuk konfigurasi ini.</p>}</InventoryRead>}
+    {owner && configuration && !adding && <Button variant="light" className="justify-self-start"
+      disabled={alternatives.result.status !== 'ready' || command.pending} onClick={() => {
+        setError('')
+        setNotice('')
+        setAdding(true)
+      }}>Tambah alternatif</Button>}
+    {adding && <InventoryRead read={parts} label="Pilihan alternatif">{(items) => {
+      const eligible = items.filter((entry) => entry.id !== item.id && entry.master_status === 'active'
+        && fitsConfiguration(entry.catalog?.configurations, configuration) && !current.some(({ id }) => id === entry.id))
+      return eligible.length > 0 ? <>
+        <FormField label="SKU alternatif">{(props) => <SelectField {...props} value={candidate} onValueChange={setCandidate}
+          options={eligible.map((entry) => ({ value: entry.id, label: alternativeLabel(entry) }))} disabled={command.pending} wrapLabels />}</FormField>
+        <Button variant="light" className="justify-self-start" disabled={!candidate || command.pending}
+          onClick={() => save(candidate, true)}>Verifikasi dan Simpan Alternatif</Button>
+      </> : <p className="field-hint">Belum ada SKU lain dengan fitment terverifikasi untuk konfigurasi ini.</p>
+    }}</InventoryRead>}
+    {error && <p className="field-error" role="alert">{error}</p>}
+    {notice && <p className="field-hint" role="status">{notice}</p>}
+  </section>
+}

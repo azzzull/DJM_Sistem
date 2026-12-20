@@ -1,0 +1,54 @@
+[
+  {
+    "path": "/lainnya/master-data/katalog-kendaraan",
+    "heading": "Merek & Model Kendaraan",
+    "readRpc": ["djm_list_vehicle_brands", "djm_list_vehicle_models", "djm_list_vehicle_configurations"],
+    "roles": {
+      "owner": { "labels": ["Cari merek"] },
+      "admin": { "labels": ["Cari merek"] }
+    }
+  },
+  {
+    "path": "/lainnya/master-data/sparepart",
+    "heading": "Master Sparepart",
+    "readRpc": [
+      "djm_list_inventory_spareparts",
+      "djm_list_inventory_suppliers",
+      "djm_list_inventory_racks",
+      "djm_list_sparepart_brands",
+      "djm_list_vehicle_configurations"
+    ],
+    "roles": {
+      "owner": {
+        "open": "Tambah Sparepart",
+        "dialog": "Tambah Sparepart",
+        "labels": ["Nama sparepart", "Harga jual (Rp)"],
+        "action": "Tambah Varian"
+      },
+      "admin": {
+        "open": "Tambah Sparepart",
+        "dialog": "Tambah Sparepart",
+        "labels": ["Nama sparepart"],
+        "absentLabels": ["Harga jual (Rp)", "Modal acuan (Rp)", "Stok awal terverifikasi"],
+        "action": "Tambah Varian"
+      }
+    }
+  },
+  {
+    "path": "/pengadaan/baru",
+    "heading": "Permintaan Pembelian",
+    "readRpc": [
+      "djm_list_inventory_spareparts",
+      "djm_list_inventory_suppliers",
+      "djm_list_vehicle_catalog",
+      "djm_list_vehicle_configurations",
+      "djm_list_procurement_staff",
+      "djm_get_procurement_pkb_vehicle",
+      "djm_list_sparepart_substitutions"
+    ],
+    "roles": {
+      "owner": { "labels": ["Nomor PKB terkait"] },
+      "admin": { "labels": ["Nomor PKB terkait"] }
+    }
+  }
+]

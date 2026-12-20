@@ -57,21 +57,23 @@ export default function PkbDetailPage({ id }: { id: string }) {
       <dd>{pkb.entrustedItems.join('\n')}</dd></div>}
   </dl>
 
+  const customerSection = pkb && <section aria-label="Pelanggan">
+    {customerId && getCustomer ? <CustomerProfileCard key={customerId} label="Pelanggan" serviceDetail
+      customer={{ id: customerId, name: pkb.customer }} getCustomer={getCustomer} />
+      : <ErrorState title="Profil pelanggan belum tersedia" description="Periksa layanan detail pelanggan, lalu muat ulang PKB."
+        onRetry={retry} />}
+  </section>
+
   return <>
     <DetailHeader title={pkb?.number ?? 'Detail PKB'} backTo="/servis" backLabel="Kembali ke Servis" />
     {result.status === 'idle' && <EmptyState title="Layanan detail PKB belum tersedia" />}
     {result.status === 'loading' && <LoadingState label="Memuat PKB…" />}
     {result.status === 'error' && <ErrorState title="PKB gagal dimuat" description={result.description} onRetry={retry} />}
     {pkb && <div className="stack">
-      <section aria-label="Pelanggan">
-        {customerId && getCustomer ? <CustomerProfileCard key={customerId} label="Pelanggan" serviceDetail
-          customer={{ id: customerId, name: pkb.customer }} getCustomer={getCustomer} />
-          : <ErrorState title="Profil pelanggan belum tersedia" description="Periksa layanan detail pelanggan, lalu muat ulang PKB."
-            onRetry={retry} />}
-      </section>
       {api?.jobs ? <ServiceJobsSection key={pkb.id} pkb={pkb} api={api.jobs}
-        vehicleInfo={vehicleInfo} getCustomer={getCustomer}
+        vehicleInfo={vehicleInfo} customerSection={customerSection} getCustomer={getCustomer}
         loadMechanics={mechanicApi?.listActive} onRefreshPkb={retry} /> : <>
+        {customerSection}
         <DetailSection title="Informasi kendaraan masuk">{vehicleInfo}</DetailSection>
         <DetailSection title="Tahap Servis" action={badge}>Data tugas bengkel belum tersedia.</DetailSection>
         {legacyMechanics}

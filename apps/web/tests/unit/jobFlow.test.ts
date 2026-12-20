@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { hasUndecidedLine, jobStage, jobStep } from '../../src/features/pkb/jobFlow.ts'
+import type { FlowEstimate, FlowJob } from '../../src/features/pkb/jobFlow.ts'
+
+const proposal: FlowJob = { status: 'planned', startBlock: 'approval_required', mechanicsReady: false }
+const approved = { outcome: 'approved' as const }
+const rejected = { outcome: 'rejected' as const }
+const estimate = (quote?: FlowEstimate['quotes'][number], legacy = false): FlowEstimate => ({ legacy_quote: legacy, quotes: quote ? [quote] : [] })
+const all = { canWrite: true, canQuote: true, undecided: false }
+
+test('usulan tanpa penawaran meminta penawaran', () => {
+  assert.equal(jobStage(proposal, estimate(), true), 'needs_quote')
+  assert.equal(jobStep('needs_quote', all), 'quote')
+})
+
+test('penawaran terkirim menunggu keputusan pelanggan lalu mencatat keputusan', () => {
+  const sent = estimate({ status: 'sent', lines: [{ decision: approved }, { decision: null }] })
+  assert.equal(jobStage(proposal, sent, true), 'awaiting_customer')
+  assert.equal(hasUndecidedLine(sent), true)
+  assert.equal(jobStep('awaiting_customer', { ...all, undecided: true }), 'decision')
+  assert.equal(jobStep('awaiting_customer', all), null)
+})
+
+test('semua baris ditolak membuka revisi penawaran', () => {
+  const declined = estimate({ status: 'sent', lines: [{ decision: rejected }] })
+  assert.equal(jobStage(proposal, declined, true), 'rejected')
+  assert.equal(jobStep('rejected', all), 'revise')
+  assert.equal(jobStage(proposal, estimate({ status: 'rejected', lines: [] }), true), 'rejected')
+})
+
+test('tanpa layanan estimasi atau penawaran lama tidak ada langkah penawaran', () => {
+  assert.equal(jobStage(proposal, null, false), 'awaiting_customer')
+  assert.equal(jobStage(proposal, estimate(undefined, true), true), 'awaiting_customer')
+  assert.equal(jobStep('awaiting_customer', { ...all, undecided: hasUndecidedLine(null) }), null)
+})
+
+test('pekerjaan disetujui: pilih mekanik, mulai, selesaikan', () => {
+  assert.equal(jobStage({ status: 'planned', startBlock: 'mechanic_required', mechanicsReady: false }, null, true), 'needs_mechanic')
+  assert.equal(jobStage({ status: 'planned', startBlock: null, mechanicsReady: false }, null, true), 'ready')
+  assert.equal(jobStep('ready', all), 'start')
+  assert.equal(jobStage({ status: 'in_progress', startBlock: null, mechanicsReady: true }, null, true), 'in_progress')
+  assert.equal(jobStage({ status: 'in_progress', startBlock: null, mechanicsReady: false }, null, true), 'needs_mechanic')
+  assert.equal(jobStep('in_progress', all), 'complete')
+  assert.equal(jobStage({ status: 'completed', startBlock: null, mechanicsReady: true }, null, true), 'completed')
+  assert.equal(jobStep('completed', all), null)
+})
+
+test('tanpa izin tulis tidak ada langkah', () => {
+  const readOnly = { canWrite: false, canQuote: false, undecided: true }
+  for (const stage of ['needs_quote', 'awaiting_customer', 'rejected', 'needs_mechanic', 'ready', 'in_progress'] as const) {
+    assert.equal(jobStep(stage, readOnly), null)
+  }
+})

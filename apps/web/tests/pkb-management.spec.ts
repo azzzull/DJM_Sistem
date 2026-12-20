@@ -104,6 +104,6 @@ test.describe('Detail PKB historis', () => {
     await login(page, accounts.inactive, path)
     await expect(page.getByRole('heading', { name: 'Akses ditolak' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Kelola Mekanik' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Lakukan Pengecekan' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Catat Pengecekan' })).toHaveCount(0)
   })
 })

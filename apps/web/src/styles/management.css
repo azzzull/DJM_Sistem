@@ -12,6 +12,43 @@
   .module-card-top { display: flex; align-items: center; gap: 0.5rem; margin-block-end: 0.45rem; }
   .module-card-top .status-badge, .module-arrow { margin-inline-start: auto; }
   .module-arrow { flex: none; color: var(--color-action); }
+  .sparepart-group-warning {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 0.5rem;
+    inset-inline-end: 2.75rem;
+  }
+  .sparepart-stock-marker {
+    display: grid;
+    place-items: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    border: 1px solid #e0bb60;
+    border-radius: 50%;
+    background: #fff1bd;
+    color: #704608;
+    font-size: 0.875rem;
+    font-weight: 750;
+  }
+  .sparepart-group-warning > .button:is(:hover, :active):not(:disabled) {
+    background: transparent;
+    box-shadow: none;
+  }
+  .sparepart-group-warning > .button:hover .sparepart-stock-marker { background: #ffe69a; }
+  .sparepart-stock-tooltip {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-end: 0;
+    inline-size: max-content;
+    max-inline-size: 12rem;
+    padding: 0.375rem 0.625rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--shadow-card);
+    font-size: 0.75rem;
+  }
   .management-icon {
     display: grid;
     place-items: center;
@@ -147,6 +184,7 @@
   }
   @container management (min-width: 38rem) {
     .data-toolbar { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
+    .data-toolbar--extended { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); }
     .data-toolbar > :first-child { grid-column: auto; }
   }
 }

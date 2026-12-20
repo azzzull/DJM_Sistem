@@ -8,6 +8,8 @@ import { useRead } from '../pkb/useRead'
 import { useVehicleRegistry } from '../vehicles/vehicleApi'
 import type { IdentityHistory } from '../vehicles/vehicleApi'
 import { vehicleManagementEnabled } from '../vehicles/managementConfig'
+import { RegisteredConfigurationSummary } from '../vehicle-catalog/RegisteredConfigurationField'
+import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
 import { vehicleMake, vehiclePath, VehicleStatusBadge } from './VehicleDirectoryPage'
 import { VehicleManagementDialog } from './VehicleManagementDialog'
 import type { VehicleManagementAction } from './VehicleManagementDialog'
@@ -70,6 +72,9 @@ export function VehicleDetailPage({ id }: { id: string }) {
           <div><dt>Nomor polisi</dt><dd>{vehicle.plate || '—'}</dd></div>
           <div><dt>Merek &amp; model</dt><dd>{vehicleMake(vehicle)}</dd></div>
           <div><dt>Tahun</dt><dd>{vehicle.year ?? '—'}</dd></div>
+          {registeredConfigurationEnabled && <div><dt>Konfigurasi kendaraan</dt><dd>
+            <RegisteredConfigurationSummary value={vehicle.configuration} />
+          </dd></div>}
           <div><dt>Warna</dt><dd>{vehicle.color || '—'}</dd></div>
           <div><dt>Nomor rangka / VIN</dt><dd>{vehicle.chassis || '—'}
             {vehicle.chassis && <p className="subheading">{vehicle.chassisVerified ? 'Terverifikasi' : 'Menunggu verifikasi'}</p>}

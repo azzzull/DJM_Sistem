@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { accounts, login, stubSupabase } from './supabase-mock'
+import { accounts, login, stubSupabase, openSection } from './supabase-mock'
 
 const pkbId = '02600000-0000-4000-a000-000000000012'
 const customerId = '02600000-0000-4000-a000-000000000010'
@@ -74,7 +74,8 @@ test('pilihan titip/pulang membuka form dan satu simpan memperbarui kejadian, ch
   await page.clock.setFixedTime(new Date(dropOff))
   await login(page, accounts.admin, `/servis/${pkbId}`)
   const custody = page.getByRole('region', { name: 'Penitipan Kendaraan' })
-  const stage = page.getByRole('region', { name: 'Tahap Servis' })
+  await openSection(custody)
+  const stage = page.getByRole('region', { name: 'Langkah Berikutnya' })
   const yes = custody.getByRole('radio', { name: 'Ya, menginap di bengkel' })
   const no = custody.getByRole('radio', { name: 'Kendaraan dibawa pulang / diambil pelanggan' })
   await expect(yes).toHaveCSS('cursor', 'pointer')
@@ -118,6 +119,7 @@ test('pilihan titip/pulang membuka form dan satu simpan memperbarui kejadian, ch
   await drop.getByRole('button', { name: 'Batal' }).click()
   await expect(yes).toBeFocused()
 
+  await openSection(custody)
   const downloaded = page.waitForEvent('download')
   await download.click()
   const file = await downloaded

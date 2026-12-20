@@ -21,6 +21,7 @@ const cors = {
 
 type MockResponse = { status: number; json?: object | null }
 type StubOptions = {
+  apiOrigin?: string
   profile?: (account: Account, request: Request) => Promise<MockResponse | undefined> | MockResponse | undefined
   refresh?: () => MockResponse | undefined
   logout?: () => MockResponse | undefined
@@ -28,6 +29,9 @@ type StubOptions = {
   vehicleRegistry?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   catalog?: () => Promise<MockResponse> | MockResponse
   catalogManagement?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  servicePricelist?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  inventory?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  procurement?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   customer?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   mechanics?: (args: Record<string, unknown>) => MockResponse
   reactivateMechanic?: (args: Record<string, unknown>, account: Account) => MockResponse
@@ -60,7 +64,7 @@ function readAccount(request: Request) {
 }
 
 export async function stubSupabase(context: BrowserContext, options: StubOptions = {}) {
-  await context.route(`${mockUrl}/**`, async (route) => {
+  await context.route(`${options.apiOrigin ?? mockUrl}/**`, async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     const send = (response: MockResponse) => route.fulfill({ ...response, headers: cors })
@@ -70,7 +74,8 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    expect(request.headers().apikey).toBe(mockKey)
+    if (options.apiOrigin) expect(Boolean(request.headers().apikey)).toBe(true)
+    else expect(request.headers().apikey).toBe(mockKey)
     if (url.pathname === '/auth/v1/token') {
       const body = request.postDataJSON() as { email?: string; password?: string; refresh_token?: string }
       if (url.searchParams.get('grant_type') === 'refresh_token') {
@@ -138,6 +143,14 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
+    if (options.servicePricelist && /^\/rest\/v1\/rpc\/djm_((list|get|save)_service_catalog|resolve_service_tariff)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Service pricelist requires authorized staff')
+      await send(await options.servicePricelist(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
     if (options.vehicleRegistry && /^\/rest\/v1\/rpc\/djm_(list_vehicles|get_vehicle_detail|find_vehicle_candidates|register_vehicle_checked|update_vehicle_details|update_vehicle_identity|deactivate_vehicle)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
@@ -146,11 +159,27 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (options.catalogManagement && /^\/rest\/v1\/rpc\/djm_(list_vehicle_(brands|models)|(create|update|deactivate)_vehicle_(brand|model))$/.test(url.pathname)) {
+    if (options.catalogManagement && /^\/rest\/v1\/rpc\/djm_(list_vehicle_(brands|models|configurations)|save_vehicle_configuration|(create|update|deactivate)_vehicle_(brand|model)|(list|save)_sparepart_substitution[s]?|review_sparepart_legacy_fitment)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Catalog RPC called without authorized staff')
       await send(await options.catalogManagement(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (options.procurement && /^\/rest\/v1\/rpc\/djm_(list_procurements|list_procurement_staff|get_procurement(_evidence|_pkb_vehicle)?|save_procurement_request|decide_procurement|record_procurement_purchase|receive_procurement_goods)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Procurement RPC called without authorized staff')
+      await send(await options.procurement(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (options.inventory && /^\/rest\/v1\/rpc\/djm_(list_inventory_(spareparts|suppliers|racks|rack_master)|(get|save)_inventory_rack|(get|register|approve|reject)_inventory_sparepart|register_inventory_sparepart_with_brand|(register|save)_sparepart_variant|register_sparepart_(variants|configurations)|save_sparepart_configuration_edit|create_sparepart_(draft|reference)|list_sparepart_brands|set_sparepart_(prices|procurement_method)|(get|save)_sparepart_edit|save_inventory_supplier|get_inventory_stock|record_inventory_opname)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Inventory RPC called without authorized staff')
+      await send(await options.inventory(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
       return
     }
 
@@ -162,7 +191,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (options.pkb && /^\/rest\/v1\/rpc\/djm_(create_service_order|get_service_order|list_pkb|get_dashboard_pkb_kpis|list_recent_pkb|list_service_jobs|get_service_job|save_service_job|get_workshop_context|save_workshop_task|record_vehicle_custody|get_vehicle_overnight|save_vehicle_overnight|get_vehicle_overnight_custody|save_vehicle_overnight_custody|list_workshop_records|save_workshop_record|get_workshop_photo)$/.test(url.pathname)) {
+    if (options.pkb && /^\/rest\/v1\/rpc\/djm_(create_service_order|get_service_order|list_pkb|get_dashboard_pkb_kpis|list_recent_pkb|list_service_jobs|get_service_job|save_service_job|get_workshop_context|save_workshop_task|record_vehicle_custody|get_vehicle_overnight|save_vehicle_overnight|get_vehicle_overnight_custody|save_vehicle_overnight_custody|list_workshop_records|save_workshop_record|get_workshop_photo|get_pkb_estimation|issue_pkb_estimate|record_pkb_estimate_decision|post_pkb_stock|complete_pkb_job|save_pkb_non_stock)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('PKB RPC called without authorized staff')
@@ -189,4 +218,10 @@ export async function login(page: Page, account: Account, path = '/') {
 export async function logout(page: Page) {
   await page.getByRole('button', { name: 'Akun', exact: true }).click()
   await page.getByRole('dialog', { name: 'Akun' }).getByRole('button', { name: 'Keluar' }).click()
+}
+
+/** Membuka bagian lipat (accordion) pada Detail PKB bila masih tertutup. */
+export async function openSection(region: import('@playwright/test').Locator) {
+  const details = region.locator('details').first()
+  if (!(await details.evaluate((node) => (node as HTMLDetailsElement).open))) await region.locator('summary').first().click()
 }

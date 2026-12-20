@@ -1,10 +1,11 @@
-import { useId, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import { Input } from './primitives'
 
 export type ComboOption = { id: string; label: string }
 
-export function SearchableCombobox({ ref, id, query, onQuery, options, onSelect, disabled, placeholder, openOnFocus = true, ...aria }: {
+export function SearchableCombobox({ ref, id, query, onQuery, options, onSelect, disabled, placeholder, openOnFocus = true, onCancel, ...aria }: {
   ref?: Ref<HTMLInputElement>
   id: string
   query: string
@@ -14,6 +15,8 @@ export function SearchableCombobox({ ref, id, query, onQuery, options, onSelect,
   disabled?: boolean
   placeholder?: string
   openOnFocus?: boolean
+  onCancel?: () => void
+  'aria-label'?: string
   'aria-describedby'?: string
   'aria-invalid'?: true
   'aria-required'?: boolean
@@ -40,14 +43,17 @@ export function SearchableCombobox({ ref, id, query, onQuery, options, onSelect,
         onChange={(event) => { setOpen(true); setActiveId(''); onQuery(event.target.value) }}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return
-          if (expanded && event.key === 'Escape') {
+          if ((expanded || onCancel) && event.key === 'Escape') {
             event.preventDefault()
             event.stopPropagation()
             setOpen(false)
             setActiveId('')
+            onCancel?.()
           } else if (event.key === 'Enter' && expanded && options[active]) {
             event.preventDefault()
             choose(options[active])
+          } else if (onCancel && event.key === 'Enter') {
+            event.preventDefault()
           } else if (options.length && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
             event.preventDefault()
             setOpen(true)
@@ -72,4 +78,57 @@ export function SearchableCombobox({ ref, id, query, onQuery, options, onSelect,
       )}
     </div>
   )
+}
+
+export type CatalogOption = ComboOption & { search?: readonly (string | null | undefined)[] }
+
+export function CatalogPicker({ id, options, value, onChange, searchLabel, placeholder = 'Pilih opsi', selectedLabel, emptyLabel, ...aria }: {
+  id: string; options: readonly CatalogOption[]; value: string; onChange: (id: string) => void
+  searchLabel: string; placeholder?: string; selectedLabel?: string; emptyLabel?: string
+  'aria-describedby'?: string; 'aria-invalid'?: true
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const panelId = useId()
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const term = query.trim().toLocaleLowerCase('id-ID')
+  const matches = term ? options.flatMap((option) => {
+    const fields = (option.search ?? [option.label]).map((field) => field?.toLocaleLowerCase('id-ID'))
+    return fields.some((field) => field?.includes(term)) ? [{ option, exact: fields.includes(term) }] : []
+  }).sort((a, b) => Number(b.exact) - Number(a.exact)).map(({ option }) => option) : options
+
+  function close() {
+    setOpen(false)
+    trigger.current?.focus()
+  }
+
+  return <div className="grid min-w-0 gap-1" onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+  }}>
+    <button {...aria} ref={trigger} id={id} type="button" className="field-control select-trigger wrap-anywhere"
+      aria-expanded={open} aria-controls={panelId} onClick={() => {
+        if (open) close()
+        else {
+          setQuery('')
+          setOpen(true)
+          requestAnimationFrame(() => inputRef.current?.focus())
+        }
+      }}>
+      <span className="min-w-0 text-start">{selectedLabel ?? options.find((option) => option.id === value)?.label ?? placeholder}</span>
+      <ChevronDown className="shrink-0" size={16} aria-hidden="true" />
+    </button>
+    <div id={panelId} hidden={!open} className="min-w-0 rounded-lg border border-line bg-white p-2">
+      {open && <>
+        <SearchableCombobox ref={inputRef} id={`${panelId}-filter`} aria-label={searchLabel} placeholder={searchLabel}
+          query={query} onQuery={setQuery} options={matches.slice(0, 50)} onCancel={close}
+          onSelect={(next) => {
+            if (next !== value) onChange(next)
+            close()
+          }} />
+        {!matches.length && <p role="status" className="field-hint py-1">{emptyLabel ?? 'Tidak ada hasil yang sesuai.'}</p>}
+        {matches.length > 50 && <p className="field-hint py-1">Gunakan pencarian untuk melihat hasil lainnya.</p>}
+      </>}
+    </div>
+  </div>
 }

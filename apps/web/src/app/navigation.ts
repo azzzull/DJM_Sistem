@@ -6,6 +6,8 @@ export const roleLabels: Record<Role, string> = { admin: 'Admin / Kasir', owner:
 export const pkbPath = '/servis/baru'
 export const pkbIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 export const masterPath = '/lainnya/master-data'
+export const sparepartMasterPath = `${masterPath}/sparepart`
+export const procurementPath = '/pengadaan'
 
 export const sections = {
   home: { path: '/', label: 'Beranda', icon: House },
