@@ -152,3 +152,19 @@ Pada alur 026, status terkini dan histori aktual ditampilkan baca-saja di kartu 
 - Migration 043 berlaku saat tindakan penyelesaian disimpan. Saldo untuk pekerjaan yang sudah selesai harus dicocokkan dengan pemakaian fisik sebelum koreksi dilakukan. [Migration 043](../../supabase/migrations/20261210004300_043_pkb_completion_stock.sql)
 
 Jalankan uji PostgreSQL 17 loopback dari root repo dengan `./supabase/tests/29_inv01_inventory_master_local.ps1 -VerifyPkbCompletion`. Skenario Chrome memakai `DJM_E2E_PKB_COMPLETION=true` bersama fixture 040–042 pada `tests/pkb-stock-issue.spec.ts`. [Tes SQL](../../supabase/tests/67_pkb_completion_stock.sql) · [Tes Chrome](../../apps/web/tests/pkb-stock-issue.spec.ts)
+
+## Addendum kandidat 048 · Penawaran, lain kali, dan tagihan aktual
+
+Status: kandidat, belum diterapkan. Bergantung pada kandidat 047. [SQL](../../supabase/migrations/20261220004800_048_pkb_quote_flow_final_bill.review.sql) · [Uji lokal](../../supabase/tests/73_pkb_quote_flow_final_bill_local.sql)
+
+| Langkah | Kontrak | Peran |
+|---|---|---|
+| Penawaran terbit | Bila syarat ACC 047 aktif, versi baru otomatis masuk satu review `pending` per PKB saat transaksi selesai. Versi yang digantikan keluar dari review `pending`. `djm_submit_pkb_quote_review` tetap ada untuk penawaran lama. | Owner/Admin |
+| ACC Owner | `djm_decide_pkb_quote_review(p_pkb_id, p_review_id, p_request_key, p_outcome, p_line_discounts, p_discount_type, p_discount_value, p_note)`. `p_line_discounts` = `[{"line_id","amount"}]`, maksimal nilai baris. Diskon total (persen/nominal) dihitung setelah diskon item. Overload 047 tanpa diskon item dicabut. | Owner |
+| Keputusan pelanggan | Tetap per baris lewat RPC 040 (`approved`/`rejected`). Item ditolak tidak memerlukan v2. Versi baru hanya untuk perubahan harga atau isi, dan kembali ke ACC Owner. | Owner/Admin |
+| Lain kali | `djm_defer_pkb_estimate_line(p_pkb_id, p_request_key, p_line_id, p_follow_up_on, p_note)` untuk baris yang ditolak. `djm_list_vehicle_deferred_recommendations(p_vehicle_id, p_include_closed)`. `djm_close_deferred_recommendation(p_id, p_request_key, 'done'/'dismissed', p_service_order_id, p_note)`; PKB tautan harus milik kendaraan yang sama. | Owner/Admin |
+| Sparepart mendesak | Dibuat sebagai pekerjaan tambahan dengan penawaran sendiri. Tidak ada RPC baru. | Owner/Admin |
+| Tagihan aktual | `djm_get_pkb_final_bill(p_pkb_id)` memberi pratinjau dan riwayat. Sumber: baris disetujui pada versi terakhir tiap pekerjaan. Jumlah sparepart = keluar bersih (maksimal jumlah disetujui), jasa = jumlah disetujui, non-stok = jumlah disetujui bila terpasang. Diskon item diprorata dan diskon total diterapkan ulang sebagai saran. `djm_submit_pkb_final_bill(p_pkb_id, p_request_key)` hanya bila semua pekerjaan selesai. | Owner/Admin |
+| ACC tagihan | `djm_decide_pkb_final_bill(p_pkb_id, p_bill_id, p_request_key, p_outcome, p_line_discounts, p_discount_type, p_discount_value, p_note)`. Diskon item dan total yang dikirim menggantikan saran. Ditolak dengan `40001`/`bill_stale` bila pemakaian atau pekerjaan berubah sejak diajukan. | Owner |
+
+Di luar cakupan: nomor kwitansi, pembayaran, pengiriman dokumen, serta revisi tagihan yang sudah disetujui. Tidak ada keluaran modal atau margin.
