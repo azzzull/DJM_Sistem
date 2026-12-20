@@ -186,6 +186,7 @@ test('produksi mewajibkan Master Rak 032 dan fixture memerlukan referensi 030', 
 
 test('inbox Owner (045) mati di produksi sampai migrasi terverifikasi dan memerlukan Phase A', () => {
   assert.equal(productionFlags.VITE_DJM_OWNER_INBOX_API, false)
+  assert.equal(productionFlags.VITE_DJM_QUOTE_OWNER_REVIEW_API, false)
   assert.equal(resolveFlags(approved, true).define.__DJM_OWNER_INBOX_API_ENABLED__, 'false')
   assert.throws(() => resolveFlags({ ...approved, VITE_DJM_OWNER_INBOX_API: 'true' }, true), /OWNER_INBOX_API/)
   assert.throws(() => resolveFlags({ ...approved, VITE_DJM_PHASE_A_API: 'false', VITE_DJM_PKB_COMPLETION_API: 'false', VITE_DJM_OWNER_INBOX_API: 'true' }, false), /OWNER_INBOX_API memerlukan/)

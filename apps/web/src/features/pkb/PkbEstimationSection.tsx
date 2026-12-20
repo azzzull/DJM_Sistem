@@ -12,6 +12,7 @@ import type { EstimateJob, NonStockAction, NonStockItem, Quote, QuotedLine } fro
 import type { PkbDetail } from './pkbApi'
 import { ownerInboxEnabled } from '../approvals/approvalsConfig'
 import { useRead } from './useRead'
+import { quoteOwnerReviewEnabled } from './quoteReviewConfig'
 
 type NonStockSelection = { action: 'non-stock'; job: EstimateJob; operation: NonStockAction; item?: NonStockItem }
 export type EstimateSelection = { action: 'quote'; job: EstimateJob } | { action: 'decision' } |
@@ -23,6 +24,9 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
   const owner = useCurrentStaff()?.role === 'owner'
   const reader = useCallback((signal: AbortSignal) => api!.load(pkb.id, signal), [api, pkb.id])
   const { result, retry } = useRead(api ? reader : null, 0, revision)
+  const reviewReader = useCallback((signal: AbortSignal) => api!.loadReview(pkb.id, signal), [api, pkb.id])
+  const { result: reviewResult, retry: retryReview } = useRead(api && quoteOwnerReviewEnabled ? reviewReader : null, 0, revision)
+  const review = reviewResult.status === 'ready' ? reviewResult.data : null
   const [selected, setSelected] = useState<EstimateSelection | null>(null)
   const [notice, setNotice] = useState('')
   const close = () => setSelected(null)
@@ -36,7 +40,9 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
     setSelected(selection)
   }
   const context = result.status === 'ready' ? result.data : null
-  return { api, owner, result, retry, context, selected, notice, open, close, saved }
+  // Keputusan pelanggan baru boleh dicatat setelah Owner menyetujui (bila ACC Owner aktif dan diwajibkan).
+  const awaitingOwner = Boolean(review?.required) && review?.reviews[0]?.status !== 'approved'
+  return { api, awaitingOwner, owner, result, retry, context, review, reviewResult, retryReview, selected, notice, open, close, saved }
 }
 export type EstimationFlow = ReturnType<typeof usePkbEstimationFlow>
 
@@ -50,7 +56,8 @@ export function EstimateDialogs({ flow, pkb }: { flow: EstimationFlow; pkb: PkbD
   const { api, context, selected, close, saved } = flow
   if (!api) return null
   return <>
-    {context && selected?.action === 'quote' && <QuoteForm api={api} context={context} job={selected.job} pkbNumber={pkb.number} onClose={close} onSaved={saved} />}
+    {context && selected?.action === 'quote' && <QuoteForm api={api} context={context} job={selected.job} pkbNumber={pkb.number}
+      vehicleLabel={[pkb.plate, pkb.vehicle, pkb.customer].filter(Boolean).join(' · ')} onClose={close} onSaved={saved} />}
     {selected?.action === 'decision' && context && <DecisionForm api={api} pkbId={pkb.id}
       pending={pendingQuotes(context)} onClose={close} onSaved={saved} />}
     {selected?.action === 'non-stock' && <NonStockForm api={api} pkbId={pkb.id} job={selected.job} item={selected.item}
@@ -71,7 +78,7 @@ export function EstimateJobDetails({ job, flow, pkbNumber }: { job: EstimateJob;
       <NonStockItems job={job} items={job.non_stock_items} editable={editable} owner={owner}
         onAction={(operation, item) => open({ action: 'non-stock', job, operation, item })} />}
     {latest && <QuoteDetails quote={latest} pkbNumber={pkbNumber} completed={pkbCompletionEnabled && job.status === 'completed'}
-      decide={editable && latest.status === 'sent' ? () => open({ action: 'decision' }) : undefined}
+      decide={editable && !flow.awaitingOwner && latest.status === 'sent' ? () => open({ action: 'decision' }) : undefined}
       issue={editable && job.work_approved ? (line) => open({ action: 'issue', job, line }) : undefined} />}
     {job.quotes.length > 1 && <details className="grid min-w-0 gap-2">
       <summary className="min-h-11 cursor-pointer py-2 font-semibold">Penawaran sebelumnya</summary>

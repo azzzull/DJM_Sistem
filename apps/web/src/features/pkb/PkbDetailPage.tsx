@@ -51,7 +51,7 @@ export default function PkbDetailPage({ id }: { id: string }) {
     <div><dt>Kilometer masuk</dt><dd>{pkb.odometerKm === null ? '—' : `${pkb.odometerKm.toLocaleString('id-ID')} km`}</dd></div>
     {pkb.handoverRequested && !api?.jobs && <div><dt>Permintaan titipan kendaraan</dt><dd>Tercatat saat penerimaan</dd></div>}
     <div><dt>Dicatat oleh</dt><dd>{pkb.creator || '—'}</dd></div>
-    <div className="management-detail-note"><dt>Keluhan pelanggan</dt><dd>{pkb.complaint || '—'}</dd></div>
+    {!api?.jobs && <div className="management-detail-note"><dt>Keluhan pelanggan</dt><dd>{pkb.complaint || '—'}</dd></div>}
     <div className="management-detail-note"><dt>Catatan tambahan</dt><dd>{pkb.note || '—'}</dd></div>
     {pkb.entrustedItems.length > 0 && <div className="management-detail-note"><dt>Barang titipan</dt>
       <dd>{pkb.entrustedItems.join('\n')}</dd></div>}

@@ -1,4 +1,5 @@
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Button } from '../../shared/ui/primitives'
 import type { ContextualApi } from './contextualApi'
@@ -137,7 +138,15 @@ function GuidedOvernightEditor({ plan, api, pkb, getCustomer, retry, refreshCust
   plan: Plan; api: OvernightApi; pkb: PkbDetail; getCustomer?: ContextualApi['getCustomer']
   retry: () => void; refreshCustody: () => void; save: SaveOvernightCustody
 }) {
-  const [dialog, setDialog] = useState<'overnight' | 'take_home' | null>(null)
+  const [params, setParams] = useSearchParams()
+  const wantsDropOff = params.get('titip') === '1'
+  const [dialog, setDialog] = useState<'overnight' | 'take_home' | null>(() => wantsDropOff && plan.custody?.status !== 'left' ? 'overnight' : null)
+  useEffect(() => {
+    if (!wantsDropOff) return
+    const next = new URLSearchParams(params)
+    next.delete('titip')
+    setParams(next, { replace: true })
+  }, [wantsDropOff, params, setParams])
   const [failure, setFailure] = useState<ReturnType<typeof saveFailure> | null>(null)
   const direct = useRef<{ key: string; status: OvernightStatus } | null>(null)
   const { pending, execute } = useCommand()

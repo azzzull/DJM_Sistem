@@ -151,7 +151,7 @@ test('pilihan titip/pulang membuka form dan satu simpan memperbarui kejadian, ch
   await pick.getByRole('button', { name: 'Waktu aktual diambil' }).click()
   await page.getByRole('dialog', { name: 'Pilih tanggal dan waktu' }).getByRole('button', { name: 'Terapkan' }).click()
   await pick.getByRole('button', { name: 'Simpan Pengambilan' }).click()
-  await expect(custody.getByText('Diambil pelanggan')).toBeVisible()
+  await expect(custody.getByText('Diambil pelanggan').first()).toBeVisible()
   await expect(custody.getByRole('button', { name: 'Perbarui Keberadaan' })).toHaveCount(0)
   await expect(download).toHaveCount(0)
   await expect(stage.getByText('Diterima', { exact: true })).toBeVisible()

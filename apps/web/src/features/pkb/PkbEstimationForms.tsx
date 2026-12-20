@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Minus, Plus, Search, Trash2 } from 'lucide-react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Button, ButtonLink, FormField, Input } from '../../shared/ui/primitives'
-import { CatalogPicker } from '../../shared/ui/Combobox'
 import { RupiahInput } from '../../shared/ui/RupiahInput'
 import { SelectField } from '../../shared/ui/SelectField'
 import { useCurrentStaff } from '../auth/AuthProvider'
 import { ownerInboxEnabled } from '../approvals/approvalsConfig'
 import { useInventory } from '../inventory-master/inventoryApi'
 import { variantLabel } from '../inventory-master/sparepartVariant'
-import { isPackagedOil, partFitment, workshopPartOptions, workshopPartsEnabled } from '../inventory-master/workshopParts'
+import { useUniversalParts } from '../inventory-master/universalApi'
+import { isPackagedOil, partFitment, workshopPartsEnabled } from '../inventory-master/workshopParts'
+import { quoteOwnerReviewEnabled } from './quoteReviewConfig'
 import { phaseAEnabled, procurementForPart } from '../procurement/procurementPrefill'
 import { StockQuantityInput, stockAmount, stockMillis } from '../inventory-stock/StockQuantityInput'
 import { tariffLabels, useServicePricelist } from '../service-pricelist/servicePricelistApi'
@@ -36,14 +39,18 @@ function estimateCents(value: string) {
 }
 
 export function estimateMoney(value: string) { return formatRupiahCents(estimateCents(value)) }
+export function estimateSum(values: readonly string[]) {
+  return formatRupiahCents(values.reduce((total, value) => total + estimateCents(value), 0n))
+}
 
 export function quantityText(value: string, unit: string) {
   return stockAmount(stockMillis(value)) + ' ' + unit
 }
 
 type OperationProps = { onClose: () => void; onSaved: (message: string) => void }
-function OperationForm({ title, submit, notice, save, children, ready = true, onClose, onSaved }: OperationProps & {
-  title: string; submit: string; notice: string; ready?: boolean; children: ReactNode
+function OperationForm({ title, submit, notice, save, children, ready = true, page, onClose, onSaved }: OperationProps & {
+  title: string; submit: string; notice: string | (() => string); ready?: boolean; children: ReactNode
+  page?: { heading: ReactNode; aside: ReactNode }
   save: (values: FormData, key: string, signal: AbortSignal) => Promise<string>
 }) {
   const form = useId()
@@ -52,6 +59,38 @@ function OperationForm({ title, submit, notice, save, children, ready = true, on
   const warning = useRef<HTMLParagraphElement>(null)
   const command = useCommand()
   useEffect(() => { if (error) warning.current?.focus() }, [error])
+  useEffect(() => { if (page) window.scrollTo(0, 0) }, [page !== undefined]) // eslint-disable-line react-hooks/exhaustive-deps
+  const submitForm = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (command.pending || !ready) return
+    const data = new FormData(event.currentTarget)
+    const dialog = event.currentTarget.closest('dialog')
+    setError('')
+    void command.execute((signal) => save(data, key, signal), () => {
+      dialog?.close()
+      onSaved(typeof notice === 'function' ? notice() : notice)
+    }, (failure) => setError(estimationError(failure)))
+  }
+  if (page) return <form id={form} method="post" aria-label={title} className="quote-page" onSubmit={submitForm}>
+    <div className="quote-page-head">
+      <Button variant="ghost" type="button" disabled={command.pending} onClick={onClose}>← Kembali ke PKB</Button>
+      <p className="eyebrow">Penawaran / estimasi biaya</p>
+      <h2 className="quote-page-title">{title}</h2>
+      {page.heading}
+    </div>
+    <fieldset disabled={command.pending} className="quote-page-main grid min-w-0 content-start gap-3">
+      <legend className="sr-only">{title}</legend>
+      {children}
+    </fieldset>
+    <aside className="quote-page-aside card grid min-w-0 content-start gap-3 p-4" aria-label="Ringkasan penawaran">
+      <fieldset disabled={command.pending} className="grid min-w-0 gap-3">{page.aside}</fieldset>
+      {error && <p ref={warning} tabIndex={-1} role="alert" className="field-error wrap-anywhere">{error}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" className="min-h-11 grow" disabled={!ready || command.pending}>{command.pending ? 'Menyimpan…' : submit}</Button>
+        <Button variant="ghost" type="button" disabled={command.pending} onClick={onClose}>Batal</Button>
+      </div>
+    </aside>
+  </form>
   return <DialogShell open layout="popup" title={title} onDismiss={onClose} allowClose={() => !command.pending}
     footer={<>
       <Button variant="ghost" disabled={command.pending} onClick={onClose}>Batal</Button>
@@ -65,7 +104,7 @@ function OperationForm({ title, submit, notice, save, children, ready = true, on
       setError('')
       void command.execute((signal) => save(data, key, signal), () => {
         dialog?.close()
-        onSaved(notice)
+        onSaved(typeof notice === 'function' ? notice() : notice)
       }, (failure) => setError(estimationError(failure)))
     }}>
       <fieldset disabled={command.pending} className="grid min-w-0 gap-3">
@@ -87,44 +126,57 @@ function ChannelField({ value, onChange, label }: { value: string; onChange: (va
 
 type PartRow = { key: string; partId: string; quantity: string }
 
-export function QuoteForm({ api, context, job, pkbNumber, onClose, onSaved }: OperationProps & {
-  api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string
+type QuoteDraft = { configurationId: string | null; lines: QuoteLineInput[] }
+type QuoteCatalog = [Awaited<ReturnType<ReturnType<typeof useServicePricelist>['api']['list']>>, Awaited<ReturnType<ReturnType<typeof useInventory>['api']['listParts']>>, Awaited<ReturnType<ConfigurationApi['list']>>]
+type QuoteCollector = (values: FormData) => QuoteDraft
+
+/** Bagian penawaran untuk satu pekerjaan. Dipakai di dalam form penawaran PKB yang memuat beberapa pekerjaan sekaligus. */
+function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSaved, onTotal, active, tab, query, slot, included }: {
+  api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; catalog: QuoteCatalog
+  register: (jobId: string, collector: QuoteCollector | null) => void; onSaved: (message: string) => void
+  onTotal?: (jobId: string, total: bigint | null) => void
+  active: boolean; tab: 'service' | 'part' | 'nonstock'; query: string; slot: HTMLElement | null; included: boolean
 }) {
+  const term = query.trim().toLocaleLowerCase('id-ID')
   const latest = job.quotes[0]
-  const { api: inventory } = useInventory()
   const { api: serviceCatalog } = useServicePricelist()
   const { api: configApi } = useConfigurations()
   const [service, setService] = useState(latest?.lines.find((item) => item.kind === 'labor')?.reference_id ?? none)
   const [configuration, setConfiguration] = useState(latest?.configuration_id ?? none)
   const [configurationConfirmed, setConfigurationConfirmed] = useState(false)
-  const [channel, setChannel] = useState('')
-  const [showUnknown, setShowUnknown] = useState(false)
+    const [showUnknown, setShowUnknown] = useState(false)
   const [nonStockIds, setNonStockIds] = useState(() => latest?.lines.filter((line) => line.kind === 'non_stock').map((line) => line.reference_id) ?? [])
   const [parts, setParts] = useState<PartRow[]>(() => latest?.lines.filter((item) => item.kind === 'part').map((item) => ({
     key: item.id, partId: item.reference_id, quantity: item.qty,
   })) ?? [])
-  const fetchCatalog = useCallback((signal: AbortSignal) => Promise.all([
-    serviceCatalog.list(signal), inventory.listParts(signal),
-    !registeredConfigurationEnabled && context.model_id && configApi ? configApi.list(signal, context.model_id) : Promise.resolve([]),
-  ]), [inventory, serviceCatalog, configApi, context.model_id])
-  const catalog = useRead(fetchCatalog)
   const fetchPrice = useCallback((signal: AbortSignal) => context.model_id && service !== none
     ? serviceCatalog.resolve(service, context.model_id, signal, context.configuration?.id ?? null)
     : Promise.resolve({ tariff: null, source: 'UNAVAILABLE' as const }), [context.model_id, context.configuration, service, serviceCatalog])
   const price = useRead(service !== none ? fetchPrice : null)
-  const [services, items, configurations] = catalog.result.status === 'ready' ? catalog.result.data : [[], [], []]
+  const [services, items, configurations] = catalog
   const modelConfigurations = configurations.filter((item) => item.catalog_active && (context.year === null ||
     context.year >= (item.year_from ?? 1900) && context.year <= (item.year_to ?? 2200)))
   const validConfig = registeredConfigurationEnabled ? context.configuration?.id ?? none
     : modelConfigurations.some(({ id }) => id === configuration) ? configuration : none
   const fitmentConfig = (registeredConfigurationEnabled ? context.configuration?.catalog_active : configurationConfirmed) ? validConfig : none
-  const scope = { configurationId: fitmentConfig === none ? null : fitmentConfig, modelId: context.model_id, year: context.year }
+  const universal = useUniversalParts()
+  const scope = { configurationId: fitmentConfig === none ? null : fitmentConfig, modelId: context.model_id, year: context.year,
+    universal: universal.ids }
   const activeParts = items.filter((item) => item.master_status === 'active')
   const partPrices = new Map(activeParts.map((item) => [
     item.id, item.price_status === 'official' && item.selling_price !== null ? String(item.selling_price) : null,
   ]))
   const nonStock = phaseAEnabled ? (job.non_stock_items ?? []).filter((item) => item.selling_price !== null &&
     (item.state === 'authorized' || item.state === 'purchased' || item.state === 'installed')) : []
+  const [nsOpen, setNsOpen] = useState(false)
+  const [nsLabel, setNsLabel] = useState('')
+  const [nsUnit, setNsUnit] = useState('pcs')
+  const [nsQty, setNsQty] = useState('1')
+  const [nsPrice, setNsPrice] = useState('')
+  const [nsError, setNsError] = useState('')
+  const nsKey = useMemo(() => crypto.randomUUID(), [nsLabel, nsUnit, nsQty, nsPrice]) // eslint-disable-line react-hooks/exhaustive-deps
+  const nsCommand = useCommand()
+  const waitingNonStock = phaseAEnabled ? (job.non_stock_items ?? []).filter((item) => item.state === 'proposed') : []
   const quotedNonStock = nonStock.filter((item) => nonStockIds.includes(item.id) || item.state === 'purchased' || item.state === 'installed')
   const officialTariff = price.result.status === 'ready' ? price.result.data.tariff : null
   const owner = useCurrentStaff()?.role === 'owner'
@@ -155,6 +207,7 @@ export function QuoteForm({ api, context, job, pkbNumber, onClose, onSaved }: Op
   const nonStockTotal = quotedNonStock.reduce((sum, item) => sum + (estimateCents(item.selling_price!) * stockMillis(item.qty) + 500n) / 1000n, 0n)
   const total = ((service === none && parts.length + quotedNonStock.length > 0) || tariff !== null) && lineTotals.every((value) => value !== null)
     ? lineTotals.reduce((sum, value) => sum + (value ?? 0n), (tariff === null ? 0n : estimateCents(tariff)) + nonStockTotal) : null
+  useEffect(() => { onTotal?.(job.id, total) }, [onTotal, job.id, total])
   const strictFitment = registeredConfigurationEnabled || Boolean(configApi)
   const fitments = new Map(activeParts.map((part) => [part.id, partFitment(part, scope)]))
   const matching = strictFitment ? activeParts.filter(({ id }) => {
@@ -166,9 +219,9 @@ export function QuoteForm({ api, context, job, pkbNumber, onClose, onSaved }: Op
     setParts((current) => current.map((part) => part.key === key ? { ...part, ...patch } : part))
   }
 
-  return <OperationForm title={latest ? 'Revisi Penawaran' : 'Buat Penawaran'} submit="Catat Penawaran Disampaikan"
-    notice="Versi penawaran tersimpan. Catat keputusan pelanggan per item." ready={catalog.result.status === 'ready' && price.result.status !== 'loading'}
-    onClose={onClose} onSaved={onSaved} save={(values, key, signal) => {
+  const collect: QuoteCollector = (values) => {
+    if (price.result.status === 'loading') throw new Error('Tarif jasa masih dimuat. Coba lagi sebentar.')
+
       const lines: QuoteLineInput[] = []
       if (service !== none) {
         if (custom) {
@@ -200,26 +253,87 @@ export function QuoteForm({ api, context, job, pkbNumber, onClose, onSaved }: Op
       for (const item of quotedNonStock) {
         lines.push({ kind: 'non_stock', ref: item.id, qty: item.qty, expected_price: item.selling_price! })
       }
-      if (!lines.length || !channel || (!pkbCompletionEnabled && !values.has('sent'))) {
-        throw new Error('Pilih item dan catat kanal saat penawaran sudah disampaikan.')
-      }
-      if (!registeredConfigurationEnabled && validConfig !== none && !values.has('verifiedConfiguration')) {
+      if (!lines.length) throw new Error('Pilih jasa atau sparepart untuk pekerjaan ini.')
+      if (!registeredConfigurationEnabled && validConfig !== none && !values.has(`verifiedConfiguration-${job.id}`)) {
         throw new Error('Konfirmasi spesifikasi kendaraan yang dipilih.')
       }
-      return api.issueEstimate(context.pkb_id, job, key, {
-        channel, configurationId: validConfig === none ? null : validConfig, lines,
-      }, signal)
-    }}>
-    <p className="font-semibold wrap-anywhere">{job.description}</p>
-    {latest && <p className="field-hint">Setiap item pada versi revisi memerlukan keputusan pelanggan baru.</p>}
-    {catalog.result.status === 'loading' && <LoadingState label="Memuat jasa dan sparepart…" />}
-    {catalog.result.status === 'error' && <ErrorState title="Master Data gagal dimuat" description={catalog.result.description} onRetry={catalog.retry} />}
-    {catalog.result.status === 'ready' && <>
-      <FormField label="Jasa yang ditawarkan">{(props) => <CatalogPicker {...props} value={service} onChange={setService}
-        searchLabel="Cari jasa" selectedLabel={services.find(({ id, active }) => id === service && !active)?.name}
-        options={[{ id: none, label: 'Tanpa jasa' }, ...services.filter(({ active }) => active).map(({ id, name, code }) => ({
-          id, label: name + ' · ' + code, search: [name, code],
-        }))]} />}</FormField>
+    return { configurationId: validConfig === none ? null : validConfig, lines }
+  }
+  const collectRef = useRef(collect)
+  collectRef.current = collect
+  useEffect(() => {
+    register(job.id, (values) => collectRef.current(values))
+    return () => register(job.id, null)
+  }, [job.id, register])
+
+  const shownServices = services.filter((item) => item.active && (!term || `${item.name} ${item.code} ${item.category ?? ''}`.toLocaleLowerCase('id-ID').includes(term)))
+  const shownParts = matching.filter((item) => !parts.some((row) => row.partId === item.id) &&
+    (!term || [item.sku, item.name, item.brand, item.part_number].join(' ').toLocaleLowerCase('id-ID').includes(term)))
+  const serviceName = services.find(({ id }) => id === service)?.name
+  const tariffText = price.result.status === 'ready' && price.result.data.tariff !== null ? estimateMoney(price.result.data.tariff) : null
+
+  const preview = <div className={`grid min-w-0 gap-1 ${included ? '' : 'opacity-50'}`} aria-label={'Isi penawaran ' + job.description} role="group">
+    <fieldset disabled={!included} className="grid min-w-0 gap-1">
+      <legend className="sr-only">{'Isi penawaran ' + job.description}</legend>
+      {service !== none && <div className="qb-quote-row">
+        <span className="min-w-0 wrap-anywhere">{serviceName ?? 'Jasa'}<br /><span className="qb-hint">Jasa{tariffText === null ? ' · tarif belum ada' : ''}</span></span>
+        <span className="qb-money">{tariff === null ? '—' : estimateMoney(tariff)}</span>
+        <button type="button" className="qb-icon-remove" aria-label={'Hapus jasa ' + (serviceName ?? '')} onClick={() => setService(none)}><Trash2 size={14} aria-hidden="true" /></button>
+      </div>}
+      {parts.map((row, index) => {
+        const current = activeParts.find(({ id }) => id === row.partId)
+        const fitment = current && fitments.get(current.id)
+        const unit = partPrices.get(row.partId)
+        return <div key={row.key} className="grid min-w-0 gap-1 border-b border-dashed border-line pb-2">
+          <div className="qb-quote-row">
+            <span className="min-w-0 wrap-anywhere">{current ? `${current.name}` : 'Pilih sparepart'}<br />
+              <span className="qb-hint">{current ? `${current.sku} · ` : ''}{unit ? estimateMoney(unit) + ' / ' + (current?.unit ?? '') : 'Harga perlu ditetapkan Owner.'}</span></span>
+            <button type="button" className="qb-icon-remove" aria-label={'Hapus sparepart ' + (index + 1)}
+              onClick={() => setParts((entries) => entries.filter(({ key }) => key !== row.key))}><Trash2 size={14} aria-hidden="true" /></button>
+          </div>
+          <QuoteStepper label={'Jumlah ' + (index + 1)} value={row.quantity} whole={isPackagedOil(current?.category)}
+            amount={unit && row.quantity && stockMillis(row.quantity) > 0n ? formatRupiahCents((estimateCents(unit) * stockMillis(row.quantity) + 500n) / 1000n) : '—'}
+            onChange={(quantity) => patchPart(row.key, { quantity })} />
+          {strictFitment && fitment?.status === 'incompatible' && <p className="field-error" role="alert">SKU tidak cocok. Ganti atau hapus dari penawaran.</p>}
+          {strictFitment && fitment?.status === 'fluid_unverified' && <p className="field-error" role="alert">Spesifikasi fluida belum terverifikasi untuk konfigurasi ini.</p>}
+          {strictFitment && fitment?.status === 'unknown' && <label key={`${row.partId}-${fitmentConfig}-${context.model_id}-${context.year}`}
+            className="flex min-h-11 min-w-0 items-center gap-2 text-sm">
+            <input type="checkbox" name={`fitment-${row.key}`} className="size-5 shrink-0 accent-action" />
+            Saya sudah memeriksa kecocokan SKU ini untuk PKB ini
+          </label>}
+          {workshopPartsEnabled && current?.catalog && current.catalog.available <= 0 && (fitment?.status === 'verified' || fitment?.status === 'unknown') && <ButtonLink variant="ghost" className="justify-self-start"
+            to={procurementForPart(current.id, row.quantity, pkbNumber)} target="_blank" rel="noopener">Ajukan pembelian SKU ini</ButtonLink>}
+          {current && configApi && fitmentConfig !== none && fitsConfiguration(current.catalog?.configurations, fitmentConfig) &&
+            <QuoteAlternatives api={configApi} sku={current.id} configuration={fitmentConfig} />}
+        </div>
+      })}
+      {quotedNonStock.map((item) => <div key={item.id} className="qb-quote-row">
+        <span className="min-w-0 wrap-anywhere">{item.label}<br /><span className="qb-hint">Non-stok · {quantityText(item.qty, item.unit)} × {estimateMoney(item.selling_price!)}</span></span>
+        <span className="qb-money">{formatRupiahCents((estimateCents(item.selling_price!) * stockMillis(item.qty) + 500n) / 1000n)}</span>
+      </div>)}
+      {service === none && parts.length === 0 && quotedNonStock.length === 0 && <p className="qb-hint">Belum ada item. Pilih dari daftar di sebelah kiri.</p>}
+      {total !== null && <p className="flex justify-between gap-3 text-sm font-semibold"><span>Subtotal</span><span>{formatRupiahCents(total)}</span></p>}
+    </fieldset>
+  </div>
+
+  return <>
+    {slot && createPortal(preview, slot)}
+    <div hidden={!active} className="grid min-w-0 gap-3">
+      {latest && <p className="field-hint">Setiap item pada versi revisi memerlukan keputusan pelanggan baru.</p>}
+      {registeredConfigurationEnabled && <p className="field-hint"><RegisteredConfigurationSummary value={context.configuration ?? null} /></p>}
+      {tab === 'service' && <>
+        <ul className="qb-catalog" aria-label="Katalog jasa">
+          {shownServices.length === 0 && <li className="qb-cat-row"><p className="qb-hint">Tidak ada jasa aktif yang cocok. Jasa baru harus diaktifkan di Master Data.</p></li>}
+          {shownServices.map((item) => <li key={item.id} className="qb-cat-row">
+            <div><strong>{item.name}</strong><p className="qb-hint">{[item.category, item.code].filter(Boolean).join(' · ')}</p></div>
+            <div className="qb-cat-end">
+              <span className="qb-money">{item.generalTariff ? estimateMoney(item.generalTariff) : 'Tarif sesuai kendaraan'}</span>
+              {service === item.id ? <Button variant="light" aria-label={'Lepas ' + item.name} onClick={() => setService(none)}>Dipilih ✓</Button>
+                : <Button aria-label={'Pilih ' + item.name} onClick={() => setService(item.id)}>Pilih</Button>}
+            </div>
+          </li>)}
+        </ul>
+        <p className="field-hint">Satu jasa untuk setiap pekerjaan. Jasa lain ditawarkan lewat pekerjaan lain di PKB ini.</p>
       {price.result.status === 'loading' && <LoadingState label="Memuat tarif jasa…" />}
       {price.result.status === 'error' && <ErrorState title="Tarif gagal dimuat" description={price.result.description} onRetry={price.retry} />}
       {price.result.status === 'ready' && <p className="field-hint" role="status">{price.result.data.tariff === null
@@ -269,7 +383,9 @@ export function QuoteForm({ api, context, job, pkbNumber, onClose, onSaved }: Op
             <Input {...props} value={customReason} onChange={(event) => setCustomReason(event.target.value)} maxLength={500} required />}</FormField>
         </>}
       </div>}
-      {registeredConfigurationEnabled ? <p className="field-hint"><RegisteredConfigurationSummary value={context.configuration ?? null} /></p>
+      </>}
+      {tab === 'part' && <>
+      {registeredConfigurationEnabled ? null
         : modelConfigurations.length > 0 ? <>
         <FormField label="Konfigurasi kendaraan">{(props) => <SelectField {...props} value={validConfig} wrapLabels onValueChange={(value) => {
           setConfiguration(value)
@@ -279,7 +395,7 @@ export function QuoteForm({ api, context, job, pkbNumber, onClose, onSaved }: Op
           value: item.id, label: configurationLabel(item, false),
         }))]} />}</FormField>
         {validConfig !== none && <label key={validConfig} className="flex min-h-11 min-w-0 items-center gap-2">
-          <input type="checkbox" name="verifiedConfiguration" required className="size-5 shrink-0 accent-action"
+          <input type="checkbox" name={`verifiedConfiguration-${job.id}`} className="size-5 shrink-0 accent-action"
             checked={configurationConfirmed} onChange={(event) => {
               setConfigurationConfirmed(event.target.checked)
               if (!event.target.checked) setShowUnknown(false)
@@ -287,42 +403,66 @@ export function QuoteForm({ api, context, job, pkbNumber, onClose, onSaved }: Op
           Saya sudah memeriksa konfigurasi kendaraan ini
         </label>}
       </> : <p className="field-hint">Konfigurasi kendaraan belum diketahui.</p>}
-      {strictFitment && parts.length > 0 && <label className="flex min-h-11 min-w-0 items-center gap-2">
-        <input type="checkbox" className="size-5 shrink-0 accent-action" checked={showUnknown} onChange={(event) => setShowUnknown(event.target.checked)} />
-        Cari juga SKU yang kecocokannya belum terverifikasi
-      </label>}
-      {parts.map((row, index) => {
-        const current = activeParts.find(({ id }) => id === row.partId)
-        const available = matching.filter((item) => item.id === row.partId || !parts.some((entry) => entry.partId === item.id))
-        const fitment = current && fitments.get(current.id)
-        return <fieldset key={row.key} className="grid min-w-0 gap-2 rounded-lg border border-line p-3">
-          <legend className="px-1 font-semibold">{'Sparepart ' + (index + 1)}</legend>
-          <FormField label={'SKU ' + (index + 1)} required>{(props) => <CatalogPicker {...props}
-            searchLabel={`Cari SKU ${index + 1}`} value={row.partId} onChange={(partId) => patchPart(row.key, { partId })}
-            selectedLabel={current ? `${current.sku} · ${current.name}` : undefined}
-            emptyLabel={!showUnknown && strictFitment ? 'Tidak ada SKU terverifikasi untuk konfigurasi ini.' : undefined}
-            options={workshopPartOptions(available, scope)} />}</FormField>
-          {current && <p className="field-hint">{current.selling_price !== null && current.price_status === 'official'
-            ? estimateMoney(String(current.selling_price)) + ' / ' + current.unit : 'Harga perlu ditetapkan Owner.'}</p>}
-          {strictFitment && fitment?.status === 'incompatible' && <p className="field-error" role="alert">SKU tidak cocok. Ganti atau hapus dari penawaran.</p>}
-          {strictFitment && fitment?.status === 'fluid_unverified' && <p className="field-error" role="alert">Spesifikasi fluida belum terverifikasi untuk konfigurasi ini.</p>}
-          {strictFitment && fitment?.status === 'unknown' && <label key={`${row.partId}-${fitmentConfig}-${context.model_id}-${context.year}`}
-            className="flex min-h-11 min-w-0 items-center gap-2">
-            <input type="checkbox" name={`fitment-${row.key}`} className="size-5 shrink-0 accent-action" required />
-            Saya sudah memeriksa kecocokan SKU ini untuk PKB ini
-          </label>}
-          <QuantityField label={'Jumlah ' + (index + 1)} value={row.quantity} whole={isPackagedOil(current?.category)}
-            onChange={(quantity) => patchPart(row.key, { quantity })} />
-          {workshopPartsEnabled && current?.catalog && current.catalog.available <= 0 && (fitment?.status === 'verified' || fitment?.status === 'unknown') && <ButtonLink variant="ghost" className="justify-self-start"
-            to={procurementForPart(current.id, row.quantity, pkbNumber)} target="_blank" rel="noopener">Ajukan pembelian SKU ini</ButtonLink>}
-          {current && configApi && fitmentConfig !== none && fitsConfiguration(current.catalog?.configurations, fitmentConfig) &&
-            <QuoteAlternatives api={configApi} sku={current.id} configuration={fitmentConfig} />}
-          <Button variant="text" className="justify-self-start" onClick={() =>
-            setParts((current) => current.filter(({ key }) => key !== row.key))}>{'Hapus sparepart ' + (index + 1)}</Button>
-        </fieldset>
-      })}
-      <Button variant="light" className="justify-self-start" disabled={parts.length >= maxParts} onClick={() =>
-        setParts((current) => [...current, { key: crypto.randomUUID(), partId: '', quantity: '' }])}>Tambah Sparepart ke Penawaran</Button>
+        {strictFitment && <label className="flex min-h-11 min-w-0 items-center gap-2">
+          <input type="checkbox" className="size-5 shrink-0 accent-action" checked={showUnknown} onChange={(event) => setShowUnknown(event.target.checked)} />
+          Tampilkan juga SKU yang kecocokannya belum terverifikasi
+        </label>}
+        <ul className="qb-catalog" aria-label="Katalog sparepart">
+          {shownParts.length === 0 && <li className="qb-cat-row"><p className="qb-hint">{!showUnknown && strictFitment ? 'Tidak ada SKU terverifikasi untuk konfigurasi ini.' : 'Tidak ada sparepart yang cocok.'}</p></li>}
+          {shownParts.slice(0, 50).map((item) => {
+            const f = fitments.get(item.id)
+            const unit = partPrices.get(item.id)
+            return <li key={item.id} className="qb-cat-row">
+              <div><strong>{item.name}</strong><p className="qb-hint">{[item.sku, item.brand, item.catalog ? `stok ${item.catalog.available} ${item.unit}` : null].filter(Boolean).join(' · ')}</p>
+                {f?.label && <p className="qb-hint">{f.label}</p>}</div>
+              <div className="qb-cat-end">
+                <span className="qb-money">{unit ? estimateMoney(unit) : 'Belum ada harga'}</span>
+                <Button disabled={!unit || parts.length >= maxParts} aria-label={'Tambah ' + item.name}
+                  onClick={() => setParts((entries) => [...entries, { key: crypto.randomUUID(), partId: item.id, quantity: '1' }])}>Tambah</Button>
+              </div>
+            </li>
+          })}
+        </ul>
+      </>}
+      {tab === 'nonstock' && <>
+      {phaseAEnabled && <div className="grid min-w-0 gap-2">
+        {!nsOpen && <Button variant="light" className="justify-self-start" onClick={() => setNsOpen(true)}>Tambah Barang Non-Stok</Button>}
+        {nsOpen && <div className="grid min-w-0 gap-2 rounded-lg border border-line p-3">
+          <FormField label="Nama barang" required>{(props) =>
+            <Input {...props} value={nsLabel} onChange={(event) => setNsLabel(event.target.value)} maxLength={160} />}</FormField>
+          <div className="grid min-w-0 grid-cols-2 gap-2">
+            <FormField label="Satuan" required>{(props) =>
+              <Input {...props} value={nsUnit} onChange={(event) => setNsUnit(event.target.value)} maxLength={24} />}</FormField>
+            <FormField label="Jumlah" required>{(props) =>
+              <Input {...props} inputMode="decimal" value={nsQty} onChange={(event) => setNsQty(event.target.value)} />}</FormField>
+          </div>
+          {ownerInboxEnabled && <FormField label="Usulan harga jual per satuan (opsional)" hint="Owner yang menetapkan harga akhirnya.">{(props) =>
+            <RupiahInput {...props} value={nsPrice} onValueChange={setNsPrice} />}</FormField>}
+          {nsError && <p role="alert" className="field-error wrap-anywhere">{nsError}</p>}
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <Button disabled={nsCommand.pending} onClick={() => {
+              setNsError('')
+              const qty = nsQty.replace(',', '.')
+              if (!nsLabel.trim() || !nsUnit.trim() || !/^\d{1,10}(?:\.\d{1,3})?$/.test(qty) || Number(qty) <= 0) { setNsError('Isi nama, satuan, dan jumlah barang.'); return }
+              if (nsPrice && !moneyPattern.test(nsPrice)) { setNsError('Periksa usulan harga dalam Rupiah.'); return }
+              const data: Record<string, string | null> = { label: nsLabel.trim(), unit: nsUnit.trim(), qty, note: null }
+              if (ownerInboxEnabled && nsPrice) data.proposed_price = nsPrice
+              void nsCommand.execute((signal) => api.nonStock(context.pkb_id, job.id, undefined, nsKey, 'add', data, signal),
+                () => onSaved('Barang non-stok diusulkan ke Owner. Masuk penawaran setelah harga ditetapkan.'),
+                (failure) => setNsError(estimationError(failure)))
+            }}>{nsCommand.pending ? 'Menyimpan…' : ownerInboxEnabled ? 'Usulkan ke Owner' : 'Simpan Barang'}</Button>
+            <Button variant="ghost" disabled={nsCommand.pending} onClick={() => setNsOpen(false)}>Batal</Button>
+          </div>
+        </div>}
+      </div>}
+      {waitingNonStock.length > 0 && <fieldset className="grid min-w-0 gap-1 rounded-lg border border-line p-3">
+        <legend className="px-1 font-semibold">Barang Non-Stok Menunggu Harga Owner</legend>
+        {waitingNonStock.map((item) => <p key={item.id} className="wrap-anywhere">
+          {item.label} · {quantityText(item.qty, item.unit)}
+          {item.proposed_price != null && ` · usulan ${estimateMoney(item.proposed_price)}`}
+          <span className="block text-sm text-muted">Belum bisa masuk penawaran sampai Owner menetapkan harga jual{owner ? ' (buka Persetujuan atau kartu barang di PKB)' : ''}.</span>
+        </p>)}
+      </fieldset>}
       {nonStock.length > 0 && <fieldset className="grid min-w-0 gap-2 rounded-lg border border-line p-3">
         <legend className="px-1 font-semibold">Barang Non-Stok</legend>
         {nonStock.map((item) => <label key={item.id} className="flex min-h-11 min-w-0 items-center gap-2">
@@ -334,13 +474,157 @@ export function QuoteForm({ api, context, job, pkbNumber, onClose, onSaved }: Op
           <span className="wrap-anywhere">{item.label} · {quantityText(item.qty, item.unit)} × {estimateMoney(item.selling_price!)}</span>
         </label>)}
       </fieldset>}
-      {total !== null && <p className="font-semibold wrap-anywhere">Total estimasi {formatRupiahCents(total)}</p>}
-      <ChannelField value={channel} onChange={setChannel} label="Kanal penyampaian" />
-      {!pkbCompletionEnabled && <label className="flex min-h-11 min-w-0 items-center gap-2">
-        <input type="checkbox" name="sent" required className="size-5 shrink-0 accent-action" />
-        Penawaran ini sudah disampaikan kepada pelanggan
-      </label>}
-    </>}
+      </>}
+    </div>
+  </>
+}
+
+export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose, onSaved }: OperationProps & {
+  api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; vehicleLabel?: string
+}) {
+  const { api: inventory } = useInventory()
+  const { api: serviceCatalog } = useServicePricelist()
+  const { api: configApi } = useConfigurations()
+  const fetchCatalog = useCallback((signal: AbortSignal) => Promise.all([
+    serviceCatalog.list(signal), inventory.listParts(signal),
+    !registeredConfigurationEnabled && context.model_id && configApi ? configApi.list(signal, context.model_id) : Promise.resolve([]),
+  ]), [inventory, serviceCatalog, configApi, context.model_id])
+  const catalog = useRead(fetchCatalog)
+  const eligible = context.jobs.filter((entry) => entry.status !== 'completed' && !entry.legacy_quote)
+  const list = eligible.some(({ id }) => id === job.id) ? eligible : [job, ...eligible]
+  const [included, setIncluded] = useState(() => new Set(list.filter((entry) => entry.id === job.id || entry.quotes.length === 0).map(({ id }) => id)))
+  const [channel, setChannel] = useState('')
+  const [totals, setTotals] = useState<Record<string, bigint | null>>({})
+  const [activeId, setActiveId] = useState(job.id)
+  const [tab, setTab] = useState<'service' | 'part' | 'nonstock'>('service')
+  const [query, setQuery] = useState('')
+  const [slots, setSlots] = useState<Record<string, HTMLElement | null>>({})
+  const slotRefs = useRef(new Map<string, (element: HTMLElement | null) => void>())
+  const slotRef = (id: string) => {
+    let ref = slotRefs.current.get(id)
+    if (!ref) {
+      ref = (element) => setSlots((current) => current[id] === element ? current : { ...current, [id]: element })
+      slotRefs.current.set(id, ref)
+    }
+    return ref
+  }
+  const toggle = (id: string, on: boolean) => setIncluded((current) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next })
+  const onTotal = useCallback((jobId: string, total: bigint | null) => setTotals((current) => current[jobId] === total ? current : { ...current, [jobId]: total }), [])
+  const collectors = useRef(new Map<string, QuoteCollector>())
+  const keys = useRef(new Map<string, string>())
+  const saved = useRef(new Set<string>())
+  const issued = useRef(new Map<string, string>())
+  const reviewKey = useRef(crypto.randomUUID())
+  const message = useRef('')
+  const register = useCallback((id: string, collector: QuoteCollector | null) => {
+    if (collector) collectors.current.set(id, collector)
+    else collectors.current.delete(id)
+  }, [])
+  const catalogData = catalog.result.status === 'ready' ? catalog.result.data : null
+  const multiple = list.length > 1
+  const revising = job.quotes.length > 0
+
+  return <OperationForm title={revising ? 'Revisi Penawaran' : 'Buat Penawaran'} submit="Catat Penawaran Disampaikan"
+    notice={() => message.current || 'Versi penawaran tersimpan. Catat keputusan pelanggan per item.'}
+    ready={catalog.result.status === 'ready'} onClose={onClose} onSaved={onSaved} page={{
+      heading: <>
+        <p className="subheading wrap-anywhere">{[pkbNumber, vehicleLabel].filter(Boolean).join(' · ')}</p>
+        <p className="field-hint">Satu penawaran untuk seluruh pekerjaan di PKB ini. Pilih pekerjaan, lalu tambahkan jasa dan sparepart yang perlu.</p>
+      </>,
+      aside: <>
+        <h3 className="font-bold">Penawaran untuk pelanggan</h3>
+        <article className="qb-quote-paper" aria-label="Pratinjau penawaran">
+          <header>
+            <div><strong>Diant Jaya Motor</strong><br /><span className="qb-hint">Estimasi biaya servis</span></div>
+            <div className="text-end"><strong>{pkbNumber}</strong><br /><span className="qb-hint">{formatWorkshopTimestamp(new Date().toISOString())}</span></div>
+          </header>
+          {vehicleLabel && <p className="hint wrap-anywhere">{vehicleLabel}</p>}
+          {list.map((entry) => {
+            const on = included.has(entry.id) && !saved.current.has(entry.id)
+            return <div key={entry.id} className="grid min-w-0 gap-1">
+              <label className="flex min-h-9 min-w-0 items-center gap-2">
+                <input type="checkbox" className="size-5 shrink-0 accent-action" checked={on} aria-label={'Ikutkan ' + entry.description}
+                  onChange={(event) => toggle(entry.id, event.target.checked)} />
+                <strong className="min-w-0 wrap-anywhere">{entry.description}</strong>
+                {entry.quotes.length > 0 && <span className="qb-hint">· sudah ada v{entry.quotes[0]!.version}, dicentang = revisi</span>}
+              </label>
+              <div ref={slotRef(entry.id)} />
+            </div>
+          })}
+          <p className="qb-quote-total" role="status">
+            <strong>Total estimasi</strong>
+            <span className="qb-money">{formatRupiahCents(list.reduce((sum, entry) => included.has(entry.id) && !saved.current.has(entry.id) ? sum + (totals[entry.id] ?? 0n) : sum, 0n))}</span>
+          </p>
+        </article>
+        {catalogData && <>
+          <ChannelField value={channel} onChange={setChannel} label="Kanal penyampaian" />
+          {!pkbCompletionEnabled && <label className="flex min-h-11 min-w-0 items-center gap-2">
+            <input type="checkbox" name="sent" required className="size-5 shrink-0 accent-action" />
+            Penawaran ini sudah disampaikan kepada pelanggan
+          </label>}
+        </>}
+      </>,
+    }} save={async (values, _key, signal) => {
+      const picked = list.filter(({ id }) => included.has(id) && !saved.current.has(id))
+      if (!picked.length) throw new Error('Pilih minimal satu pekerjaan untuk ditawarkan.')
+      if (!channel || (!pkbCompletionEnabled && !values.has('sent'))) {
+        throw new Error('Pilih kanal dan catat saat penawaran sudah disampaikan.')
+      }
+      const drafts = picked.map((entry) => {
+        const collect = collectors.current.get(entry.id)
+        if (!collect) throw new Error('Form pekerjaan belum siap. Coba lagi.')
+        try { return { entry, draft: collect(values) } } catch (failure) {
+          throw multiple && failure instanceof Error ? new Error(`${entry.description}: ${failure.message}`) : failure
+        }
+      })
+      const done: string[] = []
+      let failed = ''
+      for (const { entry, draft } of drafts) {
+        if (!keys.current.has(entry.id)) keys.current.set(entry.id, crypto.randomUUID())
+        try {
+          issued.current.set(entry.id, await api.issueEstimate(context.pkb_id, entry, keys.current.get(entry.id)!, { channel, ...draft }, signal))
+          saved.current.add(entry.id)
+          done.push(entry.description)
+        } catch (failure) {
+          if (!done.length && !issued.current.size) throw failure
+          failed = `Gagal untuk ${entry.description}: ${estimationError(failure)} Buka Buat Penawaran lagi untuk sisanya.`
+          break
+        }
+      }
+      if (quoteOwnerReviewEnabled && issued.current.size) {
+        try {
+          await api.submitReview(context.pkb_id, reviewKey.current, [...issued.current.values()], signal)
+          message.current = `Penawaran diajukan ke Owner untuk disetujui${failed ? '. ' + failed : '.'}`
+        } catch (failure) {
+          message.current = `Penawaran tersimpan tetapi belum diajukan ke Owner: ${estimationError(failure)} Gunakan tombol Ajukan ke Owner.`
+        }
+        return ''
+      }
+      message.current = failed ? `Penawaran tersimpan untuk: ${done.join(', ')}. ${failed}`
+        : multiple && done.length > 1 ? `Penawaran untuk ${done.length} pekerjaan tersimpan. Catat keputusan pelanggan per item.` : ''
+      return ''
+    }}>
+    {catalog.result.status === 'loading' && <LoadingState label="Memuat jasa dan sparepart…" />}
+    {catalog.result.status === 'error' && <ErrorState title="Master Data gagal dimuat" description={catalog.result.description} onRetry={catalog.retry} />}
+    {catalogData && <section className="card grid min-w-0 gap-3 p-4" aria-label="Pilih item penawaran">
+      <div className="grid min-w-0 gap-2">
+        <span className="qb-label">Tambah ke pekerjaan</span>
+        <div className="qb-tabs" role="group" aria-label="Pekerjaan">
+          {list.map((entry) => <button key={entry.id} type="button" className="qb-tab" aria-pressed={entry.id === activeId}
+            onClick={() => setActiveId(entry.id)}>{entry.description}</button>)}
+        </div>
+      </div>
+      <div className="qb-seg-tabs" role="tablist" aria-label="Jenis item">
+        {([['service', 'Jasa'], ['part', 'Sparepart'], ['nonstock', 'Non-stok']] as const).map(([key, text]) =>
+          <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => setTab(key)}>{text}</button>)}
+      </div>
+      {tab !== 'nonstock' && <div className="qb-search"><Search aria-hidden="true" size={18} />
+        <input type="search" className="field-control qb-search-input" aria-label="Cari" placeholder={tab === 'service' ? 'Cari jasa…' : 'Cari nama, merek, SKU…'}
+          value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
+      {list.map((entry) => <QuoteJobSection key={entry.id} api={api} context={context} job={entry} pkbNumber={pkbNumber} catalog={catalogData}
+        register={register} onSaved={onSaved} onTotal={onTotal} active={entry.id === activeId} tab={tab} query={query}
+        slot={slots[entry.id] ?? null} included={included.has(entry.id) && !saved.current.has(entry.id)} />)}
+    </section>}
   </OperationForm>
 }
 
@@ -426,6 +710,27 @@ function QuoteAlternatives({ api, sku, configuration }: { api: ConfigurationApi;
     <p className="field-hint">Alternatif terverifikasi</p>
     <ul className="grid min-w-0 gap-1">{read.result.data.map((item) =>
       <li key={item.id} className="text-sm wrap-anywhere">{item.sku} · {item.name} · {variantLabel(item)}</li>)}</ul>
+  </div>
+}
+
+/** Penghitung jumlah ringkas: tombol kurang, isian angka, tombol tambah, dan jumlah harga baris. */
+function QuoteStepper({ label, value, onChange, whole, amount }: {
+  label: string; value: string; onChange: (value: string) => void; whole?: boolean; amount: string
+}) {
+  const millis = value ? stockMillis(value) : 0n
+  const step = (up: boolean) => {
+    const next = up ? millis + 1000n : millis > 1000n ? millis - 1000n : millis
+    onChange(stockAmount(next > 0n ? next : 1000n, false))
+  }
+  const draft = whole ? /^\d{0,13}$/ : /^\d{0,13}([.,]\d{0,3})?$/
+  return <div className="qb-stepper-row">
+    <span className="qb-stepper">
+      <button type="button" aria-label={'Kurangi ' + label.toLowerCase()} disabled={millis <= 1000n} onClick={() => step(false)}><Minus size={14} aria-hidden="true" /></button>
+      <input aria-label={label} inputMode={whole ? 'numeric' : 'decimal'} value={whole ? value.replace(/([.,])0+$/, '') : value}
+        onChange={(event) => { const next = event.currentTarget.value; if (draft.test(next)) onChange(next) }} />
+      <button type="button" aria-label={'Tambah ' + label.toLowerCase()} onClick={() => step(true)}><Plus size={14} aria-hidden="true" /></button>
+    </span>
+    <span className="qb-money">{amount}</span>
   </div>
 }
 

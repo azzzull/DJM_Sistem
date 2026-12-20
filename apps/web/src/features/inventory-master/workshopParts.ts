@@ -9,10 +9,11 @@ export function isPackagedOil(category?: string | null) {
   return workshopPartsEnabled && category?.trim().replace(/\s+/g, ' ').toLowerCase() === 'oli kemasan'
 }
 
-type VehicleScope = { configurationId?: string | null; modelId?: string | null; year?: number | null }
+type VehicleScope = { configurationId?: string | null; modelId?: string | null; year?: number | null; universal?: ReadonlySet<string> }
 const fluidCategory = /^(oli|fluida|pelumas|coolant|minyak rem|minyak transmisi|cairan)(\s|$|[&/(-])/i
 
-export function partFitment(part: Sparepart, { configurationId, modelId, year }: VehicleScope) {
+export function partFitment(part: Sparepart, { configurationId, modelId, year, universal }: VehicleScope) {
+  if (universal?.has(part.id)) return { status: 'verified', rank: 0, label: 'Berlaku untuk semua kendaraan' } as const
   const configurations = part.catalog?.configurations ?? []
   const models = part.catalog?.models.filter((row) => row.active && row.verified) ?? []
   const exact = configurationId && fitsConfiguration(configurations, configurationId)

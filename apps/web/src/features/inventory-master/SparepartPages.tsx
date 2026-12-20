@@ -800,7 +800,8 @@ export function SparepartDetailPage({ path, supplierPath, id }: { path: string; 
                 {!supplier.active && ' (Nonaktif)'}</li>
             ))}</ul> : '—'],
             [sparepartVariantEnabled ? 'Kompatibilitas' : 'Model kompatibel', vehicleConfigurationEnabled
-              ? <SparepartCompatibility item={current} inventory={api} onMapped={() => saved('Catatan lama berhasil dipetakan.')} />
+              ? <SparepartCompatibility item={current} inventory={api} onMapped={() => saved('Catatan lama berhasil dipetakan.')}
+                onUniversal={(on) => saved(on ? 'Ditandai berlaku untuk semua kendaraan.' : 'Penanda semua kendaraan dimatikan.')} />
               : current.vehicleModels.length > 0 ? <ul className="grid gap-2">{current.vehicleModels.map((model) => (
                 <li key={model.id}>{sparepartVariantEnabled ? fitmentLabel(model)
                   : model.brand + ' ' + model.name + (model.active ? '' : ' (Nonaktif)')}</li>

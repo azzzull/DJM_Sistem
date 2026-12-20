@@ -56,6 +56,13 @@ export type EstimateJob = {
   work_approved: boolean; legacy_quote: boolean; mechanics: { name: string }[]; quotes: Quote[]; issues: Issue[]
   non_stock_items?: NonStockItem[]; price_requests?: PriceRequest[]
 }
+export type QuoteReview = {
+  id: string; status: 'pending' | 'approved' | 'returned'; subtotal: string; discount_type: 'percent' | 'amount' | null
+  discount_value: string | null; discount_amount: string; grand_total: string; submitted_at: string; submitted_by: string | null
+  decided_at: string | null; decided_by: string | null; note: string | null; estimate_ids: string[]
+}
+export type QuoteReviewContext = { pkb_id: string; required: boolean; can_decide: boolean; reviews: QuoteReview[]; unsubmitted: string[] }
+export type ReviewDecision = { outcome: 'approved' | 'returned'; discountType: 'percent' | 'amount' | null; discountValue: string | null; note: string | null }
 export type EstimateContext = { pkb_id: string; model_id: string | null; year: number | null; can_write: boolean; jobs: EstimateJob[]
   vehicle_id?: string; brand_id?: string | null; configuration?: VehicleConfiguration | null }
 
@@ -157,6 +164,16 @@ function job(value: unknown): EstimateJob {
     price_requests: row.price_requests === undefined ? undefined : rows(row.price_requests, priceRequest) }
 }
 
+function quoteReview(value: unknown): QuoteReview {
+  const row = record(value)
+  return { id: uuid(row.id), status: choice(row.status, ['pending', 'approved', 'returned']), subtotal: numeric(row.subtotal),
+    discount_type: nullable(row.discount_type, (item) => choice(item, ['percent', 'amount'])),
+    discount_value: nullable(row.discount_value, numeric), discount_amount: numeric(row.discount_amount),
+    grand_total: numeric(row.grand_total), submitted_at: timestamp(row.submitted_at), submitted_by: nullable(row.submitted_by, string),
+    decided_at: nullable(row.decided_at, timestamp), decided_by: nullable(row.decided_by, string), note: nullable(row.note, string),
+    estimate_ids: rows(row.estimate_ids, uuid) }
+}
+
 function createApi(token: string) {
   async function rpc(name: string, args: object, signal: AbortSignal) {
     if (!supabase) throw new Error('Layanan estimasi belum tersedia.')
@@ -182,6 +199,22 @@ function createApi(token: string) {
         p_request_key: requestKey, p_channel: fields.channel, p_configuration_id: fields.configurationId, p_lines: fields.lines,
       }, signal)
       return uuid(response.id)
+    },
+    async loadReview(pkbId: string, signal: AbortSignal): Promise<QuoteReviewContext> {
+      const row = await rpc('djm_get_pkb_quote_review', { p_pkb_id: pkbId }, signal)
+      if (row.pkb_id !== pkbId) invalid()
+      return { pkb_id: pkbId, required: boolean(row.required), can_decide: boolean(row.can_decide),
+        reviews: rows(row.reviews, quoteReview), unsubmitted: rows(row.unsubmitted, uuid) }
+    },
+    async submitReview(pkbId: string, requestKey: string, estimateIds: string[], signal: AbortSignal) {
+      const row = await rpc('djm_submit_pkb_quote_review', { p_pkb_id: pkbId, p_request_key: requestKey, p_estimate_ids: estimateIds }, signal)
+      return uuid(row.id)
+    },
+    async decideReview(pkbId: string, reviewId: string, requestKey: string, fields: ReviewDecision, signal: AbortSignal) {
+      const row = await rpc('djm_decide_pkb_quote_review', { p_pkb_id: pkbId, p_review_id: reviewId, p_request_key: requestKey,
+        p_outcome: fields.outcome, p_discount_type: fields.discountType, p_discount_value: fields.discountValue, p_note: fields.note }, signal)
+      if (row.id !== reviewId) invalid()
+      return reviewId
     },
     async decide(pkbId: string, lineId: string, requestKey: string, fields: {
       outcome: string; channel: string; at: string; evidence: string | null
@@ -241,6 +274,7 @@ export function estimationError(error: unknown) {
   switch (error.code) {
     case '40001': return 'Data atau harga resmi berubah. Tutup dialog dan muat ulang.'
     case '42501': return 'Akses ditolak. Periksa peran atau sesi staf.'
+    case 'DJ090': return 'Penawaran harus disetujui Owner sebelum keputusan pelanggan dicatat.'
     case 'DJ089': return 'Persetujuan harga Owner tidak berlaku lagi. Muat ulang dan minta ulang harga.'
     case 'DJ070': return 'Harga perlu ditetapkan Owner di Master Data.'
     case 'DJ071': return 'Pekerjaan dan item harus disetujui pelanggan.'

@@ -80,7 +80,7 @@ test('Surat Inap memerlukan konfirmasi tersimpan dan titip aktual dengan waktu t
   actual = 'time_missing'
   await page.reload()
   await openSection(custody)
-  await expect(custody.getByText('Ditinggal di bengkel')).toBeVisible()
+  await expect(custody.getByText('Ditinggal di bengkel').first()).toBeVisible()
   await expect(custody.getByRole('radio', { name: 'Ya, menginap di bengkel' })).toBeChecked()
   await expect(download).toHaveCount(0)
 

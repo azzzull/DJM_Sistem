@@ -205,7 +205,7 @@ test('Owner menambah default dan override dalam satu jasa, lalu menghapus overri
       await page.screenshot({ path: info.outputPath(`tarif-${width}.png`) })
     }
   }
-  await add.getByRole('checkbox', { name: 'Aktifkan jasa' }).check()
+  await add.getByRole('checkbox', { name: /Aktifkan jasa/ }).check()
   await add.getByRole('button', { name: 'Simpan', exact: true }).click()
   await expect(page).toHaveURL(`${servicesPath}/${serviceId}`)
   await expect(page.getByRole('region', { name: 'Tarif Resmi' })).toContainText('Rp. 83.000')
@@ -271,8 +271,10 @@ test('PKB kendaraan belum terverifikasi hanya memakai tarif default model yang t
         created_by_name: 'Admin Uji', mechanics: [] })
       if (rpc === 'djm_get_workshop_context') return ok({ pkb_id: pkbId, mechanics: [], custody: null,
         custody_history: [], custody_has_more: false, legacy_handover: null, inspection: null })
-      if (rpc === 'djm_list_workshop_records') return ok({ pkb_id: pkbId, items: [], records: [], linked_job_ids: [],
-        has_more: false, can_write: true, records_has_more: false })
+      if (rpc === 'djm_list_workshop_records') return ok({ pkb_id: pkbId, records: [], linked_job_ids: [jobId],
+        has_more: false, can_write: true, records_has_more: false, items: [{ id: jobId, description: 'Pemeriksaan', status: 'planned',
+          version: 1, description_editable: true, start_block: 'approval_required', created_at: '2026-11-25T03:00:00Z', started_at: null,
+          completed_at: null, mechanics_ready: false, mechanics: [] }] })
       if (rpc === 'djm_get_pkb_estimation') return ok({ pkb_id: pkbId, vehicle_id: vehicleId, brand_id: brand.id,
         model_id: model.id, year: 2020, configuration: null, can_write: true, jobs: [{ id: jobId, description: 'Pemeriksaan',
           status: 'planned', version: 1, work_approved: false, legacy_quote: false, mechanics: [], quotes: [], issues: [] }] })
@@ -284,12 +286,11 @@ test('PKB kendaraan belum terverifikasi hanya memakai tarif default model yang t
     },
   })
   await login(page, accounts.admin, `/servis/${pkbId}`)
-  await page.getByRole('region', { name: 'Estimasi dan Sparepart PKB' }).getByRole('button', { name: 'Buat Penawaran' }).click()
-  const offer = page.getByRole('dialog', { name: 'Buat Penawaran' })
+  await page.getByRole('button', { name: 'Buat Penawaran', exact: true }).first().click()
+  const offer = page.getByRole('form', { name: 'Buat Penawaran' })
   await expect(offer.getByText('Konfigurasi Belum Terverifikasi')).toBeVisible()
   await expect(offer.getByRole('combobox', { name: 'Konfigurasi kendaraan' })).toHaveCount(0)
-  const labor = offer.getByRole('button', { name: 'Jasa yang ditawarkan' })
-  await choose(page, labor, /Jasa tarif umum saja/)
+  await offer.getByRole('button', { name: /^Pilih Jasa tarif umum saja/ }).click()
   await expect(offer.getByText('Tarif Belum Tersedia · Minta Owner menetapkan tarif atau harga custom.')).toBeVisible()
   await choose(page, offer.getByRole('combobox', { name: 'Kanal penyampaian' }), 'WhatsApp')
   if (process.env.DJM_E2E_PKB_COMPLETION !== 'true') await offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ }).check()
@@ -297,7 +298,7 @@ test('PKB kendaraan belum terverifikasi hanya memakai tarif default model yang t
   await submit.click()
   await expect(offer.getByRole('alert')).toContainText('Tarif jasa belum ada')
   expect(issued).toBe(0)
-  await choose(page, labor, /Jasa dengan tarif model/)
+  await offer.getByRole('button', { name: /^Pilih Jasa dengan tarif model/ }).click()
   await expect(offer.getByText('Rp. 74.000 · Tarif Default Model')).toBeVisible()
   await submit.click()
   await expect(offer).toBeHidden()

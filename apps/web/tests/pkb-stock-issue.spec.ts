@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import type { Issue, NonStockItem, Quote, QuotedLine } from '../src/features/pkb/pkbEstimationApi'
 import { target } from '../release/target'
-import { accounts, login, stubSupabase } from './supabase-mock'
+import { accounts, login, logout, stubSupabase } from './supabase-mock'
 
 test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true', 'Aktifkan fixture 040.')
 const replayDeployedBuild = process.env.DJM_SMOKE_DEPLOYED_040 === 'true'
@@ -211,74 +211,64 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
   await page.setViewportSize({ width: 320, height: 720 })
   await login(page, accounts.admin, '/servis/' + pkbId)
   await expect(page.getByRole('region', { name: 'Riwayat' })).toContainText(description)
-  const region = page.getByRole('region', { name: 'Estimasi dan Sparepart PKB' })
-  await region.getByRole('button', { name: 'Buat Penawaran', exact: true }).click()
-  const offer = page.getByRole('dialog', { name: 'Buat Penawaran' })
-  await choose(page, offer, 'Jasa yang ditawarkan', /Pasang filter/)
+  const region = page.getByRole('region', { name: 'Penawaran', exact: true })
+  await page.getByRole('button', { name: 'Buat Penawaran', exact: true }).first().click()
+  const offer = page.getByRole('form', { name: 'Buat Penawaran' })
+  const partList = offer.getByRole('list', { name: 'Katalog sparepart' })
+  const addPart = (sku: string) => partList.getByRole('listitem').filter({ hasText: sku }).getByRole('button', { name: /^Tambah/ }).click()
+  await offer.getByRole('button', { name: /^Pilih Pasang filter/ }).click()
   await expect(offer.getByText(registeredConfiguration ? 'Rp. 83.000 · Tarif Khusus Konfigurasi' : 'Rp. 75.000 · Tarif model')).toBeVisible()
-  await offer.getByRole('button', { name: 'Tambah Sparepart ke Penawaran' }).click()
+  await offer.getByRole('tab', { name: 'Sparepart' }).click()
+  const search = offer.getByRole('searchbox', { name: 'Cari' })
   if (workshopParts) {
-    const picker = offer.getByRole('button', { name: 'SKU 1' })
-    await expect(offer.getByRole('combobox', { name: 'Cari SKU 1' })).toHaveCount(0)
-    await picker.click()
-    const search = offer.getByRole('combobox', { name: 'Cari SKU 1' })
-    await expect(search).toBeFocused()
-    await expect(offer.getByRole('option').first()).toContainText('Kecocokan terverifikasi')
-    await expect(offer.getByRole('option', { name: /SP-044-OLI/ })).toBeVisible()
-    await expect(offer.getByRole('option', { name: /SP-040-ALT|SP-044-PENDING/ })).toHaveCount(0)
+    await expect(partList.getByRole('listitem').filter({ hasText: 'SP-044-OLI' })).toContainText('Kecocokan terverifikasi')
+    await expect(partList.getByText(/SP-040-ALT|SP-044-PENDING/)).toHaveCount(0)
     await search.fill('SP-042-LAIN')
-    await expect(offer.getByRole('option')).toHaveCount(0)
-    await search.press('Escape')
-    await offer.getByRole('checkbox', { name: /Cari juga SKU/ }).check()
-    await picker.click()
-    await search.fill('SP-042-LAIN')
-    await expect(offer.getByRole('option')).toHaveCount(0)
+    await expect(partList.getByRole('button', { name: /^Tambah/ })).toHaveCount(0)
+    await offer.getByRole('checkbox', { name: /Tampilkan juga SKU/ }).check()
+    await expect(partList.getByRole('button', { name: /^Tambah/ })).toHaveCount(0)
     await search.fill('5W-30 API SP 4 L')
-    await expect(offer.getByRole('option')).toHaveCount(0)
+    await expect(partList.getByRole('button', { name: /^Tambah/ })).toHaveCount(0)
     await search.fill('SP-044-PENDING')
-    await expect(offer.getByRole('option')).toHaveText(/SP-044-PENDING.*Kecocokan belum terverifikasi/)
+    await expect(partList.getByRole('listitem').filter({ hasText: 'SP-044-PENDING' })).toContainText('Kecocokan belum terverifikasi')
     await checkLayout(page, offer)
-    await search.press('ArrowDown')
-    await search.press('Enter')
-    await expect(picker).toContainText('SP-044-PENDING')
-    await expect(picker).toBeFocused()
+    await addPart('SP-044-PENDING')
     await offer.getByRole('textbox', { name: 'Jumlah 1', exact: true }).fill('2')
     const shortcut = offer.getByRole('link', { name: 'Ajukan pembelian SKU ini' })
     await expect(shortcut).toHaveAttribute('href', `/pengadaan/baru?sku=${id(77)}&qty=2&pkb=PKB-QA-040`)
     await choose(page, offer, 'Kanal penyampaian', 'WhatsApp')
     if (!completion) await offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ }).check()
     const confirmation = offer.getByRole('checkbox', { name: /memeriksa kecocokan SKU/ })
-    await expect(confirmation).toHaveAttribute('required', '')
     await offer.getByRole('button', { name: 'Catat Penawaran Disampaikan' }).click()
-    await expect(confirmation).toBeFocused()
+    await expect(offer.getByRole('alert')).toContainText('Konfirmasi kecocokan')
     expect(writes).toHaveLength(0)
     await confirmation.check()
-    await choose(page, offer, 'SKU 1', /SP-040-ALT/)
-    await expect(confirmation).not.toBeChecked()
+    await offer.getByRole('button', { name: 'Hapus sparepart 1' }).click()
+    await search.fill('SP-040-P')
   }
   if (registeredConfiguration) {
     await expect(offer.getByRole('combobox', { name: 'Konfigurasi kendaraan' })).toHaveCount(0)
-    await expect(offer.getByText(/Mesin Uji.*Otomatis/)).toBeVisible()
+    await expect(offer.getByText(/Mesin Uji.*Otomatis/).first()).toBeVisible()
   } else {
-    await expect(offer.getByText('Alternatif terverifikasi')).toHaveCount(0)
     await choose(page, offer, 'Konfigurasi kendaraan', /Otomatis/)
-    await expect(offer.getByText('Alternatif terverifikasi')).toHaveCount(0)
     await offer.getByRole('checkbox', { name: /memeriksa konfigurasi kendaraan/ }).check()
   }
-  await choose(page, offer, 'SKU 1', /SP-040-P/)
-  await expect(offer.getByRole('listitem').filter({ hasText: /SP-040-ALT · Filter Uji/ })).toBeVisible()
-  await expect(offer.getByRole(replayDeployedBuild ? 'combobox' : 'button', { name: 'SKU 1' })).toContainText(product.sku)
+  await search.fill('SP-040-P')
+  await addPart('SP-040-P')
+  await expect(offer.getByRole('article', { name: 'Pratinjau penawaran' })).toContainText('SP-040-P')
   await offer.getByRole('textbox', { name: 'Jumlah 1', exact: true }).fill('3')
-  await expect(offer.getByText(`Total estimasi ${offerAmount}`)).toBeVisible()
+  await expect(offer.getByRole('status').filter({ hasText: 'Total estimasi' })).toContainText(offerAmount)
   await choose(page, offer, 'Kanal penyampaian', 'WhatsApp')
   if (completion) await expect(offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ })).toHaveCount(0)
-  else await offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ }).check()
+  else if (!(await offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ }).isChecked())) {
+    await offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ }).check()
+  }
   await checkLayout(page, offer)
   await offer.getByRole('button', { name: 'Catat Penawaran Disampaikan' }).click()
   await expect(region.getByText(`Penawaran v1 · ${offerAmount}`)).toBeVisible()
   await expect(region.getByRole('button', { name: 'Keluarkan Sparepart' })).toHaveCount(0)
 
-  await region.getByRole('button', { name: 'Catat Keputusan' }).click()
+  await region.getByRole('button', { name: 'Catat Keputusan' }).first().click()
   const decision = page.getByRole('dialog', { name: 'Catat Keputusan Pelanggan' })
   await expect(decision.getByRole('checkbox')).toHaveCount(2)
   await expect(decision.getByRole('status')).toContainText('2 disetujui · 0 ditolak')
@@ -289,12 +279,12 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
   await decision.getByRole('button', { name: 'Simpan 2 Keputusan' }).click()
   await expect(decision).toBeHidden()
   for (const item of ['Pasang filter', 'SP-040-P']) {
-    await expect(region.getByRole('listitem').filter({ hasText: item })).toContainText('Disetujui')
+    await expect(region.getByRole('listitem').filter({ hasText: item }).last()).toContainText('Disetujui')
   }
   expect(physical).toBe(7)
   if (completion) {
     await expect(region.getByRole('button', { name: 'Keluarkan Sparepart', exact: true })).toBeHidden()
-    await page.getByRole('button', { name: 'Selesaikan Pekerjaan', exact: true }).click()
+    await page.getByRole('button', { name: 'Selesaikan Pekerjaan', exact: true }).first().click()
     const finish = page.getByRole('dialog', { name: 'Selesaikan Pekerjaan' })
     const actual = finish.getByRole('textbox', { name: 'Jumlah terpakai (pcs)', exact: true })
     await expect(actual).toHaveValue('3')
@@ -351,19 +341,32 @@ test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({
   await stubSupabase(context, {
     inventory: () => ok([]), servicePricelist: () => ok([]),
     pkb(rpc, args, account) {
-      expect(account.role).toBe('owner')
       if (rpc === 'djm_get_service_order') return ok({ id: pkbId, order_number: 'PKB-QA-044', status: 'diagnosing',
         checked_in_at: sentAt, customer: 'Pelanggan Uji', vehicle: 'Model Uji', plate: 'B 044 QA', complaint: 'Klip pintu',
         note: null, handover_requested: false, odometer_km: 41000, entrusted_items: [], created_by_name: 'Owner Uji', mechanics: [] })
+      if (rpc === 'djm_get_workshop_context') return ok({ pkb_id: pkbId, mechanics: [], custody: null,
+        custody_history: [], custody_has_more: false, legacy_handover: null, inspection: null })
+      if (rpc === 'djm_get_vehicle_overnight_custody') return ok({ pkb_id: pkbId, status: 'undecided', version: 0,
+        custody: null, custody_version: 0, reconfirm: false, details: null, letter: null })
+      if (rpc === 'djm_list_workshop_records') return ok({
+        pkb_id: pkbId, can_write: true, has_more: false, linked_job_ids: [jobId], records_has_more: false,
+        records: [{ id: id(40), source: 'inspection', occurred_at: sentAt, findings: 'Klip pintu patah.',
+          suspected_components: null, actor_name: 'Admin Uji', mechanics: [], mechanic_name: null, photos: [],
+          items: [{ id: jobId, description, needs_estimate: true }] }],
+        items: [{ id: jobId, description, status: 'planned', version: 1, description_editable: true,
+          start_block: 'approval_required', created_at: sentAt, started_at: null, completed_at: null, mechanics_ready: false, mechanics: [] }],
+      })
       if (rpc === 'djm_get_pkb_estimation') return ok({ pkb_id: pkbId, model_id: modelId, year: 2020, vehicle_id: id(26),
         brand_id: id(25), configuration, can_write: true, jobs: [{ id: jobId, description, status: 'planned', version: 1,
           work_approved: false, legacy_quote: false, mechanics: [], quotes: [], issues: [], non_stock_items: created ? [item] : [] }] })
       if (rpc === 'djm_save_pkb_non_stock' && args.p_action === 'add') {
+        expect(account.role).toBe('admin')
         expect(args).toMatchObject({ p_job_id: jobId, p_id: null, p_data: { label: item.label, unit: item.unit, qty: '2' } })
         created = true
         return ok({ id: item.id })
       }
       if (rpc === 'djm_save_pkb_non_stock') {
+        expect(account.role).toBe('owner')
         expect(args).toMatchObject({ p_job_id: jobId, p_id: item.id, p_version: 1, p_action: 'authorize',
           p_data: { selling_price: '22000', budget: '30000' } })
         Object.assign(item, { state: 'authorized', version: 2, selling_price: '22000.00', budget: '30000.00' })
@@ -377,15 +380,19 @@ test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({
       return ok(null)
     },
   })
-  await login(page, accounts.owner, `/servis/${pkbId}`)
-  const region = page.getByRole('region', { name: 'Estimasi dan Sparepart PKB' })
-  await region.getByRole('button', { name: 'Tambah Barang Non-Stok' }).click()
-  const add = page.getByRole('dialog', { name: 'Tambah Barang Non-Stok' })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  const region = page.getByRole('region', { name: 'Penawaran', exact: true })
+  await page.getByRole('button', { name: 'Buat Penawaran', exact: true }).first().click()
+  const add = page.getByRole('form', { name: 'Buat Penawaran' })
+  await add.getByRole('tab', { name: 'Non-stok' }).click()
+  await add.getByRole('button', { name: 'Tambah Barang Non-Stok' }).click()
   await add.getByLabel('Nama barang').fill(item.label)
   await add.getByLabel('Satuan').fill(item.unit)
   await add.getByRole('textbox', { name: 'Jumlah', exact: true }).fill('2')
   await checkLayout(page, add)
-  await add.getByRole('button', { name: 'Simpan', exact: true }).click()
+  await add.getByRole('button', { name: 'Simpan Barang', exact: true }).click()
+  await logout(page)
+  await login(page, accounts.owner, `/servis/${pkbId}`)
   await region.getByRole('button', { name: 'ACC Harga dan Pembelian' }).click()
   const acc = page.getByRole('dialog', { name: 'ACC Harga dan Pembelian' })
   await acc.getByLabel('Harga jual per satuan').pressSequentially('22000')
@@ -393,10 +400,13 @@ test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({
   await acc.getByRole('button', { name: 'Simpan', exact: true }).click()
   await expect(region.getByText(/Siap ditambahkan ke penawaran/)).toBeVisible()
   await expect(region.getByRole('button', { name: 'Catat Pembelian Non-Stok' })).toHaveCount(0)
-  await region.getByRole('button', { name: 'Buat Penawaran', exact: true }).click()
-  const quote = page.getByRole('dialog', { name: 'Buat Penawaran' })
+  await logout(page)
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  await page.getByRole('button', { name: 'Buat Penawaran', exact: true }).first().click()
+  const quote = page.getByRole('form', { name: 'Buat Penawaran' })
+  await quote.getByRole('tab', { name: 'Non-stok' }).click()
   await quote.getByRole('checkbox', { name: /Klip pintu khusus/ }).check()
-  await expect(quote.getByText('Total estimasi Rp. 44.000')).toBeVisible()
+  await expect(quote.getByRole('status').filter({ hasText: 'Total estimasi' })).toContainText('Rp. 44.000')
   await choose(page, quote, 'Kanal penyampaian', 'WhatsApp')
   await quote.getByRole('button', { name: 'Catat Penawaran Disampaikan' }).click()
   await expect(quote).toBeHidden()

@@ -233,8 +233,8 @@ export function ServiceForm({ api, item, onClose, onSaved }: {
           </Button>
         </fieldset>
         <label className="flex min-h-12 items-center gap-2">
-          <input type="checkbox" name="active" defaultChecked={item?.active ?? false} className="size-5 shrink-0 accent-[var(--color-action)]" />
-          Aktifkan jasa
+          <input type="checkbox" name="active" defaultChecked={item?.active ?? true} className="size-5 shrink-0 accent-[var(--color-action)]" />
+          Aktifkan jasa (tampil di pilihan Penawaran)
         </label>
       </fieldset>
       {error && <p ref={errorRef} tabIndex={-1} role="alert" className="field-error mt-3 wrap-anywhere">{error}</p>}

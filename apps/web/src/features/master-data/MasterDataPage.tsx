@@ -43,6 +43,10 @@ const modules = [
 ]
 
 export function MasterDataPage({ path, api = unavailableContextualApi }: { path: string; api?: ContextualApi }) {
+  return <MasterDataContent path={path} api={api} />
+}
+
+function MasterDataContent({ path, api }: { path: string; api: ContextualApi }) {
   if (path === customerPath) return <CustomerDirectoryPage api={api} />
   if (path === vehiclePath) return <VehicleDirectoryPage api={api} />
   if (path === catalogPath) return <VehicleCatalogPage />

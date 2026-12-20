@@ -8,20 +8,38 @@ import type { Alternative, ConfigurationApi } from '../vehicle-catalog/configura
 import { InventoryRead } from './InventoryUi'
 import type { InventoryApi, SparepartDetail } from './inventoryApi'
 import { fitmentLabel, variantLabel } from './sparepartVariant'
+import { universalError, useUniversalParts } from './universalApi'
 
 export function alternativeLabel(item: Alternative) {
   return `${item.sku} · ${item.name} · ${variantLabel(item)}`
 }
 
-export function SparepartCompatibility({ item, inventory, onMapped }: {
-  item: SparepartDetail; inventory: InventoryApi; onMapped: () => void
+export function SparepartCompatibility({ item, inventory, onMapped, onUniversal }: {
+  item: SparepartDetail; inventory: InventoryApi; onMapped: () => void; onUniversal?: (universal: boolean) => void
 }) {
   const { api, owner } = useConfigurations()
   const command = useCommand()
   const [error, setError] = useState('')
   const configurations = item.catalog?.configurations ?? []
+  const universal = useUniversalParts()
+  const isUniversal = universal.ids.has(item.id)
+  const [universalFailure, setUniversalError] = useState('')
+  const toggle = (next: boolean) => {
+    setUniversalError('')
+    void command.execute((signal) => { signal.throwIfAborted(); return universal.set(item.id, next, null) }, () => onUniversal?.(next),
+      (failure) => setUniversalError(universalError(failure)))
+  }
   return <div className="grid min-w-0 gap-3">
-    {configurations.length ? <ul className="grid min-w-0 gap-2">
+    {universal.enabled && item.master_status === 'active' && <div className="grid min-w-0 gap-1 rounded-lg border border-line bg-canvas p-3">
+      <label className="flex min-h-11 min-w-0 cursor-pointer items-start gap-2">
+        <input type="checkbox" className="mt-1 size-5 shrink-0 accent-action" checked={isUniversal}
+          disabled={command.pending} onChange={(event) => toggle(event.target.checked)} />
+        <span><span className="font-semibold">Berlaku untuk semua kendaraan</span>
+          <span className="field-hint block">Untuk oli, lampu, wiper, dan barang umum lain. Barang ini muncul di semua pilihan mobil dan tidak perlu konfirmasi kecocokan.</span></span>
+      </label>
+      {universalFailure && <p className="field-error" role="alert">{universalFailure}</p>}
+    </div>}
+    {isUniversal ? <p className="font-semibold">Cocok untuk semua kendaraan.</p> : configurations.length ? <ul className="grid min-w-0 gap-2">
       {configurations.map((entry) => <li key={entry.id} className="wrap-anywhere">{configurationFitmentLabel(entry)}</li>)}
     </ul> : <p className="field-hint">Kompatibilitas konfigurasi belum dicatat.</p>}
     {item.vehicleModels.length > 0 && <details className="min-w-0">
