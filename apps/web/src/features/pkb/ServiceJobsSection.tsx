@@ -13,6 +13,9 @@ import type { ContextualApi } from './contextualApi'
 import { OvernightPlan, OvernightPlanUnavailable } from './OvernightPlan'
 import { EstimateDialogs, EstimateJobDetails, usePkbEstimationFlow } from './PkbEstimationSection'
 import { QuoteBill } from './PkbQuoteBill'
+import { DeferredCard } from './PkbDeferred'
+import { FinalBillSection } from './PkbFinalBill'
+import { finalBillEnabled } from './quoteReviewConfig'
 import { hasOpenQuote, hasUndecidedLine, jobStage, jobStep, pkbPhase, pkbPhases, stageHints, stageLabels, stageTones, stepLabels } from './jobFlow'
 import type { JobStep, PkbPhase } from './jobFlow'
 import { Accordion } from '../../shared/ui/Accordion'
@@ -452,24 +455,26 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   </QuoteBill>
   const pdfButton = quotedJobs.length > 0 ? <QuotePdfButton pkb={pkb} jobs={quotedJobs} /> : undefined
   // Saat pengerjaan, penawaran yang sudah diputuskan dilipat; penawaran tambahan yang masih terbuka tetap tampil.
-  const quoteCollapsed = (phase === 'work' || phase === 'approved') && !openQuote
+  const billOn = finalBillEnabled && Boolean(flow.api) && phase === 'done'
+  const quoteCollapsed = ((phase === 'work' || phase === 'approved') && !openQuote) || billOn
   const quoteSection = estimateJobs.length === 0 ? null : quoteCollapsed
-    ? <Accordion title="Penawaran Disetujui" summary={`${quotedJobs.length} pekerjaan`}>
+    ? <Accordion title={billOn ? 'Penawaran' : 'Penawaran Disetujui'} summary={`${quotedJobs.length} pekerjaan`}>
       {pdfButton}{quoteBill}
     </Accordion>
     : <DetailSection title={phase === 'done' ? 'Ringkasan Penawaran' : 'Penawaran'} action={pdfButton}>
       {quoteBill}
     </DetailSection>
-  const sections: Record<'complaint' | 'jobs' | 'quote', ReactNode> = {
+  const sections: Record<'complaint' | 'jobs' | 'quote' | 'bill', ReactNode> = {
     complaint, jobs: jobsSection,
     quote: quoteSection,
+    bill: billOn ? <DetailSection title="Tagihan Aktual"><FinalBillSection pkb={pkb} flow={flow} revision={estimationRevision} /></DetailSection> : null,
   }
   const order: Record<PkbPhase, readonly (keyof typeof sections)[]> = {
     intake: ['complaint', 'jobs', 'quote'], checking: ['complaint', 'jobs', 'quote'],
     quote: ['quote', 'jobs', 'complaint'], approved: ['jobs', 'quote', 'complaint'],
-    work: openQuote ? ['jobs', 'quote', 'complaint'] : ['jobs', 'complaint', 'quote'], done: ['quote', 'jobs', 'complaint'],
+    work: openQuote ? ['jobs', 'quote', 'complaint'] : ['jobs', 'complaint', 'quote'], done: ['bill', 'quote', 'jobs', 'complaint'],
   }
-  const focusKey = phase === 'quote' || phase === 'done' ? 'quote' : 'jobs'
+  const focusKey = billOn ? 'bill' : phase === 'quote' || phase === 'done' ? 'quote' : 'jobs'
 
   const quoting = flow.selected?.action === 'quote'
   return <>
@@ -511,6 +516,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     </div>
     <aside className="pkb-rail" aria-label="Ringkasan PKB">
     {customerSection}
+    {finalBillEnabled && <DeferredCard flow={flow} pkbId={pkbId} />}
     <DetailSection title="Informasi kendaraan masuk">
       {vehicleInfo}
     </DetailSection>

@@ -1,0 +1,186 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { accounts, login, stubSupabase } from './supabase-mock'
+
+test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true' || process.env.DJM_E2E_QUOTE_REVIEW !== 'true' || process.env.DJM_E2E_FINAL_BILL !== 'true',
+  'Aktifkan fixture 041, ACC Owner 047, dan tagihan aktual 048.')
+
+const id = (number: number) => '04800000-0000-4000-a000-' + String(number).padStart(12, '0')
+const pkbId = id(10)
+const otherPkb = id(90)
+const jobA = id(11)
+const vehicleId = id(26)
+const labor = id(31)
+const oil = id(33)
+const at = '2026-12-20T03:00:00Z'
+const ok = (json: object | null) => ({ status: 200, json })
+const decision = (outcome: 'approved' | 'rejected') => ({ outcome, channel: 'whatsapp', confirmed_at: at, actor: 'Admin Uji', evidence_reference: null })
+const baseLine = { qty: '1.000', sku: null, brand: null, part_number: null, verified_fit: false, decision: null, stock: null }
+const lines = (laborDecision: 'approved' | 'rejected' | null, oilDecision: 'approved' | 'rejected' | null) => [
+  { ...baseLine, id: labor, kind: 'labor', reference_id: id(32), label: 'Jasa ganti oli', unit: 'jasa', price: '100000.00', amount: '100000.00',
+    decision: laborDecision && decision(laborDecision) },
+  { ...baseLine, id: oil, kind: 'part', reference_id: id(34), label: 'Oli Mesin', brand: 'Merek', qty: '2.000', unit: 'botol', price: '50000.00',
+    amount: '100000.00', sku: 'OLI-1L', decision: oilDecision && decision(oilDecision) },
+]
+const quote = (laborDecision: 'approved' | 'rejected' | null = null, oilDecision: 'approved' | 'rejected' | null = null) => ({
+  id: id(30), version: 1, status: 'sent', sent_at: at, channel: 'whatsapp', configuration_id: null, total: '200000.00', lines: lines(laborDecision, oilDecision) })
+const review = { id: id(40), status: 'pending', subtotal: '200000.00', discount_type: null, discount_value: null, discount_amount: '0.00',
+  line_discount_amount: '0.00', grand_total: '200000.00', submitted_at: at, submitted_by: 'Admin Uji', decided_at: null, decided_by: null, note: null,
+  estimate_ids: [id(30)], line_discounts: [] }
+const approvedReview = { ...review, status: 'approved', decided_at: at, decided_by: 'Owner Uji', discount_type: 'percent', discount_value: '10.00',
+  line_discount_amount: '10000.00', discount_amount: '29000.00', grand_total: '171000.00', line_discounts: [{ line_id: labor, amount: '10000.00' }] }
+const deferredOther = { id: id(70), line_id: id(71), status: 'open', description: 'Ganti kampas rem depan', follow_up_on: '2027-03-20', note: 'Sisa 30%',
+  pkb_id: otherPkb, pkb_number: 'PKB-LAMA', quoted_amount: '350000.00', created_at: at, created_by: 'Admin Uji', closed_at: null, closed_note: null, closed_pkb_id: null }
+const billLine = { line_id: labor, job_id: jobA, kind: 'labor', label: 'Jasa ganti oli', unit: 'jasa', quoted_qty: '1.000', qty: '1.000',
+  price: '100000.00', amount: '100000.00', suggested_discount: '10000.00' }
+const preview = { lines: [billLine], subtotal: '100000.00', suggested_line_discount: '10000.00', suggested_order_discount: '9000.00' }
+const pendingBill = { id: id(80), version: 1, status: 'pending', subtotal: '100000.00', line_discount_amount: '10000.00', discount_type: 'amount',
+  discount_value: '9000.00', order_discount_amount: '9000.00', grand_total: '81000.00', submitted_at: at, submitted_by: 'Admin Uji',
+  decided_at: null, decided_by: null, note: null, lines: [{ ...billLine, discount: '10000.00' }] }
+
+type Options = { quotes: object[]; review: object; jobStatus?: 'planned' | 'in_progress' | 'completed'; deferred?: () => object[]
+  bill?: () => object; calls: { rpc: string; args: Record<string, unknown> }[]; respond?: (rpc: string) => { status: number; json: object | null } | undefined }
+
+function pkbMock(opts: Options) {
+  const status = opts.jobStatus ?? 'planned'
+  return (rpc: string, args: Record<string, unknown>) => {
+    if (/^djm_(decide|defer|close|submit)_/.test(rpc)) opts.calls.push({ rpc, args })
+    const custom = opts.respond?.(rpc)
+    if (custom) return custom
+    if (rpc === 'djm_get_service_order') return ok({ id: pkbId, order_number: 'PKB-QA-048', status: 'diagnosing', checked_in_at: at,
+      customer: 'Pelanggan Uji', vehicle: 'Pabrikan Uji Model Uji', plate: 'B 048 QA', complaint: 'Servis berkala', note: null,
+      handover_requested: false, odometer_km: 42000, entrusted_items: [], created_by_name: 'Admin Uji', mechanics: [] })
+    if (rpc === 'djm_get_workshop_context') return ok({ pkb_id: pkbId, mechanics: [], custody: null, custody_history: [], custody_has_more: false, legacy_handover: null, inspection: null })
+    if (rpc === 'djm_get_vehicle_overnight_custody') return ok({ pkb_id: pkbId, status: 'undecided', version: 0, custody: null, custody_version: 0, reconfirm: false, details: null, letter: null })
+    if (rpc === 'djm_list_workshop_records') return ok({ pkb_id: pkbId, can_write: true, has_more: false, linked_job_ids: [jobA], records_has_more: false,
+      records: [], items: [{ id: jobA, description: 'Ganti oli', status, version: 2, description_editable: false,
+        start_block: status === 'planned' ? 'approval_required' : null, created_at: at, started_at: status === 'planned' ? null : at,
+        completed_at: status === 'completed' ? at : null, mechanics_ready: status !== 'planned', mechanics: [] }] })
+    if (rpc === 'djm_get_pkb_estimation') return ok({ pkb_id: pkbId, model_id: null, year: null, vehicle_id: vehicleId, brand_id: null, configuration: null, can_write: true,
+      jobs: [{ id: jobA, description: 'Ganti oli', status, version: 2, work_approved: status !== 'planned', legacy_quote: false, mechanics: [],
+        quotes: opts.quotes, issues: [], non_stock_items: [] }] })
+    if (rpc === 'djm_get_pkb_quote_review') return ok({ pkb_id: pkbId, required: true, auto_submit: true, unsubmitted: [], ...opts.review })
+    if (rpc === 'djm_list_vehicle_deferred_recommendations') return ok({ vehicle_id: vehicleId, items: opts.deferred?.() ?? [] })
+    if (rpc === 'djm_get_pkb_final_bill') return ok(opts.bill?.() ?? { pkb_id: pkbId, can_decide: false, ready: false, open_jobs: 1, preview, bills: [] })
+    if (rpc === 'djm_decide_pkb_quote_review' || rpc === 'djm_decide_pkb_final_bill' || rpc === 'djm_close_deferred_recommendation')
+      return ok({ id: args.p_review_id ?? args.p_bill_id ?? args.p_id, status: args.p_outcome })
+    if (rpc === 'djm_defer_pkb_estimate_line') return ok({ id: id(72), status: 'open' })
+    if (rpc === 'djm_submit_pkb_final_bill') return ok({ id: pendingBill.id, status: 'pending' })
+    return ok(null)
+  }
+}
+
+async function noOverflow(page: Page) {
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow ${width}px`).toBe(0)
+  }
+}
+
+test('Owner menyetujui penawaran dengan diskon per item dan diskon persen', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote()], review: { can_decide: true, reviews: [review] }, calls }) })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  const box = page.getByRole('region', { name: 'Persetujuan Owner' })
+  await box.getByText('Diskon per item').click()
+  await box.getByLabel('Diskon Oli Mesin Merek').fill('10000')
+  await box.getByLabel('Persen (%)').check()
+  await box.getByRole('textbox', { name: 'Persentase diskon' }).fill('10')
+  await expect(box.getByRole('status', { name: 'Ringkasan diskon' })).toContainText('Rp. 171.000')
+  await noOverflow(page)
+  await box.getByRole('button', { name: /^Setujui/ }).click()
+  await expect.poll(() => calls.length).toBe(1)
+  expect(calls[0]!.args).toMatchObject({ p_review_id: review.id, p_outcome: 'approved', p_discount_type: 'percent', p_discount_value: '10',
+    p_line_discounts: [{ line_id: oil, amount: '10000.00' }] })
+})
+
+test('Diskon item melebihi nilai item ditolak sebelum dikirim', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote()], review: { can_decide: true, reviews: [review] }, calls }) })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  const box = page.getByRole('region', { name: 'Persetujuan Owner' })
+  await box.getByText('Diskon per item').click()
+  await box.getByLabel('Diskon Jasa ganti oli').fill('100001')
+  await box.getByRole('button', { name: /^Setujui/ }).click()
+  await expect(box.getByText('Diskon item tidak boleh melebihi nilai item.')).toBeVisible()
+  await expect(box.getByText('Melebihi nilai item.', { exact: true })).toBeVisible()
+  expect(calls).toHaveLength(0)
+})
+
+test('Sebagian ditolak: tidak perlu v2, item ditolak ditandai lain kali, rekomendasi lama dapat diabaikan', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  let deferredOil = false
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote('approved', 'rejected')], review: { can_decide: false, reviews: [approvedReview] }, calls,
+    deferred: () => [deferredOther, ...(deferredOil ? [{ ...deferredOther, id: id(72), line_id: oil, description: 'Oli Mesin', pkb_id: pkbId,
+      pkb_number: 'PKB-QA-048', follow_up_on: '2027-06-20', note: null }] : [])] }) })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  const paper = page.getByRole('article', { name: 'Lembar penawaran' })
+  await expect(paper).toContainText('Diskon item − Rp. 10.000')
+  await expect(paper).toContainText('Diskon 10%')
+  await expect(paper).toContainText('Rp. 171.000')
+  await expect(page.getByText('Pelanggan menyetujui sebagian')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Revisi Penawaran \(v2\)/ })).toHaveCount(0)
+
+  await paper.getByRole('button', { name: 'Lain kali' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Tandai Lain Kali' })
+  await dialog.getByLabel('6 bulan lagi').check()
+  await dialog.getByLabel('Catatan (opsional)').fill('Oli masih bagus')
+  deferredOil = true
+  await dialog.getByRole('button', { name: 'Simpan' }).click()
+  await expect.poll(() => calls.length).toBe(1)
+  expect(calls[0]!.args).toMatchObject({ p_pkb_id: pkbId, p_line_id: oil, p_note: 'Oli masih bagus' })
+  expect(String(calls[0]!.args.p_follow_up_on)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  await expect(paper.getByText('Lain kali', { exact: true })).toBeVisible()
+
+  const card = page.getByRole('region', { name: 'Rekomendasi tertunda' })
+  await expect(card).toContainText('Ganti kampas rem depan')
+  await expect(card).not.toContainText('Oli Mesin')
+  await card.getByRole('button', { name: 'Abaikan' }).click()
+  await page.getByRole('dialog', { name: 'Abaikan Rekomendasi' }).getByRole('button', { name: 'Abaikan' }).click()
+  await expect.poll(() => calls.length).toBe(2)
+  expect(calls[1]!.args).toMatchObject({ p_id: deferredOther.id, p_outcome: 'dismissed', p_service_order_id: null })
+})
+
+test('Tahap Selesai: tagihan aktual paling atas, Admin mengajukan ke Owner', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  let submitted = false
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote('approved', 'rejected')], review: { can_decide: false, reviews: [approvedReview] },
+    jobStatus: 'completed', calls,
+    bill: () => ({ pkb_id: pkbId, can_decide: false, ready: true, open_jobs: 0, preview, bills: submitted ? [pendingBill] : [] }) }) })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  await expect(page.getByRole('list', { name: 'Tahap PKB' }).getByRole('listitem').nth(5)).toHaveAttribute('aria-current', 'step')
+  await expect(page.locator('.pkb-main > .pkb-phase-section').first().locator('h2').first()).toHaveText('Tagihan Aktual')
+  const bill = page.getByRole('article', { name: 'Perkiraan tagihan aktual' })
+  await expect(bill).toContainText('Jasa ganti oli')
+  await expect(bill).not.toContainText('Oli Mesin')
+  await expect(bill).toContainText('Rp. 81.000')
+  submitted = true
+  await page.getByRole('button', { name: 'Ajukan Tagihan ke Owner' }).click()
+  await expect.poll(() => calls.length).toBe(1)
+  expect(calls[0]).toMatchObject({ rpc: 'djm_submit_pkb_final_bill', args: { p_pkb_id: pkbId } })
+  await expect(page.getByText('Menunggu Owner menyetujui dan menetapkan diskon akhir.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Persetujuan tagihan' })).toHaveCount(0)
+})
+
+test('Owner menyetujui tagihan aktual; tagihan basi menampilkan pesan', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  let stale = true
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote('approved', 'rejected')], review: { can_decide: true, reviews: [approvedReview] },
+    jobStatus: 'completed', calls,
+    respond: (rpc) => rpc === 'djm_decide_pkb_final_bill' && stale
+      ? { status: 400, json: { code: '40001', details: 'bill_stale', hint: null, message: 'Pemakaian berubah.' } } : undefined,
+    bill: () => ({ pkb_id: pkbId, can_decide: true, ready: true, open_jobs: 0, preview, bills: [pendingBill] }) }) })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  const box = page.getByRole('region', { name: 'Persetujuan tagihan' })
+  await expect(box.getByRole('status', { name: 'Ringkasan diskon' })).toContainText('Rp. 81.000')
+  await box.getByRole('textbox', { name: 'Nominal diskon' }).fill('20000')
+  await expect(box.getByRole('status', { name: 'Ringkasan diskon' })).toContainText('Rp. 70.000')
+  await noOverflow(page)
+  await box.getByRole('button', { name: 'Setujui Tagihan' }).click()
+  await expect(box.getByRole('alert')).toContainText('berubah sejak tagihan diajukan')
+  stale = false
+  await box.getByRole('button', { name: 'Setujui Tagihan' }).click()
+  await expect.poll(() => calls.length).toBe(2)
+  expect(calls[1]!.args).toMatchObject({ p_bill_id: pendingBill.id, p_outcome: 'approved', p_discount_type: 'amount', p_discount_value: '20000.00',
+    p_line_discounts: [{ line_id: labor, amount: '10000.00' }] })
+})

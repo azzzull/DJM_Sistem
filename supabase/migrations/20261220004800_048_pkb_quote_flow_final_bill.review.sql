@@ -190,7 +190,8 @@ BEGIN
 END;
 $$;
 
--- Baca review: sama dengan 047 ditambah diskon item per review.
+-- Baca review: sama dengan 047 ditambah diskon item per review. Nominal dikirim sebagai teks seperti RPC 040–044
+-- (versi 047 mengirim angka JSON yang ditolak parser frontend).
 CREATE OR REPLACE FUNCTION public.djm_get_pkb_quote_review(p_pkb_id uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_role text:=djm.require_staff(); v_required boolean;
@@ -201,13 +202,13 @@ BEGIN
   RETURN jsonb_build_object(
     'pkb_id',p_pkb_id,'required',v_required,'can_decide',v_role='owner','auto_submit',true,
     'reviews',coalesce((SELECT jsonb_agg(jsonb_build_object(
-      'id',r.id,'status',r.status,'subtotal',r.subtotal,'discount_type',r.discount_type,'discount_value',r.discount_value,
-      'discount_amount',r.discount_amount,'line_discount_amount',r.line_discount_amount,'grand_total',r.grand_total,
+      'id',r.id,'status',r.status,'subtotal',r.subtotal::text,'discount_type',r.discount_type,'discount_value',r.discount_value::text,
+      'discount_amount',r.discount_amount::text,'line_discount_amount',r.line_discount_amount::text,'grand_total',r.grand_total::text,
       'submitted_at',r.submitted_at,'submitted_by',(SELECT full_name FROM djm.staff_profiles WHERE user_id=r.submitted_by),
       'decided_at',r.decided_at,'decided_by',(SELECT full_name FROM djm.staff_profiles WHERE user_id=r.decided_by),
       'note',r.decision_note,
       'estimate_ids',(SELECT coalesce(jsonb_agg(i.estimate_id ORDER BY i.estimate_id),'[]') FROM djm.pkb_quote_review_items i WHERE i.review_id=r.id),
-      'line_discounts',(SELECT coalesce(jsonb_agg(jsonb_build_object('line_id',d.line_id,'amount',d.amount) ORDER BY d.line_id),'[]')
+      'line_discounts',(SELECT coalesce(jsonb_agg(jsonb_build_object('line_id',d.line_id,'amount',d.amount::text) ORDER BY d.line_id),'[]')
         FROM djm.pkb_quote_review_line_discounts d WHERE d.review_id=r.id)
     ) ORDER BY r.submitted_at DESC) FROM djm.pkb_quote_reviews r WHERE r.service_order_id=p_pkb_id AND EXISTS (
       SELECT 1 FROM djm.pkb_quote_review_items i JOIN djm.estimate_versions e ON e.id=i.estimate_id
@@ -324,8 +325,8 @@ BEGIN
   PERFORM 1 FROM djm.vehicles WHERE id=p_vehicle_id;
   IF NOT FOUND THEN RAISE EXCEPTION 'Kendaraan tidak ditemukan.' USING ERRCODE='P0002'; END IF;
   RETURN jsonb_build_object('vehicle_id',p_vehicle_id,'items',coalesce((SELECT jsonb_agg(jsonb_build_object(
-    'id',r.id,'status',r.status,'description',r.description,'follow_up_on',r.follow_up_on,'note',r.note,
-    'pkb_id',r.service_order_id,'pkb_number',o.order_number,'quoted_amount',l.line_total,'created_at',r.created_at,
+    'id',r.id,'line_id',r.line_id,'status',r.status,'description',r.description,'follow_up_on',r.follow_up_on,'note',r.note,
+    'pkb_id',r.service_order_id,'pkb_number',o.order_number,'quoted_amount',l.line_total::text,'created_at',r.created_at,
     'created_by',(SELECT full_name FROM djm.staff_profiles WHERE user_id=r.created_by),
     'closed_at',r.closed_at,'closed_note',r.closed_note,'closed_pkb_id',r.closed_service_order_id
   ) ORDER BY r.status='open' DESC,r.follow_up_on NULLS LAST,r.created_at DESC)
@@ -430,14 +431,14 @@ $$;
 
 CREATE FUNCTION djm.pkb_final_bill_json(p_bill uuid) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path='' AS $$
-  SELECT jsonb_build_object('id',b.id,'version',b.version_no,'status',b.status,'subtotal',b.subtotal,
-    'line_discount_amount',b.line_discount_amount,'discount_type',b.discount_type,'discount_value',b.discount_value,
-    'order_discount_amount',b.order_discount_amount,'grand_total',b.grand_total,'submitted_at',b.submitted_at,
+  SELECT jsonb_build_object('id',b.id,'version',b.version_no,'status',b.status,'subtotal',b.subtotal::text,
+    'line_discount_amount',b.line_discount_amount::text,'discount_type',b.discount_type,'discount_value',b.discount_value::text,
+    'order_discount_amount',b.order_discount_amount::text,'grand_total',b.grand_total::text,'submitted_at',b.submitted_at,
     'submitted_by',(SELECT full_name FROM djm.staff_profiles WHERE user_id=b.submitted_by),'decided_at',b.decided_at,
     'decided_by',(SELECT full_name FROM djm.staff_profiles WHERE user_id=b.decided_by),'note',b.decision_note,
     'lines',(SELECT coalesce(jsonb_agg(jsonb_build_object('line_id',l.estimate_line_id,'job_id',l.job_id,'kind',l.item_type,
-      'label',l.description,'unit',l.unit,'quoted_qty',l.quoted_qty,'qty',l.actual_qty,'price',l.unit_price,'amount',l.amount,
-      'suggested_discount',l.suggested_discount,'discount',l.discount_amount) ORDER BY j.created_at,l.item_type,l.description),'[]')
+      'label',l.description,'unit',l.unit,'quoted_qty',l.quoted_qty::text,'qty',l.actual_qty::text,'price',l.unit_price::text,
+      'amount',l.amount::text,'suggested_discount',l.suggested_discount::text,'discount',l.discount_amount::text) ORDER BY j.created_at,l.item_type,l.description),'[]')
       FROM djm.pkb_final_bill_lines l JOIN djm.service_jobs j ON j.id=l.job_id WHERE l.bill_id=b.id))
   FROM djm.pkb_final_bills b WHERE b.id=p_bill
 $$;
@@ -454,11 +455,11 @@ BEGIN
     'ready',v_jobs>0 AND v_open=0,'open_jobs',v_open,
     'preview',jsonb_build_object(
       'lines',(SELECT coalesce(jsonb_agg(jsonb_build_object('line_id',s.estimate_line_id,'job_id',s.job_id,'kind',s.item_type,
-        'label',s.description,'unit',s.unit,'quoted_qty',s.quoted_qty,'qty',s.actual_qty,'price',s.unit_price,'amount',s.amount,
-        'suggested_discount',s.suggested_discount)),'[]') FROM djm.pkb_final_bill_source(p_pkb_id) s),
-      'subtotal',(SELECT coalesce(sum(amount),0) FROM djm.pkb_final_bill_source(p_pkb_id)),
-      'suggested_line_discount',(SELECT coalesce(sum(suggested_discount),0) FROM djm.pkb_final_bill_source(p_pkb_id)),
-      'suggested_order_discount',djm.pkb_final_bill_suggested_order_discount(p_pkb_id)),
+        'label',s.description,'unit',s.unit,'quoted_qty',s.quoted_qty::text,'qty',s.actual_qty::text,'price',s.unit_price::text,
+        'amount',s.amount::text,'suggested_discount',s.suggested_discount::text)),'[]') FROM djm.pkb_final_bill_source(p_pkb_id) s),
+      'subtotal',(SELECT coalesce(sum(amount),0)::numeric(18,2)::text FROM djm.pkb_final_bill_source(p_pkb_id)),
+      'suggested_line_discount',(SELECT coalesce(sum(suggested_discount),0)::numeric(18,2)::text FROM djm.pkb_final_bill_source(p_pkb_id)),
+      'suggested_order_discount',djm.pkb_final_bill_suggested_order_discount(p_pkb_id)::numeric(18,2)::text),
     'bills',coalesce((SELECT jsonb_agg(djm.pkb_final_bill_json(b.id) ORDER BY b.version_no DESC)
       FROM djm.pkb_final_bills b WHERE b.service_order_id=p_pkb_id),'[]'::jsonb));
 END;

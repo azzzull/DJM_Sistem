@@ -49,6 +49,7 @@ export default defineConfig({
       VITE_DJM_OWNER_INBOX_API: process.env.DJM_E2E_OWNER_INBOX ?? 'false',
       VITE_DJM_SPAREPART_UNIVERSAL_API: process.env.DJM_E2E_SPAREPART_UNIVERSAL ?? 'false',
       VITE_DJM_QUOTE_OWNER_REVIEW_API: process.env.DJM_E2E_QUOTE_REVIEW ?? 'false',
+      VITE_DJM_PKB_FINAL_BILL_API: process.env.DJM_E2E_FINAL_BILL ?? 'false',
       VITE_DJM_CUSTOMER_API: 'true',
       VITE_DJM_CUSTOMER_LIST_API: process.env.DJM_E2E_CUSTOMER_LIST ?? 'true',
       VITE_DJM_VEHICLE_CATALOG_API: process.env.DJM_E2E_VEHICLE_CATALOG ?? 'true',

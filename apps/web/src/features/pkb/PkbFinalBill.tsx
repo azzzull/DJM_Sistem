@@ -1,0 +1,152 @@
+import { useCallback, useState } from 'react'
+import { formatRupiahCents } from '../../shared/rupiah'
+import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
+import { ErrorState, LoadingState } from '../../shared/ui/feedback'
+import { Button, Input, StatusBadge } from '../../shared/ui/primitives'
+import { DiscountFields, useDiscountDraft } from './DiscountEditor'
+import type { EditorLine } from './DiscountEditor'
+import { toCents } from './discountMath'
+import { estimateMoney, quantityText } from './PkbEstimationForms'
+import type { EstimationFlow } from './PkbEstimationSection'
+import { estimationError } from './pkbEstimationApi'
+import type { FinalBill, FinalBillContext, FinalBillLine } from './pkbEstimationApi'
+import type { PkbDetail } from './pkbApi'
+import { useCommand } from './useCommand'
+import { useRead } from './useRead'
+
+const kindLabels: Record<FinalBillLine['kind'], string> = { labor: 'Jasa', part: 'Sparepart', external_service: 'Jasa luar', non_stock: 'Non-stok' }
+const statusText: Record<FinalBill['status'], { tone: 'amber' | 'green' | 'red'; label: string }> = {
+  pending: { tone: 'amber', label: 'Menunggu ACC Owner' }, approved: { tone: 'green', label: 'Disetujui Owner' },
+  returned: { tone: 'red', label: 'Dikembalikan Owner' },
+}
+
+function qty(line: FinalBillLine) {
+  return line.kind === 'labor' || line.kind === 'external_service' ? '' : quantityText(line.qty, line.unit ?? '')
+}
+
+/** Lembar tagihan: dipakai untuk pratinjau dan tagihan yang sudah diajukan. */
+function BillPaper({ pkb, lines, totals, title }: {
+  pkb: PkbDetail; lines: readonly FinalBillLine[]; title: string
+  totals: { subtotal: bigint; lineDiscount: bigint; orderDiscount: bigint; orderLabel?: string }
+}) {
+  return <article className="qb-quote-paper qs-paper" aria-label={title}>
+    <header>
+      <div><strong>Diant Jaya Motor</strong><p className="field-hint">PKB {pkb.number} · {title}</p></div>
+      <div className="text-end text-sm">{[pkb.plate, pkb.vehicle].filter(Boolean).join(' · ')}</div>
+    </header>
+    <ul className="qs-lines" aria-label="Item tagihan">
+      {lines.map((line) => {
+        const discount = toCents(line.discount ?? line.suggested_discount)
+        const reduced = toCents(line.qty) < toCents(line.quoted_qty)
+        return <li key={line.line_id} className="qs-line">
+          <span className="min-w-0 wrap-anywhere">{line.label}
+            <span className="field-hint block">{kindLabels[line.kind]}{qty(line) && ` · ${qty(line)} × ${estimateMoney(line.price)}`}
+              {reduced && ` · disetujui ${quantityText(line.quoted_qty, line.unit ?? '')}`}</span>
+            {discount > 0n && <span className="field-hint qs-line-discount block">Diskon item − {formatRupiahCents(discount)}</span>}</span>
+          <span>{estimateMoney(line.amount)}</span>
+        </li>
+      })}
+    </ul>
+    <dl className="qs-totals">
+      <div><dt>Subtotal</dt><dd>{formatRupiahCents(totals.subtotal)}</dd></div>
+      {totals.lineDiscount > 0n && <div><dt>Diskon item</dt><dd>− {formatRupiahCents(totals.lineDiscount)}</dd></div>}
+      {totals.orderDiscount > 0n && <div><dt>Diskon{totals.orderLabel ?? ''}</dt><dd>− {formatRupiahCents(totals.orderDiscount)}</dd></div>}
+      <div className="qs-grand"><dt>Total tagihan</dt><dd>{formatRupiahCents(totals.subtotal - totals.lineDiscount - totals.orderDiscount)}</dd></div>
+    </dl>
+  </article>
+}
+
+function billTotals(bill: FinalBill) {
+  return { subtotal: toCents(bill.subtotal), lineDiscount: toCents(bill.line_discount_amount), orderDiscount: toCents(bill.order_discount_amount),
+    orderLabel: bill.discount_type === 'percent' && bill.discount_value ? ` ${Number(bill.discount_value)}%` : undefined }
+}
+
+function OwnerBillDecision({ flow, pkbId, bill, onSaved }: { flow: EstimationFlow; pkbId: string; bill: FinalBill; onSaved: (message: string) => void }) {
+  const lines: EditorLine[] = bill.lines.map((line) => ({ id: line.line_id, label: line.label, detail: kindLabels[line.kind], amount: toCents(line.amount) }))
+  const draft = useDiscountDraft(toCents(bill.subtotal), lines, {
+    lines: Object.fromEntries(bill.lines.map((line) => [line.line_id, toCents(line.discount ?? line.suggested_discount)])),
+    kind: toCents(bill.order_discount_amount) > 0n ? 'amount' : 'none',
+    value: toCents(bill.order_discount_amount) > 0n ? bill.order_discount_amount : '',
+  })
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [key] = useState(() => crypto.randomUUID())
+  const command = useCommand()
+  const send = (outcome: 'approved' | 'returned') => {
+    if (!flow.api) return
+    if (outcome === 'returned' && note.trim().length < 3) { setError('Isi alasan pengembalian minimal 3 karakter.'); return }
+    if (outcome === 'approved' && draft.result.error) { setError(draft.result.error); return }
+    setError('')
+    const discount = outcome === 'approved' ? draft.payload() : { lineDiscounts: [], discountType: null, discountValue: null }
+    void command.execute((signal) => flow.api!.decideFinalBill(pkbId, bill.id, key, { outcome, ...discount, note: note.trim() || null }, signal),
+      () => onSaved(outcome === 'approved' ? 'Tagihan aktual disetujui Owner dan siap dikirim ke pelanggan.' : 'Tagihan dikembalikan ke petugas.'),
+      (failure) => setError(estimationError(failure)))
+  }
+  return <section aria-label="Persetujuan tagihan" className="qs-owner">
+    <h3 className="font-bold">Persetujuan Owner</h3>
+    <p className="field-hint">Diskon terisi dari ACC penawaran (diskon item disesuaikan dengan jumlah terpakai). Ubah bila perlu.</p>
+    <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
+      <legend className="sr-only">Diskon dan catatan tagihan</legend>
+      <DiscountFields draft={draft} lines={lines} name="bill-discount-kind" />
+      <label className="grid gap-1 text-sm font-semibold">Catatan (wajib bila dikembalikan)
+        <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} /></label>
+    </fieldset>
+    {error && <p role="alert" className="field-error">{error}</p>}
+    <div className="flex flex-wrap gap-2">
+      <Button disabled={command.pending} onClick={() => send('approved')}>Setujui Tagihan</Button>
+      <Button variant="light" disabled={command.pending} onClick={() => send('returned')}>Kembalikan</Button>
+    </div>
+  </section>
+}
+
+/** Tagihan aktual (048): item disetujui × pemakaian nyata, diajukan ke Owner setelah semua pekerjaan selesai. */
+export function FinalBillSection({ pkb, flow, revision }: { pkb: PkbDetail; flow: EstimationFlow; revision: number }) {
+  const [localRevision, setLocalRevision] = useState(0)
+  const reader = useCallback((signal: AbortSignal) => flow.api!.loadFinalBill(pkb.id, signal), [flow.api, pkb.id])
+  const { result, retry } = useRead(flow.api ? reader : null, 0, revision + localRevision)
+  const [error, setError] = useState('')
+  const [key, setKey] = useState(() => crypto.randomUUID())
+  const command = useCommand()
+  if (result.status === 'error') return <ErrorState title="Tagihan aktual gagal dimuat" description={result.description} onRetry={retry} />
+  if (result.status !== 'ready') return <LoadingState label="Memuat tagihan aktual…" />
+  const data: FinalBillContext = result.data
+  const latest = data.bills[0] ?? null
+  const canWrite = Boolean(flow.context?.can_write)
+  const saved = (message: string) => { setLocalRevision((value) => value + 1); flow.saved(message) }
+  const canSubmit = canWrite && data.ready && (!latest || latest.status === 'returned') && data.preview.lines.length > 0
+  const submit = () => {
+    if (!flow.api) return
+    setError('')
+    void command.execute((signal) => flow.api!.submitFinalBill(pkb.id, key, signal),
+      () => { setKey(crypto.randomUUID()); saved('Tagihan aktual diajukan ke Owner.') }, (failure) => setError(estimationError(failure)))
+  }
+  const preview = data.preview
+  const showPreview = !latest || latest.status === 'returned'
+  return <div className="qs">
+    <div className="qs-head">
+      <p className="field-hint">Hanya item yang disetujui pelanggan dan benar-benar terpakai. Item ditolak tidak ikut ditagihkan.</p>
+      {latest && <StatusBadge tone={statusText[latest.status].tone}>{statusText[latest.status].label}</StatusBadge>}
+    </div>
+    {latest?.status === 'returned' && <p role="alert" className="qs-note">Dikembalikan Owner{latest.note ? ': ' + latest.note : '.'} Perbaiki
+      pemakaian atau pekerjaan bila perlu, lalu ajukan ulang.</p>}
+    {!data.ready && <p className="field-hint">Tagihan dapat diajukan setelah semua pekerjaan selesai ({data.open_jobs} belum selesai).
+      Di bawah ini perkiraan sementara.</p>}
+    {showPreview ? preview.lines.length > 0
+      ? <BillPaper pkb={pkb} lines={preview.lines} title="Perkiraan tagihan aktual" totals={{ subtotal: toCents(preview.subtotal),
+        lineDiscount: toCents(preview.suggested_line_discount), orderDiscount: toCents(preview.suggested_order_discount) }} />
+      : <p className="field-hint">Belum ada item disetujui yang terpakai.</p>
+      : <BillPaper pkb={pkb} lines={latest!.lines} title={`Tagihan aktual v${latest!.version}`} totals={billTotals(latest!)} />}
+    {latest?.status === 'pending' && (data.can_decide
+      ? <OwnerBillDecision key={latest.id} flow={flow} pkbId={pkb.id} bill={latest} onSaved={saved} />
+      : <p className="field-hint">Diajukan {latest.submitted_by ? latest.submitted_by + ' · ' : ''}{formatWorkshopTimestamp(latest.submitted_at)}.
+        Menunggu Owner menyetujui dan menetapkan diskon akhir.</p>)}
+    {latest?.status === 'approved' && <p className="field-hint">Disetujui {latest.decided_by ?? 'Owner'}
+      {latest.decided_at ? ' · ' + formatWorkshopTimestamp(latest.decided_at) : ''}. Kirim tagihan ke pelanggan.
+      Penomoran kwitansi dan pembayaran belum tersedia di DJM.</p>}
+    {canSubmit && <div className="grid gap-2">
+      <Button className="justify-self-start" disabled={command.pending} onClick={submit}>
+        {command.pending ? 'Mengajukan…' : latest ? `Ajukan Ulang ke Owner (v${latest.version + 1})` : 'Ajukan Tagihan ke Owner'}</Button>
+      {error && <p role="alert" className="field-error">{error}</p>}
+    </div>}
+  </div>
+}

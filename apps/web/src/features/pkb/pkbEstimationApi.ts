@@ -4,6 +4,7 @@ import { supabase } from '../auth/supabase'
 import { parseConfiguration } from '../vehicle-catalog/configurationApi'
 import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
 import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
+import { finalBillEnabled } from './quoteReviewConfig'
 
 declare const __DJM_PKB_STOCK_ISSUE_API_ENABLED__: boolean
 declare const __DJM_PKB_COMPLETION_API_ENABLED__: boolean
@@ -60,9 +61,27 @@ export type QuoteReview = {
   id: string; status: 'pending' | 'approved' | 'returned'; subtotal: string; discount_type: 'percent' | 'amount' | null
   discount_value: string | null; discount_amount: string; grand_total: string; submitted_at: string; submitted_by: string | null
   decided_at: string | null; decided_by: string | null; note: string | null; estimate_ids: string[]
+  /** 048: diskon per item. Kosong bila server belum memakai 048. */
+  line_discount_amount: string; line_discounts: LineDiscount[]
 }
-export type QuoteReviewContext = { pkb_id: string; required: boolean; can_decide: boolean; reviews: QuoteReview[]; unsubmitted: string[] }
-export type ReviewDecision = { outcome: 'approved' | 'returned'; discountType: 'percent' | 'amount' | null; discountValue: string | null; note: string | null }
+export type LineDiscount = { line_id: string; amount: string }
+export type QuoteReviewContext = { pkb_id: string; required: boolean; can_decide: boolean; reviews: QuoteReview[]; unsubmitted: string[]
+  auto_submit: boolean }
+export type ReviewDecision = { outcome: 'approved' | 'returned'; discountType: 'percent' | 'amount' | null; discountValue: string | null; note: string | null
+  lineDiscounts?: LineDiscount[] }
+export type DeferredRecommendation = { id: string; line_id: string; status: 'open' | 'done' | 'dismissed'; description: string
+  follow_up_on: string | null; note: string | null; pkb_id: string; pkb_number: string; quoted_amount: string; created_at: string
+  created_by: string | null; closed_at: string | null; closed_note: string | null; closed_pkb_id: string | null }
+export type FinalBillLine = { line_id: string; job_id: string; kind: 'part' | 'labor' | 'external_service' | 'non_stock'; label: string
+  unit: string | null; quoted_qty: string; qty: string; price: string; amount: string; suggested_discount: string; discount?: string }
+export type FinalBill = { id: string; version: number; status: 'pending' | 'approved' | 'returned'; subtotal: string
+  line_discount_amount: string; discount_type: 'percent' | 'amount' | null; discount_value: string | null; order_discount_amount: string
+  grand_total: string; submitted_at: string; submitted_by: string | null; decided_at: string | null; decided_by: string | null
+  note: string | null; lines: FinalBillLine[] }
+export type FinalBillContext = { pkb_id: string; can_decide: boolean; ready: boolean; open_jobs: number
+  preview: { lines: FinalBillLine[]; subtotal: string; suggested_line_discount: string; suggested_order_discount: string }; bills: FinalBill[] }
+export type FinalBillDecision = { outcome: 'approved' | 'returned'; lineDiscounts: LineDiscount[]; discountType: 'percent' | 'amount' | null
+  discountValue: string | null; note: string | null }
 export type EstimateContext = { pkb_id: string; model_id: string | null; year: number | null; can_write: boolean; jobs: EstimateJob[]
   vehicle_id?: string; brand_id?: string | null; configuration?: VehicleConfiguration | null }
 
@@ -171,7 +190,40 @@ function quoteReview(value: unknown): QuoteReview {
     discount_value: nullable(row.discount_value, numeric), discount_amount: numeric(row.discount_amount),
     grand_total: numeric(row.grand_total), submitted_at: timestamp(row.submitted_at), submitted_by: nullable(row.submitted_by, string),
     decided_at: nullable(row.decided_at, timestamp), decided_by: nullable(row.decided_by, string), note: nullable(row.note, string),
-    estimate_ids: rows(row.estimate_ids, uuid) }
+    estimate_ids: rows(row.estimate_ids, uuid),
+    line_discount_amount: row.line_discount_amount === undefined ? '0' : numeric(row.line_discount_amount),
+    line_discounts: row.line_discounts === undefined ? [] : rows(row.line_discounts, lineDiscount) }
+}
+
+function lineDiscount(value: unknown): LineDiscount {
+  const row = record(value)
+  return { line_id: uuid(row.line_id), amount: numeric(row.amount) }
+}
+const lineKinds = ['part', 'labor', 'external_service', 'non_stock'] as const
+function finalBillLine(value: unknown): FinalBillLine {
+  const row = record(value)
+  return { line_id: uuid(row.line_id), job_id: uuid(row.job_id), kind: choice(row.kind, lineKinds), label: string(row.label),
+    unit: nullable(row.unit, string), quoted_qty: numeric(row.quoted_qty), qty: numeric(row.qty), price: numeric(row.price),
+    amount: numeric(row.amount), suggested_discount: numeric(row.suggested_discount),
+    discount: row.discount === undefined ? undefined : numeric(row.discount) }
+}
+function finalBill(value: unknown): FinalBill {
+  const row = record(value)
+  return { id: uuid(row.id), version: integer(row.version), status: choice(row.status, ['pending', 'approved', 'returned']),
+    subtotal: numeric(row.subtotal), line_discount_amount: numeric(row.line_discount_amount),
+    discount_type: nullable(row.discount_type, (item) => choice(item, ['percent', 'amount'])),
+    discount_value: nullable(row.discount_value, numeric), order_discount_amount: numeric(row.order_discount_amount),
+    grand_total: numeric(row.grand_total), submitted_at: timestamp(row.submitted_at), submitted_by: nullable(row.submitted_by, string),
+    decided_at: nullable(row.decided_at, timestamp), decided_by: nullable(row.decided_by, string), note: nullable(row.note, string),
+    lines: rows(row.lines, finalBillLine) }
+}
+function deferred(value: unknown): DeferredRecommendation {
+  const row = record(value)
+  return { id: uuid(row.id), line_id: uuid(row.line_id), status: choice(row.status, ['open', 'done', 'dismissed']),
+    description: string(row.description), follow_up_on: nullable(row.follow_up_on, string), note: nullable(row.note, string),
+    pkb_id: uuid(row.pkb_id), pkb_number: string(row.pkb_number), quoted_amount: numeric(row.quoted_amount),
+    created_at: timestamp(row.created_at), created_by: nullable(row.created_by, string), closed_at: nullable(row.closed_at, timestamp),
+    closed_note: nullable(row.closed_note, string), closed_pkb_id: nullable(row.closed_pkb_id, uuid) }
 }
 
 function createApi(token: string) {
@@ -204,17 +256,53 @@ function createApi(token: string) {
       const row = await rpc('djm_get_pkb_quote_review', { p_pkb_id: pkbId }, signal)
       if (row.pkb_id !== pkbId) invalid()
       return { pkb_id: pkbId, required: boolean(row.required), can_decide: boolean(row.can_decide),
-        reviews: rows(row.reviews, quoteReview), unsubmitted: rows(row.unsubmitted, uuid) }
+        reviews: rows(row.reviews, quoteReview), unsubmitted: rows(row.unsubmitted, uuid), auto_submit: row.auto_submit === true }
     },
     async submitReview(pkbId: string, requestKey: string, estimateIds: string[], signal: AbortSignal) {
       const row = await rpc('djm_submit_pkb_quote_review', { p_pkb_id: pkbId, p_request_key: requestKey, p_estimate_ids: estimateIds }, signal)
       return uuid(row.id)
     },
     async decideReview(pkbId: string, reviewId: string, requestKey: string, fields: ReviewDecision, signal: AbortSignal) {
+      // 048 mencabut overload 047; bila 048 aktif, keputusan selalu membawa daftar diskon item (boleh kosong).
       const row = await rpc('djm_decide_pkb_quote_review', { p_pkb_id: pkbId, p_review_id: reviewId, p_request_key: requestKey,
-        p_outcome: fields.outcome, p_discount_type: fields.discountType, p_discount_value: fields.discountValue, p_note: fields.note }, signal)
+        p_outcome: fields.outcome, ...(finalBillEnabled ? { p_line_discounts: fields.lineDiscounts ?? [] } : {}),
+        p_discount_type: fields.discountType, p_discount_value: fields.discountValue, p_note: fields.note }, signal)
       if (row.id !== reviewId) invalid()
       return reviewId
+    },
+    async deferLine(pkbId: string, requestKey: string, lineId: string, followUpOn: string | null, note: string | null, signal: AbortSignal) {
+      const row = await rpc('djm_defer_pkb_estimate_line', { p_pkb_id: pkbId, p_request_key: requestKey, p_line_id: lineId,
+        p_follow_up_on: followUpOn, p_note: note }, signal)
+      return uuid(row.id)
+    },
+    async listDeferred(vehicleId: string, includeClosed: boolean, signal: AbortSignal) {
+      const row = await rpc('djm_list_vehicle_deferred_recommendations', { p_vehicle_id: vehicleId, p_include_closed: includeClosed }, signal)
+      return rows(row.items, deferred)
+    },
+    async closeDeferred(id: string, requestKey: string, outcome: 'done' | 'dismissed', pkbId: string | null, note: string | null, signal: AbortSignal) {
+      const row = await rpc('djm_close_deferred_recommendation', { p_id: id, p_request_key: requestKey, p_outcome: outcome,
+        p_service_order_id: pkbId, p_note: note }, signal)
+      if (row.id !== id) invalid()
+      return id
+    },
+    async loadFinalBill(pkbId: string, signal: AbortSignal): Promise<FinalBillContext> {
+      const row = await rpc('djm_get_pkb_final_bill', { p_pkb_id: pkbId }, signal)
+      const preview = record(row.preview)
+      return { pkb_id: uuid(row.pkb_id), can_decide: boolean(row.can_decide), ready: boolean(row.ready), open_jobs: integer(row.open_jobs),
+        preview: { lines: rows(preview.lines, finalBillLine), subtotal: numeric(preview.subtotal),
+          suggested_line_discount: numeric(preview.suggested_line_discount), suggested_order_discount: numeric(preview.suggested_order_discount) },
+        bills: rows(row.bills, finalBill) }
+    },
+    async submitFinalBill(pkbId: string, requestKey: string, signal: AbortSignal) {
+      const row = await rpc('djm_submit_pkb_final_bill', { p_pkb_id: pkbId, p_request_key: requestKey }, signal)
+      return uuid(row.id)
+    },
+    async decideFinalBill(pkbId: string, billId: string, requestKey: string, fields: FinalBillDecision, signal: AbortSignal) {
+      const row = await rpc('djm_decide_pkb_final_bill', { p_pkb_id: pkbId, p_bill_id: billId, p_request_key: requestKey,
+        p_outcome: fields.outcome, p_line_discounts: fields.lineDiscounts, p_discount_type: fields.discountType,
+        p_discount_value: fields.discountValue, p_note: fields.note }, signal)
+      if (row.id !== billId) invalid()
+      return billId
     },
     async decide(pkbId: string, lineId: string, requestKey: string, fields: {
       outcome: string; channel: string; at: string; evidence: string | null
@@ -271,6 +359,11 @@ export function estimationError(error: unknown) {
   if (!(error instanceof Error)) return 'Penyimpanan belum terkonfirmasi. Ulangi dengan isian yang sama.'
   if ('status' in error && error.status === 401) return 'Sesi tidak berlaku. Masuk kembali.'
   if (!('code' in error)) return error.message
+  if ('details' in error) {
+    if (error.details === 'bill_stale') return 'Pemakaian atau pekerjaan berubah sejak tagihan diajukan. Kembalikan tagihan, lalu ajukan ulang.'
+    if (error.details === 'jobs_not_completed') return 'Semua pekerjaan harus selesai sebelum tagihan aktual diajukan.'
+    if (error.details === 'bill_empty') return 'Belum ada item disetujui yang terpakai untuk ditagihkan.'
+  }
   switch (error.code) {
     case '40001': return 'Data atau harga resmi berubah. Tutup dialog dan muat ulang.'
     case '42501': return 'Akses ditolak. Periksa peran atau sesi staf.'

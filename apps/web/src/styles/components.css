@@ -617,3 +617,11 @@
   .pkb-phase-section { display: grid; min-inline-size: 0; }
   .pkb-phase-section[data-focus="true"] > .card { border-block-start: 4px solid var(--color-brand); }
 }
+
+@layer components {
+  /* Diskon per item (048): label dan input bertumpuk di layar sempit, berdampingan di layar lebar. */
+  .discount-lines { min-inline-size: 0; }
+  .discount-line { display: grid; gap: 0.25rem; min-inline-size: 0; border-block-start: 1px dashed var(--color-line); padding-block-start: 0.5rem; }
+  @media (min-width: 30rem) { .discount-line { grid-template-columns: minmax(0, 1fr) minmax(9rem, 12rem); align-items: center; gap: 0.75rem; } }
+  .qs-line-discount { color: var(--color-action); }
+}

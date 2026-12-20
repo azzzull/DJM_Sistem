@@ -48,7 +48,7 @@ test('Setelah ACC Owner: CTA pelanggan menyetujui penawaran', async ({ page, con
 test('Ada item ditolak: Revisi Penawaran v2 lalu kembali ke Owner', async ({ page, context }) => {
   await stubSupabase(context, { pkb: pkbMock({ role: 'admin', quotes: [withDecision('rejected')], review: { reviews: [approvedReview], unsubmitted: [] } }) })
   await login(page, accounts.admin, `/servis/${pkbId}`)
-  await expect(page.getByText('Ada item ditolak · perlu revisi').first()).toBeVisible()
+  await expect(page.getByText('Semua item ditolak · perlu revisi').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Revisi Penawaran (v2)' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pelanggan Menyetujui Penawaran' })).toHaveCount(0)
 })

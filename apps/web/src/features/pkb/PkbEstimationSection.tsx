@@ -12,7 +12,7 @@ import type { EstimateJob, NonStockAction, NonStockItem, Quote, QuotedLine } fro
 import type { PkbDetail } from './pkbApi'
 import { ownerInboxEnabled } from '../approvals/approvalsConfig'
 import { useRead } from './useRead'
-import { quoteOwnerReviewEnabled } from './quoteReviewConfig'
+import { finalBillEnabled, quoteOwnerReviewEnabled } from './quoteReviewConfig'
 
 type NonStockSelection = { action: 'non-stock'; job: EstimateJob; operation: NonStockAction; item?: NonStockItem }
 export type EstimateSelection = { action: 'quote'; job: EstimateJob } | { action: 'decision' } |
@@ -40,9 +40,15 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
     setSelected(selection)
   }
   const context = result.status === 'ready' ? result.data : null
+  // 048: rekomendasi "lain kali" milik kendaraan PKB ini (termasuk dari PKB sebelumnya).
+  const vehicleId = context?.vehicle_id ?? null
+  const deferredReader = useCallback((signal: AbortSignal) => api!.listDeferred(vehicleId!, false, signal), [api, vehicleId])
+  const { result: deferredResult, retry: retryDeferred } = useRead(api && finalBillEnabled && vehicleId ? deferredReader : null, 0, revision)
+  const deferred = deferredResult.status === 'ready' ? deferredResult.data : []
   // Keputusan pelanggan baru boleh dicatat setelah Owner menyetujui (bila ACC Owner aktif dan diwajibkan).
   const awaitingOwner = Boolean(review?.required) && (review!.unsubmitted.length > 0 || review!.reviews[0]?.status !== 'approved')
-  return { api, awaitingOwner, owner, result, retry, context, review, reviewResult, retryReview, selected, notice, open, close, saved }
+  return { api, awaitingOwner, owner, result, retry, context, review, reviewResult, retryReview, selected, notice, open, close, saved,
+    deferred, deferredResult, retryDeferred }
 }
 export type EstimationFlow = ReturnType<typeof usePkbEstimationFlow>
 
