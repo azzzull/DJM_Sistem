@@ -2,6 +2,14 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Detail PKB · Tahap berjalan dan urutan tampilan per tahap · 20 Desember 2026
+
+- **Penyebab step tidak berjalan.** Status `service_orders.current_status` di server hanya bisa berpindah `received → diagnosing` (RPC 019). Progres lama membaca status itu sehingga berhenti di Pengecekan/Penawaran. Progres kini diturunkan dari tahap tiap pekerjaan dan penawaran (`pkbPhase` di `jobFlow.ts`); status akhir server tetap diutamakan. Tanpa perubahan database.
+- **Urutan section per tahap.** Penerimaan/Pengecekan: Keluhan → Pekerjaan → Penawaran. Penawaran: Penawaran paling atas. Disetujui/Pengerjaan: Pengerjaan paling atas, penawaran yang sudah diputuskan dilipat sebagai "Penawaran Disetujui" kecuali ada penawaran tambahan yang masih terbuka. Selesai: Ringkasan Penawaran paling atas. Section tahap aktif diberi aksen merah di atas, dan badge kartu Langkah Berikutnya menampilkan nama tahap.
+- **Sparepart mendesak saat pengerjaan.** Tombol "Tambah Pekerjaan / Sparepart" tersedia di tahap Pengerjaan; tambahan dibuat sebagai pekerjaan baru dengan penawaran sendiri sehingga pekerjaan yang berjalan tidak tertahan. Penambahan pekerjaan tidak lagi tertahan status Pengecekan bila PKB sudah memiliki pekerjaan.
+- **PASS lokal.** `npm run lint`, `npm run typecheck`, `npm run test:unit` (49 tes), dan `npm run build` lulus. Dua skenario Chrome baru di `pkb-quote-review.spec.ts` lulus, termasuk overflow 320–1440 px. Pada spec PKB lain, 8–10 skenario lama gagal identik sebelum dan sesudah perubahan dengan kombinasi flag yang dipakai; perlu set flag per spec yang benar.
+- **Belum dikerjakan (perlu persetujuan migration).** ACC Owner otomatis tanpa tombol Ajukan, diskon per item, keputusan "tunda/lain kali", dan ACC Owner atas tagihan aktual. Lihat [keputusan terbuka](decisions/OPEN_DECISIONS.md). Kandidat 047 belum diterapkan dan flag `VITE_DJM_QUOTE_OWNER_REVIEW_API` masih `false` di produksi, sehingga ACC Owner dan diskon belum muncul di produksi.
+
 ## Git build Cloudflare · Profil flag produksi
 
 - Git build berhenti di validasi Vite karena flag produksi hilang atau berbeda dari profil repo. Build Workers CI dengan target Supabase produksi kini memakai profil `apps/web/release/target.ts`. Flag fitur yang bergantung pada 045–047 tetap `false`. Build lokal tetap memvalidasi flag yang diberikan. [Playbook rilis](RELEASE_PLAYBOOK.md)

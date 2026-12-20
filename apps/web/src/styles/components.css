@@ -611,3 +611,9 @@
 @layer components {
   .qs-cta { display: grid; gap: 0.5rem; }
 }
+
+@layer components {
+  /* Section tahap aktif PKB: diberi aksen agar perbedaan tiap tahap terlihat. */
+  .pkb-phase-section { display: grid; min-inline-size: 0; }
+  .pkb-phase-section[data-focus="true"] > .card { border-block-start: 4px solid var(--color-brand); }
+}

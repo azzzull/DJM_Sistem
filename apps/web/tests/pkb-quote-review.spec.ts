@@ -99,3 +99,34 @@ for (const role of ['admin', 'owner'] as const) {
     expect(decided[0]).toMatchObject({ p_pkb_id: pkbId, p_review_id: review.id, p_outcome: 'approved', p_discount_type: 'percent', p_discount_value: '10' })
   })
 }
+
+const mainHeadings = (page: import('@playwright/test').Page) =>
+  page.locator('.pkb-main > .pkb-phase-section').locator('h2').allInnerTexts()
+
+test('Tahap Penawaran: section Penawaran tampil paling atas', async ({ page, context }) => {
+  await stubSupabase(context, { pkb: pkbMock({ role: 'admin', quotes: [quote], review: { reviews: [review], unsubmitted: [] } }) })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  await expect(page.getByRole('article', { name: 'Lembar penawaran' })).toBeVisible()
+  expect((await mainHeadings(page))[0]).toBe('Penawaran')
+  await expect(page.locator('.pkb-phase-section[data-focus="true"]').getByRole('article', { name: 'Lembar penawaran' })).toBeVisible()
+})
+
+test('Tahap Pengerjaan: progres maju walau status server Pengecekan dan sparepart mendesak bisa ditambah', async ({ page, context }) => {
+  const base = pkbMock({ role: 'admin', quotes: [withDecision('approved')], review: { reviews: [approvedReview], unsubmitted: [] } })
+  await stubSupabase(context, { pkb: (rpc, args) => {
+    if (rpc === 'djm_list_workshop_records') return ok({ pkb_id: pkbId, can_write: true, has_more: false, linked_job_ids: [jobA], records_has_more: false,
+      records: [], items: [{ id: jobA, description: 'Ganti oli', status: 'in_progress', version: 2, description_editable: false, start_block: null,
+        created_at: sentAt, started_at: sentAt, completed_at: null, mechanics_ready: true, mechanics: [] }] })
+    return base(rpc, args)
+  } })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  await expect(page.getByRole('list', { name: 'Tahap PKB' }).getByRole('listitem').nth(4)).toHaveAttribute('aria-current', 'step')
+  await expect(page.getByText('Tahap Pengerjaan')).toBeVisible()
+  expect((await mainHeadings(page))[0]).toBe('Pengerjaan')
+  await expect(page.getByRole('button', { name: 'Tambah Pekerjaan / Sparepart' })).toBeVisible()
+  await expect(page.getByText('Penawaran Disetujui')).toBeVisible()
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow ${width}px`).toBe(0)
+  }
+})

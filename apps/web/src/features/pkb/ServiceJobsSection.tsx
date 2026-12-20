@@ -13,8 +13,8 @@ import type { ContextualApi } from './contextualApi'
 import { OvernightPlan, OvernightPlanUnavailable } from './OvernightPlan'
 import { EstimateDialogs, EstimateJobDetails, usePkbEstimationFlow } from './PkbEstimationSection'
 import { QuoteBill } from './PkbQuoteBill'
-import { hasUndecidedLine, jobStage, jobStep, stageHints, stageLabels, stageTones, stepLabels } from './jobFlow'
-import type { JobStep } from './jobFlow'
+import { hasOpenQuote, hasUndecidedLine, jobStage, jobStep, pkbPhase, pkbPhases, stageHints, stageLabels, stageTones, stepLabels } from './jobFlow'
+import type { JobStep, PkbPhase } from './jobFlow'
 import { Accordion } from '../../shared/ui/Accordion'
 import { ActionMenu } from '../../shared/ui/ActionMenu'
 import type { ActionMenuItem } from '../../shared/ui/ActionMenu'
@@ -29,7 +29,6 @@ import { quoteSheet } from './quoteSheet'
 import type { EstimateJob } from './pkbEstimationApi'
 import { useCommand } from './useCommand'
 import { useRead } from './useRead'
-import { pkbStatusLabels } from './pkbApi'
 import type { PkbDetail } from './pkbApi'
 import { VehicleCustodySection } from './VehicleCustodySection'
 
@@ -243,27 +242,20 @@ function QuotePdfButton({ pkb, jobs }: { pkb: PkbDetail; jobs: readonly Estimate
   </div>
 }
 
-const progressStages = [
-  { label: 'Diterima', statuses: ['received'] },
-  { label: 'Pengecekan', statuses: ['diagnosing'] },
-  { label: 'Penawaran', statuses: ['awaiting_customer_approval'] },
-  { label: 'Disetujui', statuses: ['approved'] },
-  { label: 'Dikerjakan', statuses: ['in_progress', 'waiting_parts', 'on_hold', 'quality_check'] },
-  { label: 'Selesai', statuses: ['ready_for_pickup', 'completed'] },
-] as const
-
-function PkbProgress({ status, quoted }: { status: string; quoted: boolean }) {
-  const base = progressStages.findIndex(({ statuses }) => (statuses as readonly string[]).includes(status))
-  // Setelah penawaran dibuat, tahap 3 (Penawaran) aktif walau status PKB masih Diterima/Pengecekan.
-  const current = quoted && base >= 0 && base < 2 ? 2 : base
-  if (current < 0) return null
+function PkbProgress({ phase }: { phase: PkbPhase }) {
+  const current = pkbPhases.findIndex((item) => item.phase === phase)
   return <ol className="pkb-progress" aria-label="Tahap PKB">
-    {progressStages.map(({ label }, index) => <li key={label} className="pkb-progress-item"
-      aria-current={index === current ? 'step' : undefined} data-done={index < current ? 'true' : undefined}>
-      <span className="pkb-progress-dot" aria-hidden="true">{index < current ? '✓' : index + 1}</span>
+    {pkbPhases.map(({ label }, index) => <li key={label} className="pkb-progress-item"
+      aria-current={index === current ? 'step' : undefined} data-done={index < current || phase === 'done' ? 'true' : undefined}>
+      <span className="pkb-progress-dot" aria-hidden="true">{index < current || phase === 'done' ? '✓' : index + 1}</span>
       <span className="pkb-progress-label">{label}</span>
     </li>)}
   </ol>
+}
+
+const phaseTitles: Record<PkbPhase, string> = {
+  intake: 'Tahap Penerimaan', checking: 'Tahap Pengecekan', quote: 'Tahap Penawaran',
+  approved: 'Tahap Persiapan Kerja', work: 'Tahap Pengerjaan', done: 'Tahap Selesai',
 }
 
 export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, getCustomer, loadMechanics, onRefreshPkb }: {
@@ -312,7 +304,8 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const inspecting = status === 'diagnosing'
   const hasFindings = inspectionOffset > 0 || !!inspections?.items.length ||
     !!unifiedData?.records.some((entry) => entry.source !== 'direct_request')
-  const pendingInspection = inspecting && !hasFindings
+  // Pekerjaan yang sudah ada (mis. permintaan langsung) berarti pengecekan tidak lagi menahan penambahan pekerjaan.
+  const pendingInspection = inspecting && !hasFindings && !hasItems
   const canWrite = Boolean(data?.canWrite)
   const canCheck = Boolean(!unified && canWrite && loadMechanics && context && (status === 'received' || inspecting))
   const recordCount = unified ? unifiedData?.records.length ?? 0 : inspections?.items.length ?? 0
@@ -357,7 +350,11 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     else open({ action: 'complete', job })
   }
 
-  const firstStep = jobs.map((job) => ({ job, ...plan(job) })).find(({ step }) => step)
+  const planned = jobs.map((job) => ({ job, ...plan(job) }))
+  const phaseJobs = planned.map(({ job, stage }) => ({ status: job.status, stage }))
+  const phase = pkbPhase(status, phaseJobs)
+  const openQuote = hasOpenQuote(phaseJobs)
+  const firstStep = planned.find(({ step }) => step)
   const next: NextStep | null = (() => {
     if (!canWrite) return null
     if (!hasItems) {
@@ -422,26 +419,68 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     estimate.issues.length > 0 || Boolean(estimate.non_stock_items?.length) || estimate.legacy_quote)
   const addJob = canWrite && !pendingInspection
     ? <Button variant="light" onClick={() => open(unified ? { action: 'unified_record' } : { action: 'create' })}
-      disabled={unified && (status === 'received' || inspecting) && !context}>Tambah Pekerjaan</Button> : undefined
+      disabled={unified && (status === 'received' || inspecting) && !context}>
+      {phase === 'work' ? 'Tambah Pekerjaan / Sparepart' : 'Tambah Pekerjaan'}</Button> : undefined
 
   const custodyPending = Boolean(pkb.handoverRequested && !context?.custody) || context?.custody?.status === 'left'
   const hasHistory = recordCount > 0 || inspectionResult.status === 'error' || !!inspection || !!context?.mechanics.length
 
-  const quoting = flow.selected?.action === 'quote'
-  return <>
-    <div hidden={quoting}>
-    <PkbProgress status={status} quoted={quotedJobs.length > 0} />
-    <div className="pkb-layout">
-    <div className="pkb-main">
-    <section aria-label="Keluhan pelanggan" className="card complaint-card grid min-w-0 gap-2 p-4 min-[701px]:p-5">
+  const complaint = <section aria-label="Keluhan pelanggan" className="card complaint-card grid min-w-0 gap-2 p-4 min-[701px]:p-5">
       <h2 className="text-sm font-bold uppercase tracking-wide text-brand">Keluhan pelanggan</h2>
       <p className="complaint-text wrap-anywhere whitespace-pre-wrap">{pkb.complaint || 'Belum ada keluhan tercatat.'}</p>
       <p className="field-hint">Dasar dari daftar pekerjaan di bawah, baik permintaan pelanggan maupun rekomendasi mekanik.</p>
     </section>
+  const jobsSection = <DetailSection title={phase === 'work' ? 'Pengerjaan' : 'Pekerjaan'} action={addJob}>
+      {result.status === 'loading' && <LoadingState label="Memuat pekerjaan servis…" />}
+      {result.status === 'error' && <ErrorState title="Data servis gagal dimuat" description={result.description} onRetry={retry} />}
+      {data && (jobs.length ? <>
+        {!unified && !pkbStockIssueEnabled && jobs.some(({ startBlock }) => startBlock === 'approval_required') &&
+          <p className="field-hint">Estimasi dan persetujuan per item belum tersedia di DJM. Pengerjaan menunggu persetujuan pelanggan.</p>}
+        <ul className="grid min-w-0 gap-2" aria-label="Daftar pekerjaan" role="list">
+          {jobs.map((job) => <li key={job.id} className="min-w-0">
+            <Card className={`min-w-0 p-3 ${next?.jobId === job.id ? 'border-brand' : ''}`}>{renderJob(job)}</Card>
+          </li>)}
+        </ul>
+      </> : <EmptyState icon={ClipboardList} title="Belum ada pekerjaan."
+        description={canWrite ? 'Mulai dari Langkah Berikutnya di atas.' : undefined} />)}
+      {data && <JobPages offset={offset} hasMore={data.hasMore} change={setOffset} />}
+      {phase === 'work' && canWrite && <p className="field-hint">Ada sparepart mendesak yang perlu diganti? Tambahkan sebagai
+        pekerjaan tambahan. Penawarannya dibuat dan disetujui pelanggan tanpa menghentikan pekerjaan yang sedang berjalan.</p>}
+    </DetailSection>
+  const quoteBill = <QuoteBill pkb={pkb} flow={flow} jobs={estimateJobs}>
+    {(estimate) => <EstimateJobDetails job={estimate} flow={flow} pkbNumber={pkb.number} actionsOnly />}
+  </QuoteBill>
+  const pdfButton = quotedJobs.length > 0 ? <QuotePdfButton pkb={pkb} jobs={quotedJobs} /> : undefined
+  // Saat pengerjaan, penawaran yang sudah diputuskan dilipat; penawaran tambahan yang masih terbuka tetap tampil.
+  const quoteCollapsed = (phase === 'work' || phase === 'approved') && !openQuote
+  const quoteSection = estimateJobs.length === 0 ? null : quoteCollapsed
+    ? <Accordion title="Penawaran Disetujui" summary={`${quotedJobs.length} pekerjaan`}>
+      {pdfButton}{quoteBill}
+    </Accordion>
+    : <DetailSection title={phase === 'done' ? 'Ringkasan Penawaran' : 'Penawaran'} action={pdfButton}>
+      {quoteBill}
+    </DetailSection>
+  const sections: Record<'complaint' | 'jobs' | 'quote', ReactNode> = {
+    complaint, jobs: jobsSection,
+    quote: quoteSection,
+  }
+  const order: Record<PkbPhase, readonly (keyof typeof sections)[]> = {
+    intake: ['complaint', 'jobs', 'quote'], checking: ['complaint', 'jobs', 'quote'],
+    quote: ['quote', 'jobs', 'complaint'], approved: ['jobs', 'quote', 'complaint'],
+    work: openQuote ? ['jobs', 'quote', 'complaint'] : ['jobs', 'complaint', 'quote'], done: ['quote', 'jobs', 'complaint'],
+  }
+  const focusKey = phase === 'quote' || phase === 'done' ? 'quote' : 'jobs'
+
+  const quoting = flow.selected?.action === 'quote'
+  return <>
+    <div hidden={quoting}>
+    <PkbProgress phase={phase} />
+    <div className="pkb-layout">
+    <div className="pkb-main" data-phase={phase}>
     <section aria-labelledby={nextTitleId} className="card next-card grid min-w-0 gap-3 border-s-4 border-s-brand p-4 min-[701px]:p-5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h2 id={nextTitleId} className="font-bold">Langkah Berikutnya</h2>
-        <StatusBadge tone="blue">{inspecting ? 'Pengecekan' : pkbStatusLabels[status]}</StatusBadge>
+        <StatusBadge tone={phase === 'done' ? 'green' : 'blue'}>{phaseTitles[phase]}</StatusBadge>
       </div>
       <p className="subheading wrap-anywhere">{[pkb.plate, pkb.vehicle, pkb.customer].filter(Boolean).join(' · ')}</p>
       <p ref={noticeRef} tabIndex={-1} role="status" className={notice || flow.notice ? 'field-hint wrap-anywhere' : 'sr-only'}>
@@ -467,26 +506,8 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       {flow.api && flow.result.status === 'error' &&
         <ErrorState title="Penawaran dan stok gagal dimuat" description={flow.result.description} onRetry={flow.retry} />}
     </section>
-    <DetailSection title="Pekerjaan" action={addJob}>
-      {result.status === 'loading' && <LoadingState label="Memuat pekerjaan servis…" />}
-      {result.status === 'error' && <ErrorState title="Data servis gagal dimuat" description={result.description} onRetry={retry} />}
-      {data && (jobs.length ? <>
-        {!unified && !pkbStockIssueEnabled && jobs.some(({ startBlock }) => startBlock === 'approval_required') &&
-          <p className="field-hint">Estimasi dan persetujuan per item belum tersedia di DJM. Pengerjaan menunggu persetujuan pelanggan.</p>}
-        <ul className="grid min-w-0 gap-2" aria-label="Daftar pekerjaan" role="list">
-          {jobs.map((job) => <li key={job.id} className="min-w-0">
-            <Card className={`min-w-0 p-3 ${next?.jobId === job.id ? 'border-brand' : ''}`}>{renderJob(job)}</Card>
-          </li>)}
-        </ul>
-      </> : <EmptyState icon={ClipboardList} title="Belum ada pekerjaan."
-        description={canWrite ? 'Mulai dari Langkah Berikutnya di atas.' : undefined} />)}
-      {data && <JobPages offset={offset} hasMore={data.hasMore} change={setOffset} />}
-    </DetailSection>
-    {estimateJobs.length > 0 && <DetailSection title="Penawaran" action={quotedJobs.length > 0 ? <QuotePdfButton pkb={pkb} jobs={quotedJobs} /> : undefined}>
-      <QuoteBill pkb={pkb} flow={flow} jobs={estimateJobs}>
-        {(estimate) => <EstimateJobDetails job={estimate} flow={flow} pkbNumber={pkb.number} actionsOnly />}
-      </QuoteBill>
-    </DetailSection>}
+    {order[phase].map((key) => sections[key] && <div key={key} className="pkb-phase-section"
+      data-focus={key === focusKey && sections[key] ? 'true' : undefined}>{sections[key]}</div>)}
     </div>
     <aside className="pkb-rail" aria-label="Ringkasan PKB">
     {customerSection}

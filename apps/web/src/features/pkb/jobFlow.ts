@@ -78,3 +78,38 @@ export function jobStep(stage: JobStage, flags: { canWrite: boolean; canQuote: b
     case 'completed': return null
   }
 }
+
+/**
+ * Tahap PKB untuk progres dan urutan tampilan.
+ * Status `service_orders` di server baru bergerak sampai Pengecekan, jadi tahap selanjutnya diturunkan
+ * dari tahap tiap pekerjaan dan penawaran. Status akhir server (selesai/siap diambil) tetap diutamakan.
+ */
+export type PkbPhase = 'intake' | 'checking' | 'quote' | 'approved' | 'work' | 'done'
+export const pkbPhases: readonly { phase: PkbPhase; label: string }[] = [
+  { phase: 'intake', label: 'Diterima' },
+  { phase: 'checking', label: 'Pengecekan' },
+  { phase: 'quote', label: 'Penawaran' },
+  { phase: 'approved', label: 'Disetujui' },
+  { phase: 'work', label: 'Dikerjakan' },
+  { phase: 'done', label: 'Selesai' },
+]
+export type PhaseJob = { status: FlowJob['status']; stage: JobStage }
+const quoteStages: readonly JobStage[] = ['needs_quote', 'awaiting_customer', 'rejected']
+
+export function pkbPhase(status: string, jobs: readonly PhaseJob[]): PkbPhase {
+  if (status === 'completed' || status === 'ready_for_pickup') return 'done'
+  if (jobs.length > 0 && jobs.every(({ status: job }) => job === 'completed')) return 'done'
+  if (['in_progress', 'waiting_parts', 'on_hold', 'quality_check'].includes(status)) return 'work'
+  // Satu pekerjaan saja yang sudah dimulai berarti PKB sedang dikerjakan; tambahan penawaran tetap tampil.
+  if (jobs.some(({ status: job }) => job !== 'planned')) return 'work'
+  if (jobs.some(({ stage }) => quoteStages.includes(stage))) return 'quote'
+  if (jobs.length > 0) return 'approved'
+  if (status === 'approved') return 'approved'
+  if (status === 'awaiting_customer_approval') return 'quote'
+  return status === 'received' ? 'intake' : 'checking'
+}
+
+/** Ada pekerjaan (biasanya tambahan saat pengerjaan) yang masih menunggu penawaran atau keputusan pelanggan. */
+export function hasOpenQuote(jobs: readonly PhaseJob[]) {
+  return jobs.some(({ status, stage }) => status !== 'completed' && quoteStages.includes(stage))
+}
