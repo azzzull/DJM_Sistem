@@ -11,6 +11,7 @@ import { Button, ButtonLink, Card, FormField, Input, MetricCard, StatusBadge } f
 import { SelectField } from '../../shared/ui/SelectField'
 import { PkbList } from '../pkb/PkbList'
 import { pkbApiEnabled } from '../pkb/pkbApi'
+import { pkbStatusSyncEnabled } from '../pkb/statusSyncConfig'
 import type { PkbStatus } from '../pkb/pkbApi'
 
 type ModuleSection = Exclude<Section, 'home' | 'more'>
@@ -29,6 +30,15 @@ const serviceFilters: { label: string; status: PkbStatus | '' }[] = [
   { label: 'Menunggu estimasi', status: 'diagnosing' },
   { label: 'Siap diambil', status: 'ready_for_pickup' },
   { label: 'Menunggu sparepart', status: 'waiting_parts' },
+]
+const syncedFilters: typeof serviceFilters = [
+  { label: 'Semua', status: '' },
+  { label: 'Menunggu estimasi', status: 'diagnosing' },
+  { label: 'Menunggu persetujuan', status: 'awaiting_customer_approval' },
+  { label: 'Disetujui', status: 'approved' },
+  { label: 'Sedang dikerjakan', status: 'in_progress' },
+  { label: 'Menunggu sparepart', status: 'waiting_parts' },
+  { label: 'Siap diambil', status: 'ready_for_pickup' },
 ]
 const metrics: Partial<Record<ModuleSection, { title: string; icon: LucideIcon }[]>> = {
   stock: [{ title: 'Produk aktif', icon: Boxes }, { title: 'Perlu restock', icon: Bell }],
@@ -88,7 +98,10 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
   return (
     <>
       <PageHeader title={title} description={description} action={section === 'service' && (
-        <ButtonLink to={pkbPath}><Plus size={16} aria-hidden="true" /> Buat PKB</ButtonLink>
+        <div className="flex flex-wrap gap-2">
+          {pkbStatusSyncEnabled && <ButtonLink to="/servis/riwayat" variant="light">Riwayat Servis</ButtonLink>}
+          <ButtonLink to={pkbPath}><Plus size={16} aria-hidden="true" /> Buat PKB</ButtonLink>
+        </div>
       )} />
       {metrics[section] && (
         <div className="metrics metrics--pair">
@@ -112,7 +125,7 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
       )}
       {section === 'service' && (
         <div className="filters" role="group" aria-label="Status pekerjaan">
-          {serviceFilters.map(({ label, status }) => (
+          {(pkbStatusSyncEnabled ? syncedFilters : serviceFilters).map(({ label, status }) => (
             <Button key={label} className="filter" variant="ghost" aria-pressed={serviceFilter === status} onClick={() => setServiceFilter(status)}>
               {label}
             </Button>
@@ -125,7 +138,7 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
           {stockFilter !== 'all' && <StatusBadge tone="red">{stockFilters.find(({ value }) => value === stockFilter)?.label}</StatusBadge>}
         </div>
         {section === 'service' && pkbApiEnabled() ? (
-          <PkbList key={JSON.stringify([query.trim(), serviceFilter])} query={query.trim()} status={serviceFilter} />
+          <PkbList key={JSON.stringify([query.trim(), serviceFilter])} query={query.trim()} status={serviceFilter} scope={pkbStatusSyncEnabled ? 'active' : undefined} />
         ) : <EmptyState
           icon={sections[section].icon}
           title={filtered ? 'Pratinjau filter' : 'Data operasional belum tersedia'}

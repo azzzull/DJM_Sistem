@@ -202,6 +202,7 @@ test('inbox Owner (045) mati di produksi sampai migrasi terverifikasi dan memerl
 
 test('tagihan aktual (048) mati di produksi dan memerlukan ACC Owner 047', () => {
   assert.equal(productionFlags.VITE_DJM_PKB_FINAL_BILL_API, false)
+  assert.equal(productionFlags.VITE_DJM_PKB_STATUS_SYNC_API, false)
   assert.throws(() => resolveFlags({ ...approved, VITE_DJM_PKB_FINAL_BILL_API: 'true' }, true), /PKB_FINAL_BILL_API/)
   assert.throws(() => resolveFlags({ ...approved, VITE_DJM_PKB_FINAL_BILL_API: 'true' }, false), /PKB_FINAL_BILL_API memerlukan/)
   assert.equal(resolveFlags({ ...approved, VITE_DJM_QUOTE_OWNER_REVIEW_API: 'true', VITE_DJM_PKB_FINAL_BILL_API: 'true' }, false)

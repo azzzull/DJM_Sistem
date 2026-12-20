@@ -45,6 +45,8 @@ const definitions = {
   VITE_DJM_QUOTE_OWNER_REVIEW_API: ['__DJM_QUOTE_OWNER_REVIEW_API_ENABLED__', false],
   // Diskon per item, "lain kali", dan tagihan aktual memerlukan migration 048 (di atas 047). Aktifkan hanya setelah 048 terverifikasi.
   VITE_DJM_PKB_FINAL_BILL_API: ['__DJM_PKB_FINAL_BILL_API_ENABLED__', false],
+  // Status PKB otomatis dan Riwayat memerlukan migration 049. Aktifkan hanya setelah 049 terverifikasi di target.
+  VITE_DJM_PKB_STATUS_SYNC_API: ['__DJM_PKB_STATUS_SYNC_API_ENABLED__', false],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))

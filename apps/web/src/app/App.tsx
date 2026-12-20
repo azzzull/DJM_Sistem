@@ -15,11 +15,13 @@ import { PageHeader } from '../shared/ui/PageHeader'
 import { ButtonLink, Card } from '../shared/ui/primitives'
 import { AppShell } from './AppShell'
 import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections } from './navigation'
+import { pkbStatusSyncEnabled } from '../features/pkb/statusSyncConfig'
 import type { Section } from './navigation'
 
 const ModulePage = lazy(() => import('../features/operations/ModulePage'))
 const ApprovalsPage = lazy(() => import('../features/approvals/ApprovalsPage').then((module) => ({ default: module.ApprovalsPage })))
 const PkbPage = lazy(() => import('../features/pkb/PkbPage'))
+const PkbHistoryPage = lazy(() => import('../features/pkb/PkbHistoryPage'))
 const PkbDetailPage = lazy(() => import('../features/pkb/PkbDetailPage'))
 const MasterDataPage = lazy(() => import('../features/master-data/MasterDataPage').then(({ MasterDataPage }) => ({ default: MasterDataPage })))
 const StockPage = inventoryStockEnabled ? lazy(() => import('../features/inventory-stock/StockPage')) : null
@@ -60,6 +62,7 @@ function OperationalRoutes() {
   const creatingPkb = path === pkbPath || path === '/servis/buat-pkb'
   const serviceId = path.startsWith('/servis/') ? path.slice('/servis/'.length).toLowerCase() : ''
   const readingPkb = pkbIdPattern.test(serviceId)
+  const history = pkbStatusSyncEnabled && path === '/servis/riwayat'
   const stockPath = sections.stock.path
   const stockId = path.startsWith(`${stockPath}/`) ? path.slice(stockPath.length + 1).toLowerCase() : ''
   const stock = StockPage !== null && (path === stockPath || pkbIdPattern.test(stockId))
@@ -69,12 +72,13 @@ function OperationalRoutes() {
   const mode = stage === 'revisi' || stage === 'pembelian' || stage === 'penerimaan' ? stage : undefined
   const requestCreate = path === procurementPath + '/baru'
   const procurement = ProcurementPage !== null && (path === procurementPath || requestCreate || (requestDetail && (!stage || mode)))
-  const section = creatingPkb || readingPkb ? 'service' : stock ? 'stock' : masterData || procurement ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
+  const section = creatingPkb || readingPkb || history ? 'service' : stock ? 'stock' : masterData || procurement ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
   if (!staff) return <AuthStatus />
 
   const ownerOnly = section === 'approvals' || section === 'reports'
   const activeSection = ownerOnly && staff.role !== 'owner' ? undefined : section
-  const page = creatingPkb ? <PkbPage />
+  const page = history ? <PkbHistoryPage />
+    : creatingPkb ? <PkbPage />
     : readingPkb ? <PkbDetailPage id={serviceId} />
     : masterData ? <MasterDataPage path={path} />
     : stock ? <StockPage path={stockPath} id={stockId || undefined} />

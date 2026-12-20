@@ -133,6 +133,12 @@ function publicApi(token: string) {
         customerId: row.customer_id === undefined ? null : uuid(row.customer_id),
         entrustedItems: strings(row.entrusted_items), mechanics, assignment, creator: nullableText(row.created_by_name) }
     },
+    async listScoped(scope: 'active' | 'history', query: string, limit: number, offset: number, signal: AbortSignal) {
+      const row = record(await rpc('djm_list_pkb_scoped', { p_scope: scope, p_query: query, p_limit: limit, p_offset: offset }, signal))
+      if (!Array.isArray(row.items) || row.items.length > limit || typeof row.total !== 'number' ||
+        !Number.isSafeInteger(row.total) || row.total < row.items.length) throw new Error('Daftar PKB tidak valid.')
+      return { items: row.items.map(summary), total: row.total }
+    },
     async list(query: string, status: PkbStatus | '', limit: number, offset: number, signal: AbortSignal) {
       const row = record(await rpc('djm_list_pkb', { p_query: query, p_status: status, p_limit: limit, p_offset: offset }, signal))
       if (!Array.isArray(row.items) || row.items.length > limit || typeof row.total !== 'number' ||

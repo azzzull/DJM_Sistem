@@ -17,16 +17,16 @@ const columns: DataColumn<PkbSummary>[] = [
   { key: 'customer', label: 'Pelanggan', render: (row) => row.customer },
   { key: 'vehicle', label: 'Kendaraan', render: (row) => [row.plate, row.vehicle].filter(Boolean).join(' · ') || '—' },
   { key: 'time', label: 'Masuk (WIB)', render: (row) => formatDateTime(dateTimeInZone(workshopTimeZone, new Date(row.checkedInAt)), true) },
-  { key: 'status', label: 'Status', render: (row) => <StatusBadge tone="blue">{pkbStatusLabels[row.status]}</StatusBadge> },
+  { key: 'status', label: 'Status', render: (row) => <StatusBadge tone={row.status === 'completed' ? 'green' : 'blue'}>{pkbStatusLabels[row.status]}</StatusBadge> },
 ]
 
-export function PkbList({ query, status }: { query: string; status: PkbStatus | '' }) {
+export function PkbList({ query, status, scope }: { query: string; status: PkbStatus | ''; scope?: 'active' | 'history' }) {
   const api = usePkbApi()
   const [offset, setOffset] = useState(0)
   const read = useCallback((signal: AbortSignal) => {
     if (!api) throw new Error('Layanan daftar PKB belum aktif.')
-    return api.list(query, status, pageSize, offset, signal)
-  }, [api, offset, query, status])
+    return scope && !status ? api.listScoped(scope, query, pageSize, offset, signal) : api.list(query, status, pageSize, offset, signal)
+  }, [api, offset, query, status, scope])
   const { result, retry } = useRead(api ? read : null, query ? 250 : 0)
   if (result.status === 'idle') return <EmptyState title="Daftar PKB belum tersedia" />
   if (result.status === 'loading') return <LoadingState label="Memuat daftar PKB…" />
