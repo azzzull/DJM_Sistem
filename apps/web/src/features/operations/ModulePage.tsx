@@ -12,6 +12,7 @@ import { SelectField } from '../../shared/ui/SelectField'
 import { PkbList } from '../pkb/PkbList'
 import { pkbApiEnabled } from '../pkb/pkbApi'
 import { pkbStatusSyncEnabled } from '../pkb/statusSyncConfig'
+import { PkbStatusResync } from '../pkb/PkbStatusResync'
 import type { PkbStatus } from '../pkb/pkbApi'
 
 type ModuleSection = Exclude<Section, 'home' | 'more'>
@@ -91,6 +92,7 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
   const [serviceFilter, setServiceFilter] = useState<PkbStatus | ''>('')
   const [stockFilter, setStockFilter] = useState('all')
   const [showFilter, setShowFilter] = useState(false)
+  const [listRevision, setListRevision] = useState(0)
   const searchable = section === 'stock' || section === 'service'
   const searchLabel = section === 'stock' ? 'Cari part atau kode rak' : 'Cari plat, pelanggan, atau nomor PKB'
   const filtered = Boolean(query.trim()) || Boolean(serviceFilter) || stockFilter !== 'all'
@@ -137,8 +139,9 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
           <h2>{listTitle}</h2>
           {stockFilter !== 'all' && <StatusBadge tone="red">{stockFilters.find(({ value }) => value === stockFilter)?.label}</StatusBadge>}
         </div>
+        {section === 'service' && pkbApiEnabled() && pkbStatusSyncEnabled && <PkbStatusResync onDone={() => setListRevision((value) => value + 1)} />}
         {section === 'service' && pkbApiEnabled() ? (
-          <PkbList key={JSON.stringify([query.trim(), serviceFilter])} query={query.trim()} status={serviceFilter} scope={pkbStatusSyncEnabled ? 'active' : undefined} />
+          <PkbList key={JSON.stringify([query.trim(), serviceFilter, listRevision])} query={query.trim()} status={serviceFilter} scope={pkbStatusSyncEnabled ? 'active' : undefined} />
         ) : <EmptyState
           icon={sections[section].icon}
           title={filtered ? 'Pratinjau filter' : 'Data operasional belum tersedia'}

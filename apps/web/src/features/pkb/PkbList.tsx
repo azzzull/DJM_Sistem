@@ -37,7 +37,7 @@ export function PkbList({ query, status, scope }: { query: string; status: PkbSt
     <ResponsiveDataList label="Daftar PKB" rows={result.data.items} columns={columns} renderCard={(row) =>
       <Link to={`/servis/${row.id}`} className="management-list-card management-list-compact">
         <div><strong>{row.number}</strong><p className="subheading">{row.customer}{row.plate && ` · ${row.plate}`}</p></div>
-        <StatusBadge tone="blue">{pkbStatusLabels[row.status]}</StatusBadge>
+        <StatusBadge tone={row.status === 'completed' ? 'green' : 'blue'}>{pkbStatusLabels[row.status]}</StatusBadge>
       </Link>
     } />
     <Pagination offset={offset} limit={pageSize} count={result.data.items.length} total={result.data.total}

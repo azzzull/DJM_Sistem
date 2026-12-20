@@ -31,3 +31,33 @@ test('Daftar Servis hanya PKB aktif dan Riwayat memuat yang selesai', async ({ p
   expect(scopes).toContain('history')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
+
+test('Owner menyamakan status PKB lama lalu daftar dimuat ulang', async ({ page, context }) => {
+  let synced = false
+  let resyncCalls = 0
+  await stubSupabase(context, {
+    pkb(rpc) {
+      if (rpc === 'djm_resync_pkb_statuses') { resyncCalls += 1; synced = true; return { status: 200, json: { changed: 2 } } }
+      if (rpc === 'djm_list_pkb_scoped') return { status: 200, json: { total: 1,
+        items: [row(1, synced ? 'awaiting_customer_approval' : 'received', 'PKB-LAMA')] } }
+      return { status: 200, json: { total: 0, items: [] } }
+    },
+  })
+  await login(page, accounts.owner, '/servis')
+  await expect(page.getByText('Diterima').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Samakan Status PKB' }).click()
+  await expect(page.getByRole('status').filter({ hasText: '2 PKB diperbarui.' })).toBeVisible()
+  await expect(page.getByText('Menunggu persetujuan pelanggan').first()).toBeVisible()
+  expect(resyncCalls).toBe(1)
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow ${width}px`).toBe(0)
+  }
+})
+
+test('Admin tidak melihat tombol samakan status', async ({ page, context }) => {
+  await stubSupabase(context, { pkb: () => ({ status: 200, json: { total: 0, items: [] } }) })
+  await login(page, accounts.admin, '/servis')
+  await expect(page.getByText('Belum ada PKB yang cocok')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Samakan Status PKB' })).toHaveCount(0)
+})

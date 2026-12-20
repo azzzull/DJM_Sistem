@@ -133,6 +133,12 @@ function publicApi(token: string) {
         customerId: row.customer_id === undefined ? null : uuid(row.customer_id),
         entrustedItems: strings(row.entrusted_items), mechanics, assignment, creator: nullableText(row.created_by_name) }
     },
+    /** Owner: menyamakan status PKB lama dengan datanya (049). Mengembalikan jumlah PKB yang berubah. */
+    async resyncStatuses(signal: AbortSignal) {
+      const changed = record(await rpc('djm_resync_pkb_statuses', {}, signal)).changed
+      if (typeof changed !== 'number' || !Number.isSafeInteger(changed) || changed < 0) throw new Error('Hasil penyamaan status tidak valid.')
+      return changed
+    },
     async listScoped(scope: 'active' | 'history', query: string, limit: number, offset: number, signal: AbortSignal) {
       const row = record(await rpc('djm_list_pkb_scoped', { p_scope: scope, p_query: query, p_limit: limit, p_offset: offset }, signal))
       if (!Array.isArray(row.items) || row.items.length > limit || typeof row.total !== 'number' ||

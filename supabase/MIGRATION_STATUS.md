@@ -2,6 +2,13 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Kandidat 050 · Status PKB untuk persetujuan sebagian
+
+- **Status: KANDIDAT, belum diterapkan.** File `migrations/20261221005000_050_pkb_status_partial_approval.review.sql`, SHA-256 `6BD9E5CAD904A995683BA0100B4CB608B10F35AB1DE9AB2FA3FF46BD759D6B59`. Bergantung pada 049. Repo belum memuat bukti deployment, SHA, atau ledger untuk 045–049, walaupun flag 045–049 sudah dinyalakan di profil produksi (`108ad4f`). Bukti tersebut perlu dicatat sebelum 050 diterapkan.
+- **Masalah.** `djm.derive_pkb_status` 049 menahan PKB di `awaiting_customer_approval` bila ada item ditolak, walau item lain disetujui. Ini bertentangan dengan keputusan 20 Desember 2026 bahwa item ditolak tidak memerlukan v2. 050 hanya mengganti fungsi itu dengan signature yang sama: semua item aktif sudah diputuskan dan minimal satu disetujui menjadi `approved`; semua ditolak atau ada yang belum diputuskan tetap `awaiting_customer_approval`. Trigger, RPC, dan data 049 tidak berubah.
+- **Data lama.** Trigger 049 hanya bereaksi pada perubahan baru. PKB yang dibuat sebelum 049 tetap pada status lama (umumnya `received`) sampai Owner menjalankan `djm_resync_pkb_statuses()`. RPC itu memerlukan sesi Owner, jadi tidak dapat dijalankan dari SQL Editor (`auth.uid()` kosong). Halaman Servis kini menyediakan tombol Owner "Samakan Status PKB".
+- **PASS lokal PostgreSQL 16.** 001–050 diterapkan bersih. `tests/75_pkb_status_partial_approval_local.sql` lulus 11 langkah (persetujuan sebagian, semua ditolak, data lama, resync Owner dan penolakan Admin, idempoten, mulai dan selesai). Pada 049 saja langkah 3 gagal, sehingga bug terbukti. `tests/74` pada 049 dan 050 hanya berbeda pada langkah 3 sesuai koreksi. PostgreSQL 17 dan harness PowerShell belum dijalankan.
+
 ## Kandidat 048 · Alur penawaran, lain kali, dan tagihan aktual PKB
 
 - **Status: KANDIDAT, belum diterapkan ke target mana pun.** File `migrations/20261220004800_048_pkb_quote_flow_final_bill.review.sql`, SHA-256 `5368D8A6AA241C526646729EC8C34F6AF1BDE09D93A236941A669B712EEA0CD0`. Bergantung pada kandidat 047 yang juga belum diterapkan. Tidak ada entri ledger, deployment, atau perubahan skema produksi. Penerapan memerlukan persetujuan eksplisit, backup/restore, rehearsal, dan rencana rilis frontend.
