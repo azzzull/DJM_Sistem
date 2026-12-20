@@ -1,6 +1,6 @@
 # DJM System · Blueprint Final V1 Master Sparepart, Inventory & Procurement
 
-**Status** — Business Blueprint Disepakati — Belum Diimplementasikan.
+**Status** — Blueprint bisnis disepakati. [Status implementasi per tahap](../DEVELOPMENT_STATUS.md).
 
 **Acuan** — DJM System, Supabase, React, dan migrasi produksi hingga 023. Dokumen ini adalah spesifikasi bisnis V1 untuk Master Sparepart, Inventory & Procurement. [Blueprint Alur Bisnis Bengkel](DJM_BUSINESS_WORKFLOW.md) memuat urutan umum servis serta dokumen pelanggan.
 
@@ -44,11 +44,12 @@ Keduanya memakai satu Master Sparepart. Metode pengadaan dapat berubah dan baran
 | Minimum stok | Opsional |
 | Status Master | Draft, Menunggu Persetujuan, Aktif, Nonaktif |
 
-**Alur barang baru** — Admin atau Owner mengajukan sparepart → Owner memeriksa data → Owner menetapkan harga modal acuan dan harga jual → Owner mengesahkan → barang menjadi Master aktif.
+**Alur barang baru** — Owner memasukkan data dan harga resmi dalam satu Simpan yang mencatat otorisasi dan langsung mengaktifkan barang. Admin mengajukan data satu kali. Owner meninjau UUID yang sama, menetapkan harga resmi, lalu menyetujui atau menolak usulan dengan jejak audit. Persetujuan mengaktifkan record yang ditinjau. [Cakupan RPC INV-01 dan dependensi INV-02](../database/INV_01_MASTER_INVENTORY.md#alur-ui-inv-01)
 
 - Admin tidak bisa mengaktifkan sparepart yang belum disahkan serta tidak bisa mengubah harga modal atau harga jual.
 - Part dalam pengajuan dapat dicatat sebagai kebutuhan. Aktivasi Master memerlukan pengesahan Owner.
 - Harga jual resmi wajib tersedia sebelum item masuk penawaran final.
+- Harga jual resmi kosong berarti harga belum ditetapkan. Harga nol memerlukan konfirmasi gratis dan alasan Owner. Draft, Menunggu Persetujuan, dan Ditolak belum memenuhi syarat katalog penawaran resmi.
 - Perubahan harga oleh Owner berlaku untuk transaksi berikutnya. Penawaran sebelumnya tetap memakai snapshot harganya.
 - Barang yang telah digunakan dalam transaksi dipertahankan dalam Master dan dapat dinonaktifkan.
 - Blueprint menyarankan mekanisme usulan perubahan ketika Admin hendak merevisi Master aktif. Mekanisme tersebut masih berupa rekomendasi untuk menjaga konsistensi data resmi.
@@ -96,17 +97,13 @@ Pembelian yang belum diterima tercatat sebagai **barang dalam pesanan**. Reserva
 
 PR dapat berasal dari **kebutuhan PKB** saat sparepart belum tersedia atau jumlahnya kurang, atau dari **replenishment** saat stok gudang menipis.
 
-1. Admin atau Owner membuat Purchase Request (PR).
-2. Owner memeriksa kebutuhan, supplier, jumlah, dan anggaran.
-3. Owner menyetujui atau menolak PR.
-4. Setelah ACC, Admin atau Owner yang ditugaskan melakukan pembelian.
-5. Pembeli mencatat realisasi dan bukti pembelian.
-6. Petugas mencatat dan memeriksa barang yang diterima berdasarkan kuantitas aktual.
-7. Barang yang diterima dan diverifikasi masuk stok serta dapat dialokasikan ke PKB bila diperlukan.
+1. Admin mengajukan Purchase Request (PR). Owner memeriksa kebutuhan, supplier, jumlah, dan anggaran, lalu menyetujui atau menolak PR yang sama. Untuk PR yang dibuat Owner, Simpan juga merekam keputusan ACC dalam transaksi yang sama.
+2. Setelah ACC tercatat, petugas yang ditugaskan melakukan pembelian dengan merujuk PR dan mencatat realisasi serta bukti pembelian.
+3. Petugas mencatat penerimaan berdasarkan baris pembelian dan kuantitas terverifikasi. Barang yang diterima masuk stok serta dapat dialokasikan ke PKB bila diperlukan.
 
 - Semua pembelian wajib mendapat persetujuan Owner sebelum transaksi. Admin dapat mengajukan kebutuhan tanpa melihat harga modal Master. Owner dapat meminta harga perkiraan kepada rekanan sebelum pembelian.
 - Keputusan persetujuan menyimpan barang, jumlah, nilai atau batas anggaran yang disetujui, dan identitas Owner.
-- Perubahan jumlah atau biaya yang melampaui persetujuan memerlukan revisi dan ACC kembali. Pembelian yang dilakukan sendiri oleh Owner tetap memerlukan catatan keputusan yang dapat diaudit.
+- Perubahan jumlah atau biaya yang melampaui persetujuan memerlukan revisi dan ACC kembali. Catatan keputusan menyimpan aktor, keputusan, nilai yang disetujui, dan waktu.
 - Barang dapat diterima sebagian. Sisa yang belum diterima tetap tercatat dalam pesanan.
 - PR terkait PKB menyimpan hubungan dengan kebutuhan servis yang bersangkutan.
 
@@ -135,7 +132,7 @@ PR dapat berasal dari **kebutuhan PKB** saat sparepart belum tersedia atau jumla
 | Bukti Persetujuan Pelanggan | Sebelum pengerjaan |
 | Rekap Pemakaian Sparepart | Saat atau setelah pekerjaan |
 
-Setiap perubahan penting mencatat UUID transaksi, aktor, waktu, kondisi sebelum dan sesudah bila relevan, serta alasan perubahan. Dokumen yang sudah diterbitkan tetap dapat ditelusuri saat data Master berubah.
+Setiap perubahan penting mencatat UUID transaksi, aktor, waktu, kondisi sebelum dan sesudah bila relevan, serta alasan perubahan. Persetujuan, realisasi pembelian, penerimaan, dan pengeluaran barang dicatat sebagai kejadian tersendiri dan merujuk record yang sudah ada. Katalog, supplier, PR, dan baris pembelian diisi sekali untuk digunakan lintas tahap. Dokumen yang sudah diterbitkan tetap dapat ditelusuri saat data Master berubah. Bekukan UI setelah UAT tahap tersebut lulus.
 
 ## 9. Batasan V1
 

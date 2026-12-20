@@ -3,12 +3,16 @@
 | Sumber | Path | Status / ketentuan |
 |---|---|---|
 | Handoff development | [docs/DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) | Baca saat memulai thread. Status fitur, deployment, bukti uji, blocker, dan langkah selanjutnya. |
+| Playbook rilis | [Validasi build, PWA, deployment, dan UAT](RELEASE_PLAYBOOK.md) | Prosedur yang dipakai ulang tiap rilis. |
 | Riwayat perubahan | [docs/CHANGELOG.md](CHANGELOG.md) | Ringkasan per milestone |
 | PRD v0.3 lengkap | `docs/prd/DJM_PRD_v0.3_CANONICAL.md` | **Jangan edit**. Versi PDF juga disertakan. |
 | Architecture Blueprint v1.0 | `docs/architecture/DJM_Architecture_Business_Logic_v1.0.md` | Dokumen keputusan proses, status, dan keamanan |
 | Blueprint Alur Bisnis Bengkel V1 | [Alur bisnis DJM](blueprint/DJM_BUSINESS_WORKFLOW.md) | Alur resmi dari penerimaan PKB hingga pembayaran dan serah terima |
 | Blueprint Inventory & Procurement V1 | [Master Sparepart, Inventory & Procurement](blueprint/INVENTORY_PROCUREMENT_V1.md) | Spesifikasi bisnis disetujui. Mencakup harga, izin, mutasi stok, dan ACC pembelian. |
 | INV-01 Master Sparepart & Supplier | [Pemetaan produksi dan kontrak 024](database/INV_01_MASTER_INVENTORY.md) | Audit ledger 023, perlindungan modal, kompatibilitas historis, dan bukti deployment 024. |
+| INV-03 Katalog & Pricelist Jasa | [Kontrak Migration 034](database/INV_03_SERVICE_PRICELIST.md) | Simpan atomik, tarif per model, izin Owner/Admin, dan resolver untuk fase estimasi. |
+| INV-STOCK-01 Stok Barang | [Kontrak dan gerbang rilis](database/INV_STOCK_01.md) | Daftar, riwayat ledger, stok opname, dan batas integrasi penerimaan/pengeluaran. |
+| INV-05/06 Pengadaan dan Penerimaan | [Kontrak Migration 036 dan UAT](database/INV_PROCUREMENT.md) | PR, ACC Owner, realisasi, penerimaan parsial dan pembatasan jalur legacy. SQL serta Worker produksi terverifikasi. UAT transaksi menunggu pengguna. |
 | SQL migrations | `supabase/migrations/20261119000100...` s.d. `...00400...` | **Versi orisinal**, sudah pernah diaplikasikan via SQL Editor di remote; jangan push ulang |
 | Riwayat dan proposal SQL | [Migration Status](../supabase/MIGRATION_STATUS.md) · [supabase/proposals/](../supabase/proposals/) | 008–012 sudah live. Bagian 005–007 yang belum ditindaklanjuti tetap draft review. |
 | Combined SQL | `docs/database/DJM_v1.1_Combined_REFERENCE_ONLY.sql` | Referensi untuk database **baru/kosong**; bukan migration tambahan |

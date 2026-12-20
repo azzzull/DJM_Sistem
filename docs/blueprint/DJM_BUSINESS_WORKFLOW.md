@@ -4,6 +4,12 @@
 
 **Acuan** — Blueprint Final V1 yang disetujui, alur Detail Servis yang disepakati, serta baseline DJM System, Supabase, React, dan migrasi produksi hingga 023. Dokumen ini mencatat alur umum bengkel. [Blueprint Inventory & Procurement V1](INVENTORY_PROCUREMENT_V1.md) memuat aturan katalog, harga, stok, dan pengadaan.
 
+## Prinsip lintas modul
+
+- Susun alur dari kejadian yang benar-benar dikerjakan petugas bengkel. Catat setiap informasi sekali, lalu gunakan UUID sumber yang sama di tahap berikutnya. Simpan versi atau snapshot hanya jika diperlukan untuk menelusuri dokumen atau keputusan yang sudah berlaku.
+- Simpan setiap keputusan atau kejadian bisnis yang berbeda dengan aktor dan waktunya. Owner mengotorisasi tindakan sendiri dalam satu penyimpanan jika kontraknya mendukung. Usulan Admin memerlukan keputusan Owner pada record terkait. Server memeriksa role dan membatasi pembacaan modal Master, margin, serta mutasi harga. [Aturan Inventory V1](INVENTORY_PROCUREMENT_V1.md)
+- Bekukan UI modul setelah UAT dinyatakan lulus. Perubahan setelahnya mengikuti lingkup revisi yang disetujui.
+
 ## Alur dari penerimaan hingga serah terima
 
 | Tahap | Tindakan dan syarat untuk melanjutkan |
