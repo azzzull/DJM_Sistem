@@ -208,3 +208,10 @@ test('tagihan aktual (048) dan status PKB (049) menyala di produksi; tagihan mem
   assert.equal(resolveFlags({ ...approved, VITE_DJM_QUOTE_OWNER_REVIEW_API: 'true', VITE_DJM_PKB_FINAL_BILL_API: 'true' }, false)
     .define.__DJM_PKB_FINAL_BILL_API_ENABLED__, 'true')
 })
+
+test('kasir (051) tetap nonaktif di produksi dan memerlukan tagihan aktual 048 serta status 049', () => {
+  assert.equal(productionFlags.VITE_DJM_CASHIER_API, false)
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_CASHIER_API: 'true' }, true), /CASHIER_API harus false/)
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_CASHIER_API: 'true', VITE_DJM_PKB_STATUS_SYNC_API: 'false' }, false), /CASHIER_API memerlukan/)
+  assert.equal(resolveFlags({ ...approved, VITE_DJM_CASHIER_API: 'true' }, false).define.__DJM_CASHIER_API_ENABLED__, 'true')
+})

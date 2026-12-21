@@ -25,8 +25,8 @@ function qty(line: FinalBillLine) {
 }
 
 /** Lembar tagihan: dipakai untuk pratinjau dan tagihan yang sudah diajukan. */
-function BillPaper({ pkb, lines, totals, title }: {
-  pkb: PkbDetail; lines: readonly FinalBillLine[]; title: string
+export function BillPaper({ pkb, lines, totals, title }: {
+  pkb: Pick<PkbDetail, 'number' | 'plate' | 'vehicle'>; lines: readonly FinalBillLine[]; title: string
   totals: { subtotal: bigint; lineDiscount: bigint; orderDiscount: bigint; orderLabel?: string }
 }) {
   return <article className="qb-quote-paper qs-paper" aria-label={title}>
@@ -56,7 +56,7 @@ function BillPaper({ pkb, lines, totals, title }: {
   </article>
 }
 
-function billTotals(bill: FinalBill) {
+export function billTotals(bill: FinalBill) {
   return { subtotal: toCents(bill.subtotal), lineDiscount: toCents(bill.line_discount_amount), orderDiscount: toCents(bill.order_discount_amount),
     orderLabel: bill.discount_type === 'percent' && bill.discount_value ? ` ${Number(bill.discount_value)}%` : undefined }
 }

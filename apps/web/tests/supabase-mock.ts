@@ -36,6 +36,7 @@ type StubOptions = {
   mechanics?: (args: Record<string, unknown>) => MockResponse
   reactivateMechanic?: (args: Record<string, unknown>, account: Account) => MockResponse
   pkb?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  cashier?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
 }
 
 function tokenResponse(account: Account) {
@@ -196,6 +197,14 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('PKB RPC called without authorized staff')
       await send(await options.pkb(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (options.cashier && /^\/rest\/v1\/rpc\/djm_(search_sale_spareparts|(create|decide|pay|get)_counter_sale|list_counter_sales|get_pkb_cashier|list_cashier_pkbs|record_pkb_payment|issue_pkb_receipt|release_pkb_vehicle)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Cashier RPC called without authorized staff')
+      await send(await options.cashier(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
       return
     }
 

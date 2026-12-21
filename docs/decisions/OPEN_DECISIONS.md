@@ -1,8 +1,8 @@
 # Keputusan yang belum dikunci — jangan diasumsikan
 
 - Apakah semua kwitansi termasuk tanpa diskon wajib approval owner (owner mengatakan "teorinya seperti itu").
-- Apakah nota cash/penjualan tunai perlu approval Owner; belum disepakati.
-- Aturan DP/pembayaran parsial, retur, cancel setelah stok keluar, dan transaksi gagal jaringan; belum final.
+- ~~Apakah nota cash/penjualan tunai perlu approval Owner~~ → **diputuskan 21 Des 2026**: selalu ACC Owner, stok berkurang saat ACC (kandidat 051).
+- Aturan DP/pembayaran parsial **diputuskan 21 Des 2026**: nota langsung lunas sekali; servis boleh uang muka sejak PKB dibuat; kwitansi terbit saat lunas (kandidat 051). Retur, cancel setelah stok keluar, dan revisi tagihan setelah ada pembayaran **masih terbuka**.
 - Cron/notification otomatis versus query on-open untuk reminder oli; admin tetap follow-up WhatsApp manual.
 - Format PDF resmi PKB, kwitansi servis, nota tunai, dan tanda terima kendaraan.
 - Role pengguna **hanya Owner/Admin**. Mekanik adalah master data, tidak login; **sudah final**.
@@ -12,5 +12,7 @@
 - Import data lama dalam jumlah besar dan modul lainnya dari daftar sistem lama **hanya referensi**, bukan otomatis wajib.
 
 - **Alur penawaran → pengerjaan → tagihan aktual (disetujui pengguna 20 Des 2026; kandidat SQL 048).** Usulan: (1) penawaran baru otomatis masuk antrean ACC Owner tanpa tombol "Ajukan" terpisah; Owner dapat memberi diskon per item dan/atau diskon total; (2) item yang ditolak pelanggan cukup dicatat per baris (tidak perlu penawaran v2); item "lain kali" dicatat sebagai rekomendasi tertunda untuk kunjungan berikutnya; v2 hanya bila harga/isi item berubah dan v2 kembali ke ACC Owner; (3) pekerjaan berjalan untuk item yang disetujui; (4) sparepart mendesak saat pengerjaan ditambahkan sebagai pekerjaan tambahan dengan penawaran sendiri (ACC Owner → persetujuan pelanggan) tanpa menghentikan pekerjaan berjalan; (5) setelah selesai, tagihan aktual dihitung dari item disetujui dan pemakaian aktual, lalu diACC Owner sebelum dikirim ke pelanggan. Masih terbuka: tagihan aktual 048 berhenti di ACC Owner; penomoran kwitansi, pembayaran, dan pengiriman dokumen ke pelanggan belum diputuskan. Bila ada pekerjaan tambahan setelah tagihan disetujui, alur pembatalan/revisi tagihan juga belum diputuskan.
+
+- **Kasir (disetujui pengguna 21 Des 2026; kandidat SQL 051).** Halaman Kasir memuat tagihan servis dan penjualan sparepart langsung. Nama dan telepon pembeli opsional. Setelah lunas kasir menanyakan apakah pelanggan langsung mengambil kendaraan; bila tidak, PKB tetap Siap diambil dan serah terima dilakukan kemudian dari halaman Kasir. Retur/pembatalan belum diperlukan. [Kontrak](../database/P4_01_CASHIER.md)
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.

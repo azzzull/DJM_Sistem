@@ -16,6 +16,7 @@ import { ButtonLink, Card } from '../shared/ui/primitives'
 import { AppShell } from './AppShell'
 import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections } from './navigation'
 import { pkbStatusSyncEnabled } from '../features/pkb/statusSyncConfig'
+import { cashierEnabled } from '../features/cashier/cashierConfig'
 import type { Section } from './navigation'
 
 const ModulePage = lazy(() => import('../features/operations/ModulePage'))
@@ -25,6 +26,7 @@ const PkbHistoryPage = lazy(() => import('../features/pkb/PkbHistoryPage'))
 const PkbDetailPage = lazy(() => import('../features/pkb/PkbDetailPage'))
 const MasterDataPage = lazy(() => import('../features/master-data/MasterDataPage').then(({ MasterDataPage }) => ({ default: MasterDataPage })))
 const StockPage = inventoryStockEnabled ? lazy(() => import('../features/inventory-stock/StockPage')) : null
+const CashierPage = cashierEnabled ? lazy(() => import('../features/cashier/CashierPage')) : null
 const ProcurementPage = procurementEnabled ? lazy(() => import('../features/procurement/ProcurementPage')) : null
 
 class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -86,6 +88,7 @@ function OperationalRoutes() {
     : section === 'home' ? <Dashboard role={staff.role} />
     : section === 'more' ? <MorePage role={staff.role} />
     : section === 'approvals' && ownerInboxEnabled ? <ApprovalsPage />
+    : section === 'cashier' && CashierPage ? <CashierPage />
     : section ? <ModulePage section={section} />
     : <UnavailablePage denied={false} />
 

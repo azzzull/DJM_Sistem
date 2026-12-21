@@ -47,6 +47,8 @@ const definitions = {
   VITE_DJM_PKB_FINAL_BILL_API: ['__DJM_PKB_FINAL_BILL_API_ENABLED__', true],
   // Status PKB otomatis dan Riwayat memerlukan migration 049. Aktifkan hanya setelah 049 terverifikasi di target.
   VITE_DJM_PKB_STATUS_SYNC_API: ['__DJM_PKB_STATUS_SYNC_API_ENABLED__', true],
+  // Kasir (nota penjualan langsung, pembayaran PKB, kwitansi, serah terima) memerlukan migration 051. Aktifkan hanya setelah 051 terverifikasi.
+  VITE_DJM_CASHIER_API: ['__DJM_CASHIER_API_ENABLED__', false],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))
@@ -115,6 +117,9 @@ export function resolveFlags(env: Record<string, string | undefined>, strict: bo
   }
   if (flags.VITE_DJM_PKB_FINAL_BILL_API && (!flags.VITE_DJM_QUOTE_OWNER_REVIEW_API || !flags.VITE_DJM_PHASE_A_API)) {
     errors.push('VITE_DJM_PKB_FINAL_BILL_API memerlukan VITE_DJM_QUOTE_OWNER_REVIEW_API=true dan VITE_DJM_PHASE_A_API=true')
+  }
+  if (flags.VITE_DJM_CASHIER_API && (!flags.VITE_DJM_PKB_FINAL_BILL_API || !flags.VITE_DJM_PKB_STATUS_SYNC_API)) {
+    errors.push('VITE_DJM_CASHIER_API memerlukan VITE_DJM_PKB_FINAL_BILL_API=true dan VITE_DJM_PKB_STATUS_SYNC_API=true')
   }
   if (errors.length) throw new Error(`Periksa konfigurasi fitur DJM: ${errors.join(', ')}.`)
   flags.VITE_DJM_CUSTOMER_LIST_API = Boolean(flags.VITE_DJM_CUSTOMER_API && flags.VITE_DJM_CUSTOMER_LIST_API)

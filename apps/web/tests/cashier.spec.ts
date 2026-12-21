@@ -1,0 +1,160 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { accounts, login, logout, stubSupabase } from './supabase-mock'
+
+test.skip(process.env.DJM_E2E_CASHIER !== 'true', 'Aktifkan flag kasir (051).')
+
+const id = (n: number) => '05100000-0000-4000-a000-' + String(n).padStart(12, '0')
+const at = '2026-12-21T03:00:00Z'
+const pkbId = id(1)
+const bill = { id: id(2), version: 1, status: 'approved', subtotal: '150000.00', line_discount_amount: '0.00', discount_type: null,
+  discount_value: null, order_discount_amount: '0.00', grand_total: '150000.00', submitted_at: at, submitted_by: 'Admin Uji',
+  decided_at: at, decided_by: 'Owner Uji', note: null, lines: [{ line_id: id(3), job_id: id(4), kind: 'labor', label: 'Jasa servis berkala',
+    unit: 'jasa', quoted_qty: '1.000', qty: '1.000', price: '150000.00', amount: '150000.00', suggested_discount: '0.00', discount: '0.00' }] }
+type Payment = { id: string; kind: 'payment' | 'refund'; amount: string; method: string; reference: null; note: null; received_at: string; received_by: string }
+
+function pkbState() {
+  const state = { payments: [] as Payment[], receipt: null as null | string, status: 'ready_for_pickup', calls: [] as { rpc: string; args: Record<string, unknown> }[] }
+  const paid = () => state.payments.reduce((sum, p) => sum + (p.kind === 'payment' ? 1 : -1) * Number(p.amount), 0)
+  const detail = () => ({ pkb_id: pkbId, order_number: 'PKB-2026-00051', status: state.status, customer: 'Budi Kasir', plate: 'B 51 KSR',
+    vehicle: 'Pabrikan Uji Model Uji', checked_in_at: at, bill, net_paid: paid().toFixed(2), balance: (150000 - paid()).toFixed(2), payments: state.payments,
+    receipt: state.receipt ? { id: id(9), number: state.receipt, total: '150000.00', issued_at: at, issued_by: 'Admin Uji', bill } : null,
+    can_pay: state.status !== 'completed' && !state.receipt, can_release: Boolean(state.receipt) && state.status !== 'completed' })
+  const handler = (rpc: string, args: Record<string, unknown>) => {
+    state.calls.push({ rpc, args })
+    if (rpc === 'djm_list_cashier_pkbs') return { status: 200, json: { total: 1, items: [{ pkb_id: pkbId, order_number: 'PKB-2026-00051',
+      status: state.status, customer: 'Budi Kasir', plate: 'B 51 KSR', bill_status: 'approved', grand_total: '150000.00',
+      net_paid: paid().toFixed(2), balance: (150000 - paid()).toFixed(2), receipt_number: state.receipt }] } }
+    if (rpc === 'djm_get_pkb_cashier') return { status: 200, json: detail() }
+    if (rpc === 'djm_record_pkb_payment') {
+      state.payments.push({ id: id(20 + state.payments.length), kind: args.p_kind as 'payment', amount: String(args.p_amount), method: String(args.p_method),
+        reference: null, note: null, received_at: at, received_by: 'Admin Uji' })
+      if (paid() === 150000) state.receipt = 'KW-2026-00001'
+      return { status: 200, json: { id: id(30), receipt_id: state.receipt ? id(9) : null, receipt_number: state.receipt } }
+    }
+    if (rpc === 'djm_release_pkb_vehicle') { state.status = 'completed'; return { status: 200, json: { pkb_id: pkbId, status: 'completed', released_at: at } } }
+    return { status: 404, json: { code: 'P0002', message: 'tidak ada' } }
+  }
+  return { state, handler }
+}
+
+async function noOverflow(page: Page) {
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow ${width}px`).toBe(0)
+  }
+}
+
+test('Uang muka lalu pelunasan menerbitkan kwitansi dan menanyakan serah terima', async ({ page, context }) => {
+  const { state, handler } = pkbState()
+  await stubSupabase(context, { cashier: handler })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, accounts.admin, '/kasir')
+  await expect(page.getByRole('heading', { name: 'Kasir' })).toBeVisible()
+  await page.locator('.pkb-list-card').filter({ hasText: 'PKB-2026-00051' }).click()
+  await expect(page.getByText('Rp. 150.000').first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Terima Pembayaran' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Terima Pembayaran' })
+  await dialog.getByLabel('Nominal').fill('50.000')
+  await dialog.getByRole('button', { name: 'Simpan' }).click()
+  await expect(page.getByText('Pembayaran tersimpan.')).toBeVisible()
+  expect(state.calls.find((call) => call.rpc === 'djm_record_pkb_payment')?.args).toMatchObject({ p_kind: 'payment', p_amount: '50000.00', p_method: 'cash' })
+
+  await page.getByRole('button', { name: 'Terima Pembayaran' }).click()
+  const second = page.getByRole('dialog', { name: 'Terima Pembayaran' })
+  await expect(second.getByLabel('Nominal')).toHaveValue('100.000')
+  await second.getByLabel('Nominal').fill('120.000')
+  await second.getByRole('button', { name: 'Simpan' }).click()
+  await expect(second.getByRole('alert')).toContainText('melebihi sisa tagihan')
+  await second.getByLabel('Nominal').fill('100.000')
+  await second.getByRole('button', { name: 'Simpan' }).click()
+
+  const ask = page.getByRole('dialog', { name: 'Pembayaran lunas' })
+  await expect(ask).toContainText('Apakah pelanggan langsung mengambil kendaraan?')
+  await ask.getByRole('button', { name: 'Tidak, nanti diambil' }).click()
+  await expect(page.getByText('Kendaraan menunggu diambil.')).toBeVisible()
+  await expect(page.getByText('KW-2026-00001').first()).toBeVisible()
+  expect(state.calls.some((call) => call.rpc === 'djm_release_pkb_vehicle')).toBe(false)
+
+  await page.getByRole('button', { name: 'Serah Terima Kendaraan' }).click()
+  await page.getByRole('dialog', { name: 'Serah Terima Kendaraan' }).getByRole('button', { name: 'Serahkan Kendaraan' }).click()
+  await expect(page.getByText('Kendaraan diserahkan.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Serah Terima Kendaraan' })).toHaveCount(0)
+  await page.screenshot({ path: process.env.DJM_SHOT ?? 'test-results/kasir-servis.png', fullPage: true })
+  await noOverflow(page)
+})
+
+test('Nota langsung: Admin mengajukan, Owner ACC, lalu dibayar tunai dengan kembalian', async ({ page, context }) => {
+  const part = { id: id(40), sku: 'BSI-01', name: 'Busi Iridium', brand: 'Merek Uji', part_number: null, unit: 'pcs', price: '25000.00', stock: '5.000' }
+  const sale = { id: id(41), status: 'pending', sale_number: null as string | null, buyer_name: 'Andi', buyer_phone: '08123456789', note: null,
+    subtotal: '50000.00', created_at: at, created_by: 'Admin Uji', decided_at: null as string | null, decided_by: null as string | null, decision_note: null,
+    payment_method: null as string | null, payment_reference: null, cash_tendered: null as string | null, change: null as string | null, paid_at: null as string | null, paid_by: null,
+    lines: [{ line_no: 1, sparepart_id: part.id, sku: part.sku, label: part.name, unit: 'pcs', qty: '2.000', price: '25000.00', amount: '50000.00', stock: '5.000' }] }
+  const calls: { rpc: string; args: Record<string, unknown>; role: string }[] = []
+  await stubSupabase(context, {
+    cashier(rpc, args, account) {
+      calls.push({ rpc, args, role: account.role })
+      const owner = account.role === 'owner'
+      if (rpc === 'djm_list_cashier_pkbs') return { status: 200, json: { total: 0, items: [] } }
+      if (rpc === 'djm_search_sale_spareparts') return { status: 200, json: { items: [part] } }
+      if (rpc === 'djm_list_counter_sales') return { status: 200, json: { total: 1, can_decide: owner, pending: sale.status === 'pending' ? 1 : 0,
+        items: [{ id: sale.id, status: sale.status, sale_number: sale.sale_number, buyer_name: sale.buyer_name, subtotal: sale.subtotal, created_at: at, lines: 1 }] } }
+      if (rpc === 'djm_create_counter_sale') return { status: 200, json: { id: sale.id, status: 'pending' } }
+      if (rpc === 'djm_get_counter_sale') return { status: 200, json: { ...sale, can_decide: owner } }
+      if (rpc === 'djm_decide_counter_sale') {
+        if (!owner) return { status: 403, json: { code: '42501', message: 'owner' } }
+        Object.assign(sale, { status: 'approved', decided_at: at, decided_by: 'Owner Uji' })
+        return { status: 200, json: { id: sale.id, status: 'approved' } }
+      }
+      if (rpc === 'djm_pay_counter_sale') {
+        Object.assign(sale, { status: 'paid', sale_number: 'NT-2026-00001', payment_method: 'cash', cash_tendered: '100000.00', change: '50000.00', paid_at: at })
+        return { status: 200, json: { id: sale.id, status: 'paid', sale_number: 'NT-2026-00001' } }
+      }
+      return { status: 404, json: { code: 'P0002', message: 'tidak ada' } }
+    },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, accounts.admin, '/kasir?tab=nota')
+  await page.getByRole('button', { name: 'Nota Baru', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Nota Penjualan Langsung' })
+  await form.getByLabel('Cari sparepart').fill('busi')
+  await page.getByRole('option', { name: /Busi Iridium/ }).click()
+  await form.getByLabel('Jumlah Busi Iridium').fill('9')
+  await form.getByLabel('Nama pembeli').fill('Andi')
+  await form.getByLabel('Nomor telepon').fill('0812-3456-789')
+  await form.getByRole('button', { name: 'Ajukan ke Owner' }).click()
+  await expect(form.getByRole('alert')).toContainText('Stok Busi Iridium hanya')
+  await form.getByLabel('Jumlah Busi Iridium').fill('2')
+  await expect(form.getByText('Rp. 50.000').first()).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await form.evaluate((node) => [...node.querySelectorAll(":not(.sr-only)")].filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== "visible").map((el) => el.tagName + "." + el.className + ":" + el.scrollWidth + "/" + el.clientWidth))).toEqual([])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  await page.screenshot({ path: process.env.DJM_SHOT_FORM ?? 'test-results/kasir-form.png' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await form.getByRole('button', { name: 'Ajukan ke Owner' }).click()
+  await expect(page.getByText('Menunggu persetujuan Owner.')).toBeVisible()
+  expect(calls.find((call) => call.rpc === 'djm_create_counter_sale')?.args).toMatchObject({ p_buyer_name: 'Andi', p_buyer_phone: '08123456789',
+    p_lines: [{ sparepart_id: part.id, qty: '2' }] })
+  await expect(page.getByRole('button', { name: 'Setujui / Tolak' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Terima Pembayaran' })).toHaveCount(0)
+  await noOverflow(page)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await logout(page)
+  await login(page, accounts.owner, '/kasir?tab=nota')
+  await expect(page.getByText('1 nota menunggu ACC Anda.')).toBeVisible()
+  await page.locator('.pkb-list-card').filter({ hasText: 'Andi' }).click()
+  await page.getByRole('button', { name: 'Setujui / Tolak' }).click()
+  await page.getByRole('dialog', { name: 'Keputusan Owner' }).getByRole('button', { name: 'Setujui' }).click()
+  await expect(page.getByText('Nota disetujui.')).toBeVisible()
+  await page.getByRole('button', { name: 'Terima Pembayaran' }).click()
+  const pay = page.getByRole('dialog', { name: 'Pembayaran Nota' })
+  await pay.getByLabel('Uang diterima').fill('100.000')
+  await expect(pay.getByText('Kembalian Rp. 50.000')).toBeVisible()
+  await pay.getByRole('button', { name: 'Simpan Pembayaran' }).click()
+  await expect(page.getByText('Nota NT-2026-00001 lunas. Kembalian Rp. 50.000.')).toBeVisible()
+  expect(calls.find((call) => call.rpc === 'djm_pay_counter_sale')?.args).toMatchObject({ p_method: 'cash', p_cash_tendered: '100000.00' })
+  await page.screenshot({ path: process.env.DJM_SHOT_NOTA ?? 'test-results/kasir-nota.png', fullPage: true })
+  await noOverflow(page)
+})

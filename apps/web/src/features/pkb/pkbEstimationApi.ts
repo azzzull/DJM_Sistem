@@ -207,7 +207,7 @@ function finalBillLine(value: unknown): FinalBillLine {
     amount: numeric(row.amount), suggested_discount: numeric(row.suggested_discount),
     discount: row.discount === undefined ? undefined : numeric(row.discount) }
 }
-function finalBill(value: unknown): FinalBill {
+export function finalBill(value: unknown): FinalBill {
   const row = record(value)
   return { id: uuid(row.id), version: integer(row.version), status: choice(row.status, ['pending', 'approved', 'returned']),
     subtotal: numeric(row.subtotal), line_discount_amount: numeric(row.line_discount_amount),

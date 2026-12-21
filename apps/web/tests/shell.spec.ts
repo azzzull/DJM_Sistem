@@ -7,7 +7,7 @@ const adminPages = [
   ['/', 'Halo, Admin'],
   ['/servis', 'Pekerjaan Servis'],
   ['/stok', 'Inventory Sparepart'],
-  ['/kasir', 'Kasir & Kwitansi'],
+  ['/kasir', process.env.DJM_E2E_CASHIER === 'true' ? 'Kasir' : 'Kasir & Kwitansi'],
   ['/lainnya', 'Menu Lainnya'],
 ] as const
 test.beforeEach(({ context }) => stubSupabase(context))

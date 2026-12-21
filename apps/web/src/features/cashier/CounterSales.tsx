@@ -1,0 +1,276 @@
+import { useCallback, useId, useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import { formatRupiahCents, rupiahInputCents } from '../../shared/rupiah'
+import { SearchableCombobox } from '../../shared/ui/Combobox'
+import { DialogShell } from '../../shared/ui/DialogShell'
+import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
+import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
+import { Pagination, ResponsiveDataList } from '../../shared/ui/management'
+import type { DataColumn } from '../../shared/ui/management'
+import { Button, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
+import { RupiahInput } from '../../shared/ui/RupiahInput'
+import { SelectField } from '../../shared/ui/SelectField'
+import { centsValue, toCents } from '../pkb/discountMath'
+import { quantityText } from '../pkb/PkbEstimationForms'
+import { useCommand } from '../pkb/useCommand'
+import { useRead } from '../pkb/useRead'
+import { cashierError, methodLabel, paymentMethods } from './cashierApi'
+import type { CashierApi, CounterSale, PaymentMethod, SalePart, SaleStatus, SaleSummary } from './cashierApi'
+import { money } from './money'
+
+const pageSize = 20
+const maxOffset = 2147483620
+export const saleStatusText: Record<SaleStatus, { tone: 'amber' | 'green' | 'red' | 'blue'; label: string }> = {
+  pending: { tone: 'amber', label: 'Menunggu ACC Owner' }, approved: { tone: 'blue', label: 'Siap dibayar' },
+  rejected: { tone: 'red', label: 'Ditolak' }, paid: { tone: 'green', label: 'Lunas' },
+}
+const qtyPattern = /^\d{1,10}(?:[.,]\d{1,3})?$/
+
+/** Jumlah dalam seperseribu agar subtotal dihitung tanpa galat pecahan. */
+function milli(value: string) {
+  const text = value.trim().replace(',', '.')
+  if (!qtyPattern.test(text)) return null
+  const [whole = '0', fraction = ''] = text.split('.')
+  const result = BigInt(whole) * 1000n + BigInt(fraction.padEnd(3, '0'))
+  return result > 0n ? result : null
+}
+const lineCents = (price: string, qty: bigint) => (toCents(price) * qty + 500n) / 1000n
+
+export function CounterSaleList({ api, query, status, revision, onOpen, onPending }: {
+  api: CashierApi; query: string; status: SaleStatus | null; revision: number; onOpen: (id: string) => void
+  onPending: (count: number, canDecide: boolean) => void
+}) {
+  const [offset, setOffset] = useState(0)
+  const read = useCallback(async (signal: AbortSignal) => {
+    const data = await api.listSales(status, query, pageSize, offset, signal)
+    onPending(data.pending, data.canDecide)
+    return data
+  }, [api, status, query, offset, onPending])
+  const { result, retry } = useRead(read, query ? 250 : 0, revision)
+  if (result.status === 'idle' || result.status === 'loading') return <LoadingState label="Memuat nota…" />
+  if (result.status === 'error') return <ErrorState title="Nota gagal dimuat" description={result.description} onRetry={retry} />
+  if (!result.data.items.length) return <EmptyState title={offset ? 'Halaman hasil kosong' : 'Belum ada nota'}
+    description={offset ? undefined : 'Buat nota untuk pembeli sparepart tanpa servis.'}
+    action={offset > 0 && <Button variant="ghost" onClick={() => setOffset(0)}>Ke halaman pertama</Button>} />
+  const name = (row: SaleSummary) => row.sale_number ?? 'Belum bernomor'
+  const columns: DataColumn<SaleSummary>[] = [
+    { key: 'number', label: 'Nota', rowHeader: true, render: (row) => <button type="button" className="management-row-link"
+      onClick={() => onOpen(row.id)} aria-label={`Buka nota ${row.buyer_name ?? name(row)}`}>{name(row)}</button> },
+    { key: 'buyer', label: 'Pembeli', render: (row) => row.buyer_name ?? 'Umum' },
+    { key: 'time', label: 'Dibuat', render: (row) => formatWorkshopTimestamp(row.created_at) },
+    { key: 'total', label: 'Total', render: (row) => `${money(row.subtotal)} · ${row.lines} barang` },
+    { key: 'status', label: 'Status', render: (row) => <StatusBadge tone={saleStatusText[row.status].tone}>{saleStatusText[row.status].label}</StatusBadge> },
+  ]
+  return <>
+    <ResponsiveDataList label="Daftar nota" rows={result.data.items} columns={columns} renderCard={(row) =>
+      <button type="button" onClick={() => onOpen(row.id)} className="management-list-card management-list-compact pkb-list-card cashier-card">
+        <div className="min-w-0"><strong>{row.buyer_name ?? 'Pembeli umum'}</strong>
+          <p className="subheading">{name(row)} · {money(row.subtotal)}</p>
+          <p className="subheading">{formatWorkshopTimestamp(row.created_at)}</p></div>
+        <StatusBadge tone={saleStatusText[row.status].tone}>{saleStatusText[row.status].label}</StatusBadge>
+      </button>} />
+    <Pagination offset={offset} limit={pageSize} count={result.data.items.length} total={result.data.total} maxOffset={maxOffset} onChange={setOffset} />
+  </>
+}
+
+type DraftLine = { part: SalePart; qty: string }
+
+export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; onDismiss: () => void; onSaved: (id: string) => void }) {
+  const searchId = useId()
+  const [query, setQuery] = useState('')
+  const [lines, setLines] = useState<DraftLine[]>([])
+  const [buyer, setBuyer] = useState({ name: '', phone: '', note: '' })
+  const [error, setError] = useState('')
+  const [key, setKey] = useState(() => crypto.randomUUID())
+  const command = useCommand()
+  const term = query.trim()
+  const read = useCallback((signal: AbortSignal) => api.searchParts(term, signal), [api, term])
+  const search = useRead(term.length >= 2 ? read : null, 250)
+  const parts = search.result.status === 'ready' ? search.result.data : []
+  const changed = () => { setKey(crypto.randomUUID()); setError('') }
+  const add = (id: string) => {
+    const part = parts.find((item) => item.id === id)
+    if (!part) return
+    setQuery('')
+    changed()
+    setLines((current) => current.some((line) => line.part.id === id) ? current : [...current, { part, qty: '1' }])
+  }
+  const total = lines.reduce((sum, line) => sum + lineCents(line.part.price, milli(line.qty) ?? 0n), 0n)
+  const submit = () => {
+    if (!lines.length) { setError('Tambahkan minimal satu sparepart.'); return }
+    for (const line of lines) {
+      const qty = milli(line.qty)
+      if (qty === null) { setError(`Jumlah ${line.part.name} tidak valid.`); return }
+      if (qty > (milli(line.part.stock) ?? 0n)) { setError(`Stok ${line.part.name} hanya ${quantityText(line.part.stock, line.part.unit)}.`); return }
+    }
+    const phone = buyer.phone.replace(/[\s.-]/g, '')
+    if (phone && !/^\+?\d{6,15}$/.test(phone)) { setError('Nomor telepon tidak valid (6–15 digit).'); return }
+    void command.execute((signal) => api.createSale(key, { name: buyer.name.trim(), phone, note: buyer.note.trim() },
+      lines.map((line) => ({ sparepart_id: line.part.id, qty: line.qty.trim().replace(',', '.') })), signal),
+    onSaved, (failure) => setError(cashierError(failure)))
+  }
+  return <DialogShell open layout="sheet" title="Nota Penjualan Langsung" description="Nota diajukan ke Owner. Stok berkurang saat Owner menyetujui."
+    onDismiss={onDismiss} allowClose={() => !command.pending}
+    footer={<>
+      <Button variant="ghost" disabled={command.pending} onClick={onDismiss}>Batal</Button>
+      <Button disabled={command.pending} onClick={submit}>{command.pending ? 'Mengajukan…' : 'Ajukan ke Owner'}</Button>
+    </>}>
+    <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
+      <legend className="sr-only">Isi nota</legend>
+      <div className="form-field">
+        <label className="field-label" htmlFor={searchId}>Cari sparepart</label>
+        <SearchableCombobox id={searchId} query={query} onQuery={setQuery} onSelect={add} placeholder="Nama, SKU, atau nomor part"
+          options={parts.map((part) => ({ id: part.id, label: `${part.name}${part.brand ? ` · ${part.brand}` : ''} · ${money(part.price)} · stok ${quantityText(part.stock, part.unit)}` }))} />
+        {term.length >= 2 && search.result.status === 'loading' && <p className="field-hint" role="status">Mencari…</p>}
+        {term.length >= 2 && search.result.status === 'ready' && !parts.length && <p className="field-hint" role="status">Sparepart tidak ditemukan atau belum memiliki harga jual.</p>}
+        {search.result.status === 'error' && <p className="field-error" role="alert">{search.result.description}</p>}
+      </div>
+      {lines.length > 0 && <ul className="cashier-lines" aria-label="Barang di nota">
+        {lines.map((line, index) => {
+          const qty = milli(line.qty)
+          return <li key={line.part.id}>
+            <div className="min-w-0"><strong className="wrap-anywhere">{line.part.name}</strong>
+              <p className="field-hint">{line.part.sku} · {money(line.part.price)} / {line.part.unit} · stok {quantityText(line.part.stock, line.part.unit)}</p></div>
+            <div className="cashier-line-controls">
+              <FormField label={`Jumlah ${line.part.name}`} labelHidden>
+                {(props) => <Input {...props} inputMode="decimal" value={line.qty} aria-invalid={qty === null ? true : undefined}
+                  onChange={(event) => { const value = event.target.value; changed(); setLines((current) => current.map((item, at) => at === index ? { ...item, qty: value } : item)) }} />}
+              </FormField>
+              <span className="font-semibold">{qty === null ? '—' : formatRupiahCents(lineCents(line.part.price, qty))}</span>
+              <Button variant="ghost" className="icon-button" aria-label={`Hapus ${line.part.name}`}
+                onClick={() => { changed(); setLines((current) => current.filter((_, at) => at !== index)) }}><Trash2 size={17} aria-hidden="true" /></Button>
+            </div>
+          </li>
+        })}
+      </ul>}
+      <p className="cashier-total"><span>Total</span><strong>{formatRupiahCents(total)}</strong></p>
+      <FormField label="Nama pembeli" hint="Opsional.">
+        {(props) => <Input {...props} value={buyer.name} maxLength={120} autoComplete="off"
+          onChange={(event) => { changed(); setBuyer({ ...buyer, name: event.target.value }) }} />}
+      </FormField>
+      <FormField label="Nomor telepon" hint="Opsional.">
+        {(props) => <Input {...props} type="tel" inputMode="tel" value={buyer.phone} maxLength={20} autoComplete="off"
+          onChange={(event) => { changed(); setBuyer({ ...buyer, phone: event.target.value }) }} />}
+      </FormField>
+      <FormField label="Catatan">
+        {(props) => <Input {...props} value={buyer.note} maxLength={500}
+          onChange={(event) => { changed(); setBuyer({ ...buyer, note: event.target.value }) }} />}
+      </FormField>
+    </fieldset>
+    {error && <p role="alert" className="field-error mt-3 wrap-anywhere">{error}</p>}
+  </DialogShell>
+}
+
+function DecideDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale: CounterSale; onDismiss: () => void; onSaved: (message: string) => void }) {
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [key] = useState(() => crypto.randomUUID())
+  const command = useCommand()
+  const send = (outcome: 'approved' | 'rejected') => {
+    if (outcome === 'rejected' && note.trim().length < 3) { setError('Isi alasan penolakan minimal 3 karakter.'); return }
+    setError('')
+    void command.execute((signal) => api.decideSale(sale.id, key, outcome, note.trim() || null, signal),
+      () => onSaved(outcome === 'approved' ? 'Nota disetujui. Stok sudah dikurangi; nota siap dibayar.' : 'Nota ditolak.'),
+      (failure) => setError(cashierError(failure)))
+  }
+  return <DialogShell open layout="popup" title="Keputusan Owner" description={`${sale.buyer_name ?? 'Pembeli umum'} · ${money(sale.subtotal)}`}
+    onDismiss={onDismiss} allowClose={() => !command.pending}
+    footer={<>
+      <Button variant="light" disabled={command.pending} onClick={() => send('rejected')}>Tolak</Button>
+      <Button disabled={command.pending} onClick={() => send('approved')}>{command.pending ? 'Menyimpan…' : 'Setujui'}</Button>
+    </>}>
+    <p className="field-hint">Menyetujui akan langsung mengurangi stok sesuai jumlah di nota.</p>
+    <FormField label="Catatan (wajib bila ditolak)">
+      {(props) => <Input {...props} value={note} maxLength={500} disabled={command.pending} onChange={(event) => setNote(event.target.value)} />}
+    </FormField>
+    {error && <p role="alert" className="field-error mt-3 wrap-anywhere">{error}</p>}
+  </DialogShell>
+}
+
+function PaySaleDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale: CounterSale; onDismiss: () => void; onSaved: (message: string) => void }) {
+  const total = toCents(sale.subtotal)
+  const [method, setMethod] = useState<PaymentMethod>('cash')
+  const [tendered, setTendered] = useState(centsValue(total))
+  const [reference, setReference] = useState('')
+  const [error, setError] = useState('')
+  const [key, setKey] = useState(() => crypto.randomUUID())
+  const command = useCommand()
+  const cash = rupiahInputCents(tendered)
+  const submit = () => {
+    if (method === 'cash' && (cash === null || cash < total)) { setError('Uang diterima kurang dari total.'); return }
+    void command.execute((signal) => api.paySale(sale.id, key, method, method === 'cash' ? null : reference.trim() || null,
+      method === 'cash' && cash !== null ? centsValue(cash) : null, signal),
+    (number) => onSaved(`Nota ${number} lunas.${method === 'cash' && cash !== null && cash > total ? ` Kembalian ${formatRupiahCents(cash - total)}.` : ''}`),
+    (failure) => setError(cashierError(failure)))
+  }
+  return <DialogShell open layout="popup" title="Pembayaran Nota" description={`Total ${money(sale.subtotal)} · harus lunas`}
+    onDismiss={onDismiss} allowClose={() => !command.pending}
+    footer={<>
+      <Button variant="ghost" disabled={command.pending} onClick={onDismiss}>Batal</Button>
+      <Button disabled={command.pending} onClick={submit}>{command.pending ? 'Menyimpan…' : 'Simpan Pembayaran'}</Button>
+    </>}>
+    <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
+      <legend className="sr-only">Rincian pembayaran nota</legend>
+      <FormField label="Metode">
+        {(props) => <SelectField {...props} value={method} options={paymentMethods}
+          onValueChange={(value) => { setMethod(value as PaymentMethod); setKey(crypto.randomUUID()); setError('') }} />}
+      </FormField>
+      {method === 'cash' ? <FormField label="Uang diterima" hint={cash !== null && cash >= total ? `Kembalian ${formatRupiahCents(cash - total)}` : undefined}>
+        {(props) => <RupiahInput {...props} value={tendered} onValueChange={(value) => { setTendered(value); setKey(crypto.randomUUID()); setError('') }} />}
+      </FormField> : <FormField label="Referensi" hint="Nomor transaksi atau nama bank (opsional).">
+        {(props) => <Input {...props} value={reference} maxLength={80} onChange={(event) => { setReference(event.target.value); setKey(crypto.randomUUID()) }} />}
+      </FormField>}
+    </fieldset>
+    {error && <p role="alert" className="field-error mt-3 wrap-anywhere">{error}</p>}
+  </DialogShell>
+}
+
+export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: CashierApi; id: string; onBack: () => void; onChanged: () => void }) {
+  const [revision, setRevision] = useState(0)
+  const [dialog, setDialog] = useState<'decide' | 'pay' | null>(null)
+  const [notice, setNotice] = useState('')
+  const read = useCallback((signal: AbortSignal) => api.getSale(id, signal), [api, id])
+  const { result, retry } = useRead(read, 0, revision)
+  const back = <Button variant="text" onClick={onBack}>← Kembali ke daftar nota</Button>
+  if (result.status === 'idle' || result.status === 'loading') return <>{back}<LoadingState label="Memuat nota…" /></>
+  if (result.status === 'error') return <>{back}<ErrorState title="Nota gagal dimuat" description={result.description} onRetry={retry} /></>
+  const sale = result.data
+  const state = saleStatusText[sale.status]
+  const saved = (message: string) => { setNotice(message); setDialog(null); setRevision((value) => value + 1); onChanged() }
+  return <div className="grid min-w-0 gap-4">
+    <div>{back}</div>
+    <Card className="grid min-w-0 gap-3 p-4">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0"><h2 className="font-bold wrap-anywhere">{sale.sale_number ?? 'Nota penjualan'}</h2>
+          <p className="subheading wrap-anywhere">{sale.buyer_name ?? 'Pembeli umum'}{sale.buyer_phone && ` · ${sale.buyer_phone}`}</p></div>
+        <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
+      </div>
+      <ul className="cashier-payments" aria-label="Barang di nota">
+        {sale.lines.map((line) => <li key={line.line_no}>
+          <span className="min-w-0 wrap-anywhere">{line.label}
+            <span className="field-hint block">{line.sku} · {quantityText(line.qty, line.unit)} × {money(line.price)}
+              {sale.status === 'pending' && ` · stok ${quantityText(line.stock, line.unit)}`}</span></span>
+          <span className="text-end font-semibold">{money(line.amount)}</span>
+        </li>)}
+      </ul>
+      <p className="cashier-total"><span>Total</span><strong>{money(sale.subtotal)}</strong></p>
+      <dl className="cashier-meta">
+        <div><dt>Dibuat</dt><dd>{formatWorkshopTimestamp(sale.created_at)}{sale.created_by && ` · ${sale.created_by}`}</dd></div>
+        {sale.note && <div><dt>Catatan</dt><dd>{sale.note}</dd></div>}
+        {sale.decided_at && <div><dt>{sale.status === 'rejected' ? 'Ditolak' : 'Disetujui'}</dt>
+          <dd>{formatWorkshopTimestamp(sale.decided_at)}{sale.decided_by && ` · ${sale.decided_by}`}{sale.decision_note && ` · ${sale.decision_note}`}</dd></div>}
+        {sale.paid_at && sale.payment_method && <div><dt>Dibayar</dt>
+          <dd>{formatWorkshopTimestamp(sale.paid_at)} · {methodLabel(sale.payment_method)}{sale.payment_reference && ` · ${sale.payment_reference}`}
+            {sale.cash_tendered && ` · diterima ${money(sale.cash_tendered)}`}{sale.change && ` · kembalian ${money(sale.change)}`}</dd></div>}
+      </dl>
+      {notice && <p role="status" className="field-hint wrap-anywhere">{notice}</p>}
+      {sale.status === 'pending' && !sale.can_decide && <p className="field-hint">Menunggu persetujuan Owner.</p>}
+      <div className="flex flex-wrap gap-2">
+        {sale.status === 'pending' && sale.can_decide && <Button onClick={() => { setNotice(''); setDialog('decide') }}>Setujui / Tolak</Button>}
+        {sale.status === 'approved' && <Button onClick={() => { setNotice(''); setDialog('pay') }}>Terima Pembayaran</Button>}
+      </div>
+    </Card>
+    {dialog === 'decide' && <DecideDialog api={api} sale={sale} onDismiss={() => setDialog(null)} onSaved={saved} />}
+    {dialog === 'pay' && <PaySaleDialog api={api} sale={sale} onDismiss={() => setDialog(null)} onSaved={saved} />}
+  </div>
+}
