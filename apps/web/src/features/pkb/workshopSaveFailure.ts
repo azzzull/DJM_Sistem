@@ -27,6 +27,10 @@ export function saveFailure(error: unknown): WorkshopSaveFailure {
     return { next: 'edit', message: 'Periksa waktu aktual, isi checklist, dan catatan penitipan.' }
   if (details === 'workshop_record_photo_invalid')
     return { next: 'edit', message: 'Foto ditolak. Hapus foto tersebut dan pilih berkas gambar lain.' }
+  if (details === 'workshop_plan_service_invalid')
+    return { next: 'edit', message: 'Jenis pekerjaan sudah tidak aktif di Master Jasa. Pilih jenis pekerjaan lain.' }
+  if (details === 'workshop_plan_part_invalid')
+    return { next: 'edit', message: 'Ada sparepart yang sudah tidak aktif. Hapus komponen itu atau tulis sebagai komponen bebas.' }
   if (code === '22023') return { next: 'edit', message: 'Periksa kembali isian.' }
   return { next: 'retry', message: 'Hasil simpan belum terkonfirmasi. Coba lagi untuk memeriksa permintaan yang sama.' }
 }

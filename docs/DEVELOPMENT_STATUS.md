@@ -2,6 +2,15 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## PKB · Catat Pengecekan per rekomendasi dan PDF Hasil Pemeriksaan · 21 Desember 2026
+
+- **Form baru (flag `VITE_DJM_WORKSHOP_PLAN_API`, default mati sampai 057 diterapkan).** Catat Pengecekan kini tersusun per rekomendasi: jenis pekerjaan dipilih dari Master Jasa (wajib, nonaktif tidak muncul; bila belum ada, Owner menambahkannya), deskripsi kerusakan, dan komponen yang perlu diganti (cari Master Sparepart atau ketik nama bebas, dengan jumlah). Kondisi umum opsional, bukti foto dan mekanik pemeriksa tetap. Setiap rekomendasi menjadi satu pekerjaan PKB; kartu pekerjaan dan Riwayat menampilkan deskripsi dan komponennya.
+- **PDF Hasil Pemeriksaan (tanpa harga).** Tombol di bagian Pekerjaan: kop DJM, kendaraan dan pelanggan, mekanik pemeriksa, kondisi umum, per rekomendasi deskripsi kerusakan dan tabel komponen, bukti foto, tanda tangan mekanik dan pelanggan.
+- **Isian awal penawaran.** Pekerjaan yang belum punya penawaran langsung terisi jasa (tarif dari Master Jasa) dan SKU komponen beserta jumlah; komponen di luar Master Sparepart ditampilkan sebagai pengingat (tambahkan lewat Non-stok).
+- **Migration 057 (kandidat, belum diterapkan).** `supabase/migrations/20261221005700_057_workshop_record_plans.review.sql`: tabel rencana + RPC `djm_save_workshop_record_plan` dan `djm_list_workshop_plans`. Lihat MIGRATION_STATUS.
+- **PASS lokal.** SQL `tests/82_workshop_record_plans_local.sql`: 13 OK + 9 penolakan yang diharapkan. Web: lint, typecheck, 65 unit test (1 baru untuk isi PDF), build, build profil produksi (RPC 057 tidak ikut saat flag mati); e2e `workshop-plan.spec.ts` 2/2 (form, validasi, zero overflow 320–1440, PDF terunduh, isian awal penawaran). Suite penuh dengan semua flag: tidak ada kegagalan baru dibanding master (kegagalan lama sama).
+- **Berikutnya.** Terapkan 057 setelah izin, nyalakan flag, rilis.
+
 ## PKB · Status pengerjaan per pekerjaan dan warna Kasir · 21 Desember 2026
 
 Diminta pengguna: pekerjaan perlu status seperti menunggu sparepart, sedang dikerjakan, menunggu konfirmasi pelanggan; kotak total Kasir hitam diganti merah DJM. Keputusan pengguna (21 Des 2026): pola gabungan (otomatis + manual), pilihan Sedang dikerjakan, Menunggu sparepart, Menunggu konfirmasi pelanggan, Ditunda.

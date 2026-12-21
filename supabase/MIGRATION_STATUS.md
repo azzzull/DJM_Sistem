@@ -2,6 +2,12 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 057 · Catat Pengecekan per rekomendasi
+
+- **Kandidat, belum diterapkan.** File `migrations/20261221005700_057_workshop_record_plans.review.sql`, SHA-256 `4BD63969932DC9DA8EBE0B8DFC64C57BB00283FD38FEB63995810989B86C62D6`. Menunggu izin pengguna untuk diterapkan ke `ymxaebpmxtsecbdrsfrr`. Bergantung pada 027, 034/045, dan 055.
+- **Isi (additive).** Tabel `djm.workshop_job_plans` (satu per pekerjaan: jenis pekerjaan Master Jasa wajib, deskripsi kerusakan, kondisi umum) dan `djm.workshop_job_plan_parts` (komponen: SKU Master Sparepart aktif atau nama bebas, jumlah > 0), RLS menyala tanpa grant. RPC `djm_save_workshop_record_plan` membungkus `djm_save_workshop_record` (027) secara atomik dan idempoten; nama pekerjaan = nama jasa, temuan dan dugaan komponen 027 disusun otomatis. RPC `djm_list_workshop_plans` untuk PDF Hasil Pemeriksaan dan isian awal penawaran. Tidak ada fungsi lama yang diubah.
+- **Uji lokal PostgreSQL 16 PASS.** Database baru 001–057, lalu `tests/82_workshop_record_plans_local.sql` (SHA-256 `39D1FAB5C6D988A66911A6C818F62FDF6807275DF5BA0B9B32BCB8CD1B087A3E`): 13 OK dan 9 penolakan yang diharapkan (kunci dipakai ulang, jasa nonaktif, sparepart nonaktif, pengecekan tanpa deskripsi, komponen SKU+teks, jumlah nol, tanpa rekomendasi, rekomendasi kedua tidak valid tanpa pekerjaan baru, anon ditolak).
+
 ## Migration 056 · Status pengerjaan per pekerjaan
 
 - **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 056, menyalakan flag, dan rilis ke master pada 21 Desember 2026. File `migrations/20261221005600_056_service_job_work_state.review.sql`, SHA-256 `9868E90905169C10FC131EFAC9C77C3C7DD497EFC87D0EE050502709161AE02F`, dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-21 08:09:21Z (15.09 WIB). Tidak ada entri ledger untuk 20261221005600; ledger 050–056 perlu direkonsiliasi sebelum memakai `supabase db push`. Bergantung pada 049 dan 054.

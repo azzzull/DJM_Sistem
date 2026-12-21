@@ -24,6 +24,8 @@ import { StockQuantityInput, stockAmount, stockMillis } from '../inventory-stock
 import { tariffLabels, useServicePricelist } from '../service-pricelist/servicePricelistApi'
 import { configurationLabel, fitsConfiguration, useConfigurations } from '../vehicle-catalog/configurationApi'
 import type { ConfigurationApi } from '../vehicle-catalog/configurationApi'
+import { useWorkshopPlanApi } from './workshopPlanApi'
+import type { WorkshopPlan } from './workshopPlanApi'
 import { RegisteredConfigurationSummary } from '../vehicle-catalog/RegisteredConfigurationField'
 import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
 import { approvalChannels, estimationError, pkbCompletionEnabled } from './pkbEstimationApi'
@@ -131,7 +133,10 @@ function ChannelField({ value, onChange, label }: { value: string; onChange: (va
 type PartRow = { key: string; partId: string; quantity: string }
 
 type QuoteDraft = { configurationId: string | null; lines: QuoteLineInput[] }
-type QuoteCatalog = [Awaited<ReturnType<ReturnType<typeof useServicePricelist>['api']['list']>>, Awaited<ReturnType<ReturnType<typeof useInventory>['api']['listParts']>>, Awaited<ReturnType<ConfigurationApi['list']>>]
+type QuoteCatalog = [Awaited<ReturnType<ReturnType<typeof useServicePricelist>['api']['list']>>, Awaited<ReturnType<ReturnType<typeof useInventory>['api']['listParts']>>, Awaited<ReturnType<ConfigurationApi['list']>>, WorkshopPlan[]]
+
+/** Jumlah dari rencana ("2.000") menjadi isian stepper ("2"). */
+function planQty(value: string) { return value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value }
 type QuoteCollector = (values: FormData) => QuoteDraft
 
 /** Bagian penawaran untuk satu pekerjaan. Dipakai di dalam form penawaran PKB yang memuat beberapa pekerjaan sekaligus. */
@@ -145,14 +150,20 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
   const latest = job.quotes[0]
   const { api: serviceCatalog } = useServicePricelist()
   const { api: configApi } = useConfigurations()
-  const [service, setService] = useState(latest?.lines.find((item) => item.kind === 'labor')?.reference_id ?? none)
+  // Belum ada penawaran: isi awal dari rekomendasi Catat Pengecekan (jenis pekerjaan Master Jasa + SKU komponen).
+  const plan = latest ? undefined : catalog[3].find(({ jobId }) => jobId === job.id)
+  const [service, setService] = useState(latest?.lines.find((item) => item.kind === 'labor')?.reference_id ??
+    (plan && catalog[0].some(({ id, active }) => id === plan.service.id && active) ? plan.service.id : none))
   const [configuration, setConfiguration] = useState(latest?.configuration_id ?? none)
   const [configurationConfirmed, setConfigurationConfirmed] = useState(false)
     const [showUnknown, setShowUnknown] = useState(false)
   const [nonStockIds, setNonStockIds] = useState(() => latest?.lines.filter((line) => line.kind === 'non_stock').map((line) => line.reference_id) ?? [])
   const [parts, setParts] = useState<PartRow[]>(() => latest?.lines.filter((item) => item.kind === 'part').map((item) => ({
     key: item.id, partId: item.reference_id, quantity: item.qty,
-  })) ?? [])
+  })) ?? plan?.parts.flatMap((part) => part.sparepartId && catalog[1].some(({ id, master_status: status }) =>
+    id === part.sparepartId && status === 'active') ? [{ key: crypto.randomUUID(), partId: part.sparepartId, quantity: planQty(part.qty) }] : []) ?? [])
+  const planReminders = plan?.parts.filter((part) => !part.sparepartId || !catalog[1].some(({ id, master_status: status }) =>
+    id === part.sparepartId && status === 'active')) ?? []
   const fetchPrice = useCallback((signal: AbortSignal) => context.model_id && service !== none
     ? serviceCatalog.resolve(service, context.model_id, signal, context.configuration?.id ?? null)
     : Promise.resolve({ tariff: null, source: 'UNAVAILABLE' as const }), [context.model_id, context.configuration, service, serviceCatalog])
@@ -342,6 +353,15 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
     {slot && createPortal(preview, slot)}
     <div hidden={!active} className="grid min-w-0 gap-3">
       {latest && <p className="field-hint">Setiap item pada versi revisi memerlukan keputusan pelanggan baru.</p>}
+      {plan && <div className="qb-plan-note" role="note">
+        <p className="font-semibold">Terisi dari hasil pengecekan: {plan.service.name}</p>
+        {plan.finding && <p className="wrap-anywhere">{plan.finding}</p>}
+        {planReminders.length > 0 && <>
+          <p>Komponen di luar Master Sparepart (tambahkan lewat tab Non-stok atau minta Owner mendaftarkan SKU):</p>
+          <ul className="plan-summary-parts">{planReminders.map((part, index) => <li key={index} className="wrap-anywhere">
+            {part.name} × {planQty(part.qty)}{part.unit ? ` ${part.unit}` : ''}</li>)}</ul>
+        </>}
+      </div>}
       {registeredConfigurationEnabled && <p className="field-hint"><RegisteredConfigurationSummary value={context.configuration ?? null} /></p>}
       {tab === 'service' && <>
         <ul className="qb-catalog" aria-label="Katalog jasa">
@@ -533,10 +553,13 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
   const { api: inventory } = useInventory()
   const { api: serviceCatalog } = useServicePricelist()
   const { api: configApi } = useConfigurations()
+  const planApi = useWorkshopPlanApi()
   const fetchCatalog = useCallback((signal: AbortSignal) => Promise.all([
     serviceCatalog.list(signal), inventory.listParts(signal),
     !registeredConfigurationEnabled && context.model_id && configApi ? configApi.list(signal, context.model_id) : Promise.resolve([]),
-  ]), [inventory, serviceCatalog, configApi, context.model_id])
+    // Isian awal hanya pelengkap: bila rencana gagal dimuat, penawaran tetap bisa disusun manual.
+    planApi ? planApi.list(context.pkb_id, signal).catch(() => [] as WorkshopPlan[]) : Promise.resolve([] as WorkshopPlan[]),
+  ] as const), [inventory, serviceCatalog, configApi, context.model_id, context.pkb_id, planApi])
   const catalog = useRead(fetchCatalog)
   const eligible = context.jobs.filter((entry) => entry.status !== 'completed' && !entry.legacy_quote)
   const list = eligible.some(({ id }) => id === job.id) ? eligible : [job, ...eligible]

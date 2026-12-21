@@ -29,6 +29,10 @@ import type { ServiceFormAction } from './ServiceJobForm'
 import { custodyLabels, dutyLabels, jobActionLabels, jobPageSize } from './serviceJobsApi'
 import type { ServiceJob, ServiceJobsApi, WorkshopContext, WorkshopRecord, WorkshopRecordApi } from './serviceJobsApi'
 import { UnifiedWorkshopForm } from './UnifiedWorkshopForm'
+import { WorkshopPlanForm } from './WorkshopPlanForm'
+import { inspectionSheet } from './inspectionSheet'
+import { planQuantity, useWorkshopPlanApi } from './workshopPlanApi'
+import type { WorkshopPlan } from './workshopPlanApi'
 import { loadOvernightLetterLogo } from './overnightLetter'
 import { quoteSheet } from './quoteSheet'
 import type { EstimateJob } from './pkbEstimationApi'
@@ -229,6 +233,38 @@ function SavedWorkshopRecord({ entry, renderItem, openPhoto }: {
   </Card>
 }
 
+function InspectionPdfButton({ pkb, plans, records, api }: {
+  pkb: PkbDetail; plans: readonly WorkshopPlan[]; records: readonly WorkshopRecord[]; api: WorkshopRecordApi
+}) {
+  const { pending, execute } = useCommand()
+  const [error, setError] = useState('')
+  return <div className="grid min-w-0 justify-items-start gap-1">
+    <Button variant="light" disabled={pending} onClick={() => {
+      setError('')
+      void execute(async (signal) => {
+        const sheet = inspectionSheet(pkb, plans, records)
+        const [logo, pdf, photos] = await Promise.all([loadOvernightLetterLogo(signal), import('./inspectionPdf'),
+          Promise.all(sheet.photoIds.map((photoId) => api.photo(pkb.id, photoId, signal)))])
+        pdf.downloadInspectionPdf(sheet, logo, photos, new Date())
+        return 'ok'
+      }, () => undefined, () => setError('PDF hasil pemeriksaan gagal dibuat. Coba lagi.'))
+    }}>{pending ? 'Menyiapkan PDF…' : 'PDF Hasil Pemeriksaan'}</Button>
+    {error && <p role="alert" className="field-error">{error}</p>}
+  </div>
+}
+
+function PlanSummary({ plan }: { plan: WorkshopPlan }) {
+  return <div className="plan-summary grid min-w-0 gap-1">
+    {plan.finding && <p className="wrap-anywhere whitespace-pre-wrap">{plan.finding}</p>}
+    {!!plan.parts.length && <ul className="plan-summary-parts" aria-label="Komponen yang perlu diganti">
+      {plan.parts.map((part, index) => <li key={index} className="wrap-anywhere">
+        {part.name} <span className="text-muted">× {planQuantity(part.qty)}{part.unit ? ` ${part.unit}` : ''}
+        {part.sparepartId ? '' : ' · di luar Master Sparepart'}</span>
+      </li>)}
+    </ul>}
+  </div>
+}
+
 type NextStep = { label: string; hint: string; onClick: () => void; disabled?: boolean; jobId?: string }
 
 function QuotePdfButton({ pkb, jobs }: { pkb: PkbDetail; jobs: readonly EstimateJob[] }) {
@@ -293,6 +329,11 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const readContext = useCallback((signal: AbortSignal) => api.context(pkbId, 0, signal), [api, pkbId])
   const { result: contextResult, retry: retryContext } = useRead(readContext)
   const context = contextResult.status === 'ready' ? contextResult.data : null
+  const planApi = useWorkshopPlanApi()
+  const readPlans = useCallback((signal: AbortSignal) => planApi!.list(pkbId, signal), [planApi, pkbId])
+  const { result: plansResult, retry: retryPlans } = useRead(planApi && unified ? readPlans : null)
+  const plans = plansResult.status === 'ready' ? plansResult.data : []
+  const plansByJob = new Map(plans.map((plan) => [plan.jobId, plan]))
   const inspection = context?.inspection
   const data = result.status === 'ready' ? result.data : null
   const readInspections = useCallback((signal: AbortSignal) => api.inspections(pkbId, inspectionOffset, signal),
@@ -327,6 +368,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     retryInspections()
     retryContext()
     retryStates()
+    retryPlans()
     setEstimationRevision((current) => current + 1)
   }
   const flow = usePkbEstimationFlow(pkb, estimationRevision, refresh)
@@ -442,6 +484,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       </div>
       {work?.note && <p className="job-work-note wrap-anywhere">{work.note}
         {work.automatic ? ' (otomatis)' : manual?.updatedBy ? ` · ${manual.updatedBy}` : ''}</p>}
+      {plansByJob.has(job.id) && <PlanSummary plan={plansByJob.get(job.id)!} />}
       <p className="subheading wrap-anywhere">{mechanics ? `Mekanik ${mechanics} · ` : ''}Dicatat {jobTime(job.createdAt)}
         {job.startedAt && ` · Mulai ${jobTime(job.startedAt)}`}
         {job.completedAt && ` · Selesai ${jobTime(job.completedAt)}`}</p>
@@ -470,7 +513,11 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       <p className="complaint-text wrap-anywhere whitespace-pre-wrap">{pkb.complaint || 'Belum ada keluhan tercatat.'}</p>
       <p className="field-hint">Dasar dari daftar pekerjaan di bawah, baik permintaan pelanggan maupun rekomendasi mekanik.</p>
     </section>
-  const jobsSection = <DetailSection title={phase === 'work' ? 'Pengerjaan' : 'Pekerjaan'} action={addJob}>
+  const inspectionPdf = unified && unifiedData && plans.some(({ source }) => source === 'inspection')
+    ? <InspectionPdfButton pkb={pkb} plans={plans} records={unifiedData.records} api={unified} /> : undefined
+  const jobsAction = addJob && inspectionPdf ? <div className="flex min-w-0 flex-wrap gap-2">{inspectionPdf}{addJob}</div>
+    : addJob ?? inspectionPdf
+  const jobsSection = <DetailSection title={phase === 'work' ? 'Pengerjaan' : 'Pekerjaan'} action={jobsAction}>
       {result.status === 'loading' && <LoadingState label="Memuat pekerjaan servis…" />}
       {result.status === 'error' && <ErrorState title="Data servis gagal dimuat" description={result.description} onRetry={retry} />}
       {data && (jobs.length ? <>
@@ -588,7 +635,10 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       </Card>)}
       {inspections && <JobPages offset={inspectionOffset} hasMore={inspections.hasMore} change={setInspectionOffset} />}
       {unifiedData?.records.map((entry) => <SavedWorkshopRecord key={entry.id} entry={entry}
-        renderItem={(item) => <p className="whitespace-pre-wrap">{item.description}</p>}
+        renderItem={(item) => <>
+          <p className="whitespace-pre-wrap">{item.description}</p>
+          {plansByJob.has(item.id) && <PlanSummary plan={plansByJob.get(item.id)!} />}
+        </>}
         openPhoto={(photoId, label) => open({ action: 'photo', photoId, label })} />)}
       {unifiedData && <JobPages offset={inspectionOffset} hasMore={unifiedData.recordsHasMore} change={setInspectionOffset} />}
       <InspectionMechanicHistory inspection={inspection} records={recordedInspectors} />
@@ -600,7 +650,17 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     {dialog?.action === 'history' && <JobHistory api={api} pkbId={pkbId} job={dialog.job} onDismiss={() => setDialog(null)} />}
     {dialog?.action === 'photo' && unified && <WorkshopPhoto api={unified} pkbId={pkbId} photoId={dialog.photoId}
       label={dialog.label} onDismiss={() => setDialog(null)} />}
-    {dialog?.action === 'unified_record' && unified && <UnifiedWorkshopForm api={unified} pkbId={pkbId}
+    {dialog?.action === 'unified_record' && unified && planApi && <WorkshopPlanForm api={planApi} pkbId={pkbId}
+      inspection={inspection ?? null} allowInspection={Boolean(context && (status === 'received' || inspecting))}
+      load={loadMechanics} onDismiss={() => setDialog(null)} onRefresh={status === 'received' ? onRefreshPkb : refresh}
+      onSaved={(source) => {
+        if (source === 'inspection' && status === 'received') onRefreshPkb()
+        else {
+          setNotice(source === 'inspection' ? 'Hasil pengecekan disimpan.' : 'Permintaan pelanggan disimpan.')
+          refresh()
+        }
+      }} />}
+    {dialog?.action === 'unified_record' && unified && !planApi && <UnifiedWorkshopForm api={unified} pkbId={pkbId}
       inspection={inspection ?? null} allowInspection={Boolean(context && (status === 'received' || inspecting))}
       load={loadMechanics} onDismiss={() => setDialog(null)} onRefresh={status === 'received' ? onRefreshPkb : refresh}
       onSaved={(source) => {
