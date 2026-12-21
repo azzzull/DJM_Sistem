@@ -14,7 +14,7 @@ import { EmptyState, ErrorState, LoadingState } from '../shared/ui/feedback'
 import { PageHeader } from '../shared/ui/PageHeader'
 import { ButtonLink, Card } from '../shared/ui/primitives'
 import { AppShell } from './AppShell'
-import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections } from './navigation'
+import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections, settingsPath } from './navigation'
 import { pkbStatusSyncEnabled } from '../features/pkb/statusSyncConfig'
 import { cashierEnabled } from '../features/cashier/cashierConfig'
 import type { Section } from './navigation'
@@ -27,6 +27,7 @@ const PkbDetailPage = lazy(() => import('../features/pkb/PkbDetailPage'))
 const MasterDataPage = lazy(() => import('../features/master-data/MasterDataPage').then(({ MasterDataPage }) => ({ default: MasterDataPage })))
 const StockPage = inventoryStockEnabled ? lazy(() => import('../features/inventory-stock/StockPage')) : null
 const CashierPage = cashierEnabled ? lazy(() => import('../features/cashier/CashierPage')) : null
+const SettingsPage = lazy(() => import('../features/settings/SettingsPage'))
 const ProcurementPage = procurementEnabled ? lazy(() => import('../features/procurement/ProcurementPage')) : null
 
 class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -69,12 +70,13 @@ function OperationalRoutes() {
   const stockId = path.startsWith(`${stockPath}/`) ? path.slice(stockPath.length + 1).toLowerCase() : ''
   const stock = StockPage !== null && (path === stockPath || pkbIdPattern.test(stockId))
   const masterData = path === masterPath || path.startsWith(`${masterPath}/`)
+  const settings = path === settingsPath
   const [requestId, stage, ...remaining] = path.startsWith(procurementPath + '/') ? path.slice(procurementPath.length + 1).split('/') : []
   const requestDetail = requestId && pkbIdPattern.test(requestId) && !remaining.length
   const mode = stage === 'revisi' || stage === 'pembelian' || stage === 'penerimaan' ? stage : undefined
   const requestCreate = path === procurementPath + '/baru'
   const procurement = ProcurementPage !== null && (path === procurementPath || requestCreate || (requestDetail && (!stage || mode)))
-  const section = creatingPkb || readingPkb || history ? 'service' : stock ? 'stock' : masterData || procurement ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
+  const section = creatingPkb || readingPkb || history ? 'service' : stock ? 'stock' : masterData || procurement || settings ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
   if (!staff) return <AuthStatus />
 
   const ownerOnly = section === 'approvals' || section === 'reports'
@@ -82,6 +84,7 @@ function OperationalRoutes() {
   const page = history ? <PkbHistoryPage />
     : creatingPkb ? <PkbPage />
     : readingPkb ? <PkbDetailPage id={serviceId} />
+    : settings ? <SettingsPage role={staff.role} name={staff.full_name} />
     : masterData ? <MasterDataPage path={path} />
     : stock ? <StockPage path={stockPath} id={stockId || undefined} />
     : procurement ? <ProcurementPage id={requestDetail ? requestId : undefined} mode={requestCreate ? 'baru' : mode} />

@@ -8,6 +8,7 @@ export const pkbIdPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 export const masterPath = '/lainnya/master-data'
 export const sparepartMasterPath = `${masterPath}/sparepart`
 export const procurementPath = '/pengadaan'
+export const settingsPath = '/lainnya/pengaturan'
 
 export const sections = {
   home: { path: '/', label: 'Beranda', icon: House },

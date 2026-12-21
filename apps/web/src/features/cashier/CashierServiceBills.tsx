@@ -15,7 +15,8 @@ import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { cashierError, methodLabel, paymentMethods } from './cashierApi'
 import type { CashierApi, CashierPkbSummary, PaymentMethod, PkbCashier } from './cashierApi'
-import { receiptDocument } from './cashierDocument'
+import { invoiceDocument, invoiceNumber, receiptDocument } from './cashierDocument'
+import { CheckoutPanel } from './Checkout'
 import { money, signedCents } from './money'
 import { PrintButton } from './PrintButton'
 
@@ -64,13 +65,11 @@ export function ServiceBillList({ api, query, onOpen }: { api: CashierApi; query
   </>
 }
 
-function PaymentDialog({ api, pkb, onDismiss, onSaved }: {
-  api: CashierApi; pkb: PkbCashier; onDismiss: () => void; onSaved: (receiptNumber: string | null) => void
+function RefundDialog({ api, pkb, onDismiss, onSaved }: {
+  api: CashierApi; pkb: PkbCashier; onDismiss: () => void; onSaved: () => void
 }) {
-  const balance = pkb.balance === null ? null : signedCents(pkb.balance)
   const paid = signedCents(pkb.net_paid)
-  const [kind, setKind] = useState<'payment' | 'refund'>('payment')
-  const [amount, setAmount] = useState(balance !== null && balance > 0n ? centsValue(balance) : '')
+  const [amount, setAmount] = useState('')
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [reference, setReference] = useState('')
   const [note, setNote] = useState('')
@@ -81,34 +80,27 @@ function PaymentDialog({ api, pkb, onDismiss, onSaved }: {
   const submit = () => {
     const cents = rupiahInputCents(amount)
     if (cents === null || cents <= 0n) { setError('Isi nominal lebih dari Rp. 0.'); return }
-    if (kind === 'payment' && balance !== null && cents > balance) { setError(`Nominal melebihi sisa tagihan ${formatRupiahCents(balance)}.`); return }
-    if (kind === 'refund' && cents > paid) { setError(`Pengembalian maksimal ${formatRupiahCents(paid)}.`); return }
-    void command.execute((signal) => api.recordPayment(pkb.pkb_id, key, { kind, amount: centsValue(cents), method,
-      reference: reference.trim() || null, note: note.trim() || null }, signal),
-    (result) => onSaved(result.receiptNumber), (failure) => setError(cashierError(failure)))
+    if (cents > paid) { setError(`Pengembalian maksimal ${formatRupiahCents(paid)}.`); return }
+    if (note.trim().length < 3) { setError('Isi alasan pengembalian.'); return }
+    void command.execute((signal) => api.recordPayment(pkb.pkb_id, key, { kind: 'refund', amount: centsValue(cents), method,
+      reference: reference.trim() || null, note: note.trim() }, signal), onSaved, (failure) => setError(cashierError(failure)))
   }
-  return <DialogShell open layout="popup" title={kind === 'payment' ? 'Terima Pembayaran' : 'Kembalikan Dana'}
-    description={`${pkb.order_number} · ${pkb.customer}`} onDismiss={onDismiss} allowClose={() => !command.pending}
+  return <DialogShell open layout="popup" title="Kembalikan Dana" description={`${pkb.order_number} · sudah dibayar ${formatRupiahCents(paid)}`}
+    onDismiss={onDismiss} allowClose={() => !command.pending}
     footer={<>
       <Button variant="ghost" disabled={command.pending} onClick={onDismiss}>Batal</Button>
-      <Button disabled={command.pending} onClick={submit}>{command.pending ? 'Menyimpan…' : 'Simpan'}</Button>
+      <Button disabled={command.pending} onClick={submit}>{command.pending ? 'Menyimpan…' : 'Simpan Pengembalian'}</Button>
     </>}>
     <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
-      <legend className="sr-only">Rincian pembayaran</legend>
-      {paid > 0n && <FormField label="Jenis">
-        {(props) => <SelectField {...props} value={kind} onValueChange={edit((value: string) => setKind(value as 'payment' | 'refund'))}
-          options={[{ value: 'payment', label: 'Pembayaran / uang muka' }, { value: 'refund', label: 'Pengembalian dana' }]} />}
-      </FormField>}
-      <FormField label="Nominal" required hint={balance === null ? 'Tagihan belum di-ACC Owner: dicatat sebagai uang muka.' : `Sisa tagihan ${formatRupiahCents(balance)}`}>
-        {(props) => <RupiahInput {...props} value={amount} onValueChange={edit(setAmount)} />}
-      </FormField>
+      <legend className="sr-only">Rincian pengembalian dana</legend>
+      <FormField label="Nominal" required>{(props) => <RupiahInput {...props} value={amount} onValueChange={edit(setAmount)} />}</FormField>
       <FormField label="Metode">
         {(props) => <SelectField {...props} value={method} onValueChange={edit((value: string) => setMethod(value as PaymentMethod))} options={paymentMethods} />}
       </FormField>
-      {method !== 'cash' && <FormField label="Referensi" hint="Nomor transaksi atau nama bank (opsional).">
+      {method !== 'cash' && <FormField label="Referensi">
         {(props) => <Input {...props} value={reference} maxLength={80} onChange={(event) => edit(setReference)(event.target.value)} />}
       </FormField>}
-      <FormField label="Catatan">
+      <FormField label="Alasan" required>
         {(props) => <Input {...props} value={note} maxLength={500} onChange={(event) => edit(setNote)(event.target.value)} />}
       </FormField>
     </fieldset>
@@ -141,7 +133,20 @@ function ReleaseDialog({ api, pkb, asked, receipt, onDismiss, onSaved }: {
   </DialogShell>
 }
 
-type Dialog = { kind: 'pay' } | { kind: 'release'; asked: boolean; receipt: string | null } | null
+type Dialog = { kind: 'refund' } | { kind: 'release'; asked: boolean; receipt: string | null } | null
+
+function ServicePayment({ api, pkb, onSaved }: { api: CashierApi; pkb: PkbCashier; onSaved: (receipt: string | null, change: bigint) => void }) {
+  const balance = pkb.balance === null ? null : signedCents(pkb.balance)
+  const [key, setKey] = useState(() => crypto.randomUUID())
+  const [error, setError] = useState('')
+  const command = useCommand()
+  return <CheckoutPanel key={pkb.net_paid} due={balance} withNote pending={command.pending} error={error}
+    onChange={() => { setKey(crypto.randomUUID()); setError('') }}
+    onPay={(payment) => void command.execute((signal) => api.recordPayment(pkb.pkb_id, key, { kind: 'payment', amount: centsValue(payment.amount),
+      method: payment.method, reference: payment.reference, note: payment.note }, signal),
+    (result) => { setKey(crypto.randomUUID()); onSaved(result.receiptNumber, payment.tendered !== null ? payment.tendered - payment.amount : 0n) },
+    (failure) => setError(cashierError(failure)))} />
+}
 
 export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: string; onBack: () => void }) {
   const [revision, setRevision] = useState(0)
@@ -158,55 +163,75 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
   if (result.status === 'error') return <>{back}<ErrorState title="Tagihan gagal dimuat" description={result.description} onRetry={retry} /></>
   const pkb = result.data
   const balance = pkb.balance === null ? null : signedCents(pkb.balance)
+  const paid = signedCents(pkb.net_paid)
   const settledWithoutReceipt = !pkb.receipt && balance === 0n
   const paper = pkb.receipt?.bill ?? pkb.bill
   const header = { number: pkb.order_number, plate: pkb.plate, vehicle: pkb.vehicle }
+  const invoiceReady = pkb.bill?.status === 'approved'
   return <div className="grid min-w-0 gap-4">
     <div>{back}</div>
-    <Card className="grid min-w-0 gap-3 p-4">
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0"><h2 className="font-bold">{pkb.order_number}</h2>
-          <p className="subheading wrap-anywhere">{pkb.customer}{pkb.plate && ` · ${pkb.plate}`}{pkb.vehicle && ` · ${pkb.vehicle}`}</p></div>
-        <StatusBadge tone={pkbStatusTone(pkb.status)}>{pkbStatusLabels[pkb.status]}</StatusBadge>
+    <Card className="checkout-header">
+      <div className="min-w-0">
+        <p className="eyebrow">Tagihan servis</p>
+        <h2 className="text-lg font-bold">{pkb.order_number}</h2>
+        <p className="subheading wrap-anywhere">{pkb.customer}{pkb.plate && ` · ${pkb.plate}`}{pkb.vehicle && ` · ${pkb.vehicle}`}</p>
       </div>
+      <StatusBadge tone={pkbStatusTone(pkb.status)}>{pkbStatusLabels[pkb.status]}</StatusBadge>
       <dl className="cashier-summary">
         <div><dt>Total tagihan</dt><dd>{pkb.bill ? money(pkb.bill.grand_total) : '—'}</dd></div>
         <div><dt>Sudah dibayar</dt><dd>{money(pkb.net_paid)}</dd></div>
         <div><dt>Sisa</dt><dd>{balance === null ? 'Menunggu ACC tagihan' : formatRupiahCents(balance)}</dd></div>
       </dl>
-      {pkb.receipt && <p className="field-hint">Kwitansi <strong>{pkb.receipt.number}</strong> · {formatWorkshopTimestamp(pkb.receipt.issued_at)}{pkb.receipt.issued_by && ` · ${pkb.receipt.issued_by}`}</p>}
-      {notice && <p role="status" className="field-hint wrap-anywhere">{notice}</p>}
-      {issueError && <p role="alert" className="field-error wrap-anywhere">{issueError}</p>}
-      <div className="flex flex-wrap gap-2">
-        {pkb.can_pay && !settledWithoutReceipt && <Button onClick={() => { setNotice(''); setDialog({ kind: 'pay' }) }}>Terima Pembayaran</Button>}
-        {pkb.can_pay && settledWithoutReceipt && <Button disabled={issue.pending} onClick={() => void issue.execute(
-          (signal) => api.issueReceipt(pkb.pkb_id, issueKey, signal),
-          (number) => { setNotice(`Kwitansi ${number} terbit.`); setIssueError(''); setDialog({ kind: 'release', asked: true, receipt: number }); reload() },
-          (failure) => setIssueError(cashierError(failure)))}>Terbitkan Kwitansi</Button>}
-        {pkb.can_release && <Button variant={pkb.can_pay ? 'light' : 'primary'} onClick={() => setDialog({ kind: 'release', asked: false, receipt: null })}>Serah Terima Kendaraan</Button>}
+      <div className="checkout-docs">
+        {invoiceReady && <PrintButton label="Cetak Invoice" build={() => invoiceDocument(pkb)} />}
         {pkb.receipt && <PrintButton label="Cetak Kwitansi" build={() => receiptDocument(pkb)} />}
         <ButtonLink variant="ghost" to={`/servis/${pkb.pkb_id}`}>Buka PKB</ButtonLink>
       </div>
     </Card>
-    {paper ? <BillPaper pkb={header} lines={paper.lines} totals={billTotals(paper)}
-      title={pkb.receipt ? `Kwitansi ${pkb.receipt.number}` : paper.status === 'approved' ? 'Tagihan' : 'Tagihan (menunggu ACC Owner)'} />
-      : <Card className="p-4"><EmptyState title="Tagihan aktual belum dibuat" description="Uang muka tetap dapat dicatat sejak PKB dibuat." /></Card>}
-    <Card className="grid min-w-0 gap-2 p-4">
-      <h3 className="font-bold">Riwayat pembayaran</h3>
-      {!pkb.payments.length ? <p className="field-hint">Belum ada pembayaran.</p>
-        : <ul className="cashier-payments" aria-label="Riwayat pembayaran">{pkb.payments.map((payment) =>
-          <li key={payment.id}>
-            <span className="min-w-0 wrap-anywhere"><strong>{payment.kind === 'refund' ? 'Pengembalian' : 'Pembayaran'}</strong> · {methodLabel(payment.method)}
-              {payment.reference && ` · ${payment.reference}`}
-              <span className="field-hint block">{formatWorkshopTimestamp(payment.received_at)}{payment.received_by && ` · ${payment.received_by}`}{payment.note && ` · ${payment.note}`}</span></span>
-            <span className="text-end font-semibold">{payment.kind === 'refund' ? '− ' : ''}{money(payment.amount)}</span>
-          </li>)}</ul>}
-    </Card>
-    {dialog?.kind === 'pay' && <PaymentDialog api={api} pkb={pkb} onDismiss={() => setDialog(null)} onSaved={(receipt) => {
-      setNotice(receipt ? `Pembayaran tersimpan. Kwitansi ${receipt} terbit.` : 'Pembayaran tersimpan.')
-      setDialog(receipt ? { kind: 'release', asked: true, receipt } : null)
-      reload()
-    }} />}
+    {notice && <p role="status" className="cashier-alert wrap-anywhere">{notice}</p>}
+    <div className="checkout">
+      <aside className="checkout-side">
+        {pkb.can_pay && !settledWithoutReceipt
+          ? <ServicePayment api={api} pkb={pkb} onSaved={(receipt, change) => {
+            const changeText = change > 0n ? ` Kembalian ${formatRupiahCents(change)}.` : ''
+            setNotice((receipt ? `Pembayaran tersimpan. Kwitansi ${receipt} terbit.` : 'Pembayaran tersimpan.') + changeText)
+            if (receipt) setDialog({ kind: 'release', asked: true, receipt })
+            reload()
+          }} />
+          : <section className="checkout-panel" aria-label="Status pembayaran">
+            <div className="checkout-due checkout-due--done"><span>{pkb.receipt ? 'Lunas' : 'Pembayaran'}</span>
+              <strong>{pkb.receipt ? pkb.receipt.number : money(pkb.net_paid)}</strong></div>
+            {pkb.receipt && <p className="field-hint">Kwitansi terbit {formatWorkshopTimestamp(pkb.receipt.issued_at)}{pkb.receipt.issued_by && ` · ${pkb.receipt.issued_by}`}.</p>}
+            {settledWithoutReceipt && pkb.can_pay && <Button className="checkout-pay" disabled={issue.pending} onClick={() => void issue.execute(
+              (signal) => api.issueReceipt(pkb.pkb_id, issueKey, signal),
+              (number) => { setNotice(`Kwitansi ${number} terbit.`); setIssueError(''); setDialog({ kind: 'release', asked: true, receipt: number }); reload() },
+              (failure) => setIssueError(cashierError(failure)))}>Terbitkan Kwitansi</Button>}
+            {issueError && <p role="alert" className="field-error wrap-anywhere">{issueError}</p>}
+          </section>}
+        {(pkb.can_release || (paid > 0n && pkb.can_pay)) && <div className="checkout-extra">
+          {pkb.can_release && <Button variant="light" onClick={() => setDialog({ kind: 'release', asked: false, receipt: null })}>Serah Terima Kendaraan</Button>}
+          {paid > 0n && pkb.can_pay && <Button variant="ghost" onClick={() => { setNotice(''); setDialog({ kind: 'refund' }) }}>Kembalikan Dana</Button>}
+        </div>}
+      </aside>
+      <div className="checkout-main">
+        {paper ? <BillPaper pkb={header} lines={paper.lines} totals={billTotals(paper)}
+          title={pkb.receipt ? `Kwitansi ${pkb.receipt.number}` : paper.status === 'approved' ? `Invoice ${invoiceNumber(pkb.order_number, paper.version)}` : 'Tagihan (menunggu ACC Owner)'} />
+          : <Card className="p-4"><EmptyState title="Tagihan aktual belum dibuat" description="Uang muka tetap dapat dicatat sejak PKB dibuat." /></Card>}
+        <Card className="grid min-w-0 gap-2 p-4">
+          <h3 className="font-bold">Riwayat pembayaran</h3>
+          {!pkb.payments.length ? <p className="field-hint">Belum ada pembayaran.</p>
+            : <ul className="cashier-payments" aria-label="Riwayat pembayaran">{pkb.payments.map((payment) =>
+              <li key={payment.id}>
+                <span className="min-w-0 wrap-anywhere"><strong>{payment.kind === 'refund' ? 'Pengembalian' : 'Pembayaran'}</strong> · {methodLabel(payment.method)}
+                  {payment.reference && ` · ${payment.reference}`}
+                  <span className="field-hint block">{formatWorkshopTimestamp(payment.received_at)}{payment.received_by && ` · ${payment.received_by}`}{payment.note && ` · ${payment.note}`}</span></span>
+                <span className="text-end font-semibold">{payment.kind === 'refund' ? '− ' : ''}{money(payment.amount)}</span>
+              </li>)}</ul>}
+        </Card>
+      </div>
+    </div>
+    {dialog?.kind === 'refund' && <RefundDialog api={api} pkb={pkb} onDismiss={() => setDialog(null)}
+      onSaved={() => { setNotice('Pengembalian dana tersimpan.'); setDialog(null); reload() }} />}
     {dialog?.kind === 'release' && <ReleaseDialog api={api} pkb={pkb} asked={dialog.asked} receipt={dialog.receipt}
       onDismiss={() => { if (dialog.asked) setNotice('Kendaraan menunggu diambil. Gunakan Serah Terima Kendaraan saat pelanggan datang.'); setDialog(null) }}
       onSaved={() => { setNotice('Kendaraan diserahkan. PKB selesai dan masuk riwayat servis.'); setDialog(null); reload() }} />}

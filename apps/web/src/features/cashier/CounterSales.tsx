@@ -1,6 +1,6 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
-import { formatRupiahCents, rupiahInputCents } from '../../shared/rupiah'
+import { formatRupiahCents } from '../../shared/rupiah'
 import { SearchableCombobox } from '../../shared/ui/Combobox'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
@@ -8,19 +8,18 @@ import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Pagination, ResponsiveDataList } from '../../shared/ui/management'
 import type { DataColumn } from '../../shared/ui/management'
 import { Button, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
-import { RupiahInput } from '../../shared/ui/RupiahInput'
-import { SelectField } from '../../shared/ui/SelectField'
 import { DiscountFields, useDiscountDraft } from '../pkb/DiscountEditor'
 import type { EditorLine } from '../pkb/DiscountEditor'
 import { centsValue, toCents } from '../pkb/discountMath'
 import { quantityText } from '../pkb/PkbEstimationForms'
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
-import { cashierError, methodLabel, paymentMethods } from './cashierApi'
-import type { CashierApi, CounterSale, PaymentMethod, SalePart, SaleStatus, SaleSummary } from './cashierApi'
+import { cashierError, methodLabel } from './cashierApi'
+import type { CashierApi, CounterSale, SalePart, SaleStatus, SaleSummary } from './cashierApi'
 import { saleDocument } from './cashierDocument'
 import { money } from './money'
 import { PrintButton } from './PrintButton'
+import { CheckoutPanel } from './Checkout'
 
 const pageSize = 20
 const maxOffset = 2147483620
@@ -206,47 +205,22 @@ function DecideDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale
   </DialogShell>
 }
 
-function PaySaleDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale: CounterSale; onDismiss: () => void; onSaved: (message: string) => void }) {
+function SalePayment({ api, sale, onSaved }: { api: CashierApi; sale: CounterSale; onSaved: (message: string) => void }) {
   const total = toCents(sale.grand_total)
-  const [method, setMethod] = useState<PaymentMethod>('cash')
-  const [tendered, setTendered] = useState(centsValue(total))
-  const [reference, setReference] = useState('')
-  const [error, setError] = useState('')
   const [key, setKey] = useState(() => crypto.randomUUID())
+  const [error, setError] = useState('')
   const command = useCommand()
-  const cash = rupiahInputCents(tendered)
-  const submit = () => {
-    if (method === 'cash' && (cash === null || cash < total)) { setError('Uang diterima kurang dari total.'); return }
-    void command.execute((signal) => api.paySale(sale.id, key, method, method === 'cash' ? null : reference.trim() || null,
-      method === 'cash' && cash !== null ? centsValue(cash) : null, signal),
-    (number) => onSaved(`Nota ${number} lunas.${method === 'cash' && cash !== null && cash > total ? ` Kembalian ${formatRupiahCents(cash - total)}.` : ''}`),
-    (failure) => setError(cashierError(failure)))
-  }
-  return <DialogShell open layout="popup" title="Pembayaran Nota" description={`Total ${money(sale.grand_total)} · harus lunas`}
-    onDismiss={onDismiss} allowClose={() => !command.pending}
-    footer={<>
-      <Button variant="ghost" disabled={command.pending} onClick={onDismiss}>Batal</Button>
-      <Button disabled={command.pending} onClick={submit}>{command.pending ? 'Menyimpan…' : 'Simpan Pembayaran'}</Button>
-    </>}>
-    <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
-      <legend className="sr-only">Rincian pembayaran nota</legend>
-      <FormField label="Metode">
-        {(props) => <SelectField {...props} value={method} options={paymentMethods}
-          onValueChange={(value) => { setMethod(value as PaymentMethod); setKey(crypto.randomUUID()); setError('') }} />}
-      </FormField>
-      {method === 'cash' ? <FormField label="Uang diterima" hint={cash !== null && cash >= total ? `Kembalian ${formatRupiahCents(cash - total)}` : undefined}>
-        {(props) => <RupiahInput {...props} value={tendered} onValueChange={(value) => { setTendered(value); setKey(crypto.randomUUID()); setError('') }} />}
-      </FormField> : <FormField label="Referensi" hint="Nomor transaksi atau nama bank (opsional).">
-        {(props) => <Input {...props} value={reference} maxLength={80} onChange={(event) => { setReference(event.target.value); setKey(crypto.randomUUID()) }} />}
-      </FormField>}
-    </fieldset>
-    {error && <p role="alert" className="field-error mt-3 wrap-anywhere">{error}</p>}
-  </DialogShell>
+  return <CheckoutPanel due={total} requireFull pending={command.pending} error={error}
+    onChange={() => { setKey(crypto.randomUUID()); setError('') }}
+    onPay={(payment) => void command.execute((signal) => api.paySale(sale.id, key, payment.method, payment.reference,
+      payment.tendered !== null ? centsValue(payment.tendered) : null, signal),
+    (number) => onSaved(`Nota ${number} lunas.${payment.tendered !== null && payment.tendered > total ? ` Kembalian ${formatRupiahCents(payment.tendered - total)}.` : ''}`),
+    (failure) => setError(cashierError(failure)))} />
 }
 
 export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: CashierApi; id: string; onBack: () => void; onChanged: () => void }) {
   const [revision, setRevision] = useState(0)
-  const [dialog, setDialog] = useState<'decide' | 'pay' | null>(null)
+  const [dialog, setDialog] = useState<'decide' | null>(null)
   const [notice, setNotice] = useState('')
   const read = useCallback((signal: AbortSignal) => api.getSale(id, signal), [api, id])
   const { result, retry } = useRead(read, 0, revision)
@@ -256,14 +230,34 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
   const sale = result.data
   const state = saleStatusText[sale.status]
   const saved = (message: string) => { setNotice(message); setDialog(null); setRevision((value) => value + 1); onChanged() }
+  const sideNeeded = sale.status === 'approved' || sale.status === 'paid' || (sale.status === 'pending' && sale.can_decide)
   return <div className="grid min-w-0 gap-4">
     <div>{back}</div>
-    <Card className="grid min-w-0 gap-3 p-4">
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0"><h2 className="font-bold wrap-anywhere">{sale.sale_number ?? 'Nota penjualan'}</h2>
-          <p className="subheading wrap-anywhere">{sale.buyer_name ?? 'Pembeli umum'}{sale.buyer_phone && ` · ${sale.buyer_phone}`}</p></div>
-        <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
+    <Card className="checkout-header">
+      <div className="min-w-0">
+        <p className="eyebrow">Penjualan langsung</p>
+        <h2 className="text-lg font-bold wrap-anywhere">{sale.sale_number ?? 'Nota penjualan'}</h2>
+        <p className="subheading wrap-anywhere">{sale.buyer_name ?? 'Pembeli umum'}{sale.buyer_phone && ` · ${sale.buyer_phone}`}</p>
       </div>
+      <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
+      {sale.status === 'paid' && <div className="checkout-docs"><PrintButton label="Cetak Nota" build={() => saleDocument(sale)} /></div>}
+    </Card>
+    {notice && <p role="status" className="cashier-alert wrap-anywhere">{notice}</p>}
+    <div className={sideNeeded ? 'checkout' : 'grid min-w-0 gap-4'}>
+      {sideNeeded && <aside className="checkout-side">
+        {sale.status === 'approved' && <SalePayment api={api} sale={sale} onSaved={saved} />}
+        {sale.status === 'pending' && sale.can_decide && <section className="checkout-panel" aria-label="Keputusan Owner">
+          <div className="checkout-due"><span>Total sebelum diskon</span><strong>{money(sale.subtotal)}</strong></div>
+          <p className="field-hint">Setujui untuk mengeluarkan stok dan memberi diskon, atau tolak nota ini.</p>
+          <Button className="checkout-pay" onClick={() => { setNotice(''); setDialog('decide') }}>Setujui / Tolak</Button>
+        </section>}
+        {sale.status === 'paid' && <section className="checkout-panel" aria-label="Status pembayaran">
+          <div className="checkout-due checkout-due--done"><span>Lunas</span><strong>{money(sale.grand_total)}</strong></div>
+          {sale.paid_at && sale.payment_method && <p className="field-hint">{formatWorkshopTimestamp(sale.paid_at)} · {methodLabel(sale.payment_method)}
+            {sale.cash_tendered && ` · diterima ${money(sale.cash_tendered)}`}{sale.change && ` · kembalian ${money(sale.change)}`}</p>}
+        </section>}
+      </aside>}
+      <Card className="checkout-main grid min-w-0 gap-3 p-4">
       <ul className="cashier-payments" aria-label="Barang di nota">
         {sale.lines.map((line) => <li key={line.line_no}>
           <span className="min-w-0 wrap-anywhere">{line.label}
@@ -289,15 +283,9 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
           <dd>{formatWorkshopTimestamp(sale.paid_at)} · {methodLabel(sale.payment_method)}{sale.payment_reference && ` · ${sale.payment_reference}`}
             {sale.cash_tendered && ` · diterima ${money(sale.cash_tendered)}`}{sale.change && ` · kembalian ${money(sale.change)}`}</dd></div>}
       </dl>
-      {notice && <p role="status" className="field-hint wrap-anywhere">{notice}</p>}
       {sale.status === 'pending' && !sale.can_decide && <p className="field-hint">Menunggu persetujuan Owner.</p>}
-      <div className="flex flex-wrap gap-2">
-        {sale.status === 'pending' && sale.can_decide && <Button onClick={() => { setNotice(''); setDialog('decide') }}>Setujui / Tolak</Button>}
-        {sale.status === 'approved' && <Button onClick={() => { setNotice(''); setDialog('pay') }}>Terima Pembayaran</Button>}
-        {sale.status === 'paid' && <PrintButton label="Cetak Nota" build={() => saleDocument(sale)} />}
-      </div>
-    </Card>
+      </Card>
+    </div>
     {dialog === 'decide' && <DecideDialog api={api} sale={sale} onDismiss={() => setDialog(null)} onSaved={saved} />}
-    {dialog === 'pay' && <PaySaleDialog api={api} sale={sale} onDismiss={() => setDialog(null)} onSaved={saved} />}
   </div>
 }

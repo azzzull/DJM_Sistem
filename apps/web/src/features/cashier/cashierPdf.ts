@@ -99,6 +99,7 @@ export function cashierPdf(doc: CashierDocument, logo: ArrayBuffer) {
   pdf.setFont('helvetica', 'normal').setFontSize(9)
   for (const [label, value] of doc.payments) {
     const text: string[] = pdf.splitTextToSize(latin(label), right - margin - 42)
+    pdf.setFont('helvetica', label === 'Sisa tagihan' ? 'bold' : 'normal')
     pdf.text(text, margin, y)
     pdf.text(money(value), right - 1, y, { align: 'right' })
     y += text.length * 4.4 + 0.6

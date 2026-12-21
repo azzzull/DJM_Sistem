@@ -1,6 +1,6 @@
 import { ArrowRight, Bell, FileText, Settings, Truck, Users } from 'lucide-react'
 import { Link } from 'react-router'
-import { masterPath, procurementPath, sections } from '../../app/navigation'
+import { masterPath, procurementPath, sections, settingsPath } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card, StatusBadge } from '../../shared/ui/primitives'
@@ -10,7 +10,6 @@ const supportingModules = [
   { label: 'Pengingat Ganti Oli', description: 'Tindak lanjut pelanggan', icon: Bell },
   { label: 'Pembelian & Jasa Luar', description: 'Part dan jasa bengkel rekanan', icon: Truck },
   { label: 'Dokumen Bengkel', description: 'PKB, kwitansi, nota, dan surat titipan', icon: FileText },
-  { label: 'Pengaturan', description: 'Hak akses dan preferensi aplikasi', icon: Settings },
 ]
 
 export function MorePage({ role }: { role: Role }) {
@@ -53,6 +52,13 @@ export function MorePage({ role }: { role: Role }) {
               </div>
             </li>
           ))}
+          <li>
+            <Link className="menu-row menu-link" to={settingsPath}>
+              <span className="menu-icon"><Settings size={21} aria-hidden="true" /></span>
+              <div className="min-w-0"><strong>Pengaturan</strong><small>Akun dan push notification perangkat ini</small></div>
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </li>
         </ul>
       </Card>
     </>

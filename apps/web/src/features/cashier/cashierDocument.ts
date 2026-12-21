@@ -4,6 +4,7 @@ import { toCents } from '../pkb/discountMath'
 import { quantityText } from '../pkb/PkbEstimationForms'
 import { methodLabel } from './cashierApi'
 import type { CounterSale, PkbCashier } from './cashierApi'
+import type { FinalBill } from '../pkb/pkbEstimationApi'
 
 /** Isi lembar kwitansi/nota yang siap dicetak. Murni (tanpa jsPDF) agar dapat diuji unit. */
 export type CashierDocument = {
@@ -24,33 +25,68 @@ const safeName = (value: string) => value.replace(/[^a-z0-9_-]+/gi, '-')
 
 export { terbilang } from './terbilang'
 
-export function receiptDocument(pkb: PkbCashier): CashierDocument {
-  const receipt = pkb.receipt
-  if (!receipt) throw new Error('Kwitansi belum terbit.')
-  const bill = receipt.bill
+function billParts(bill: FinalBill) {
   const lineDiscount = toCents(bill.line_discount_amount)
   const orderDiscount = toCents(bill.order_discount_amount)
   const percent = bill.discount_type === 'percent' && bill.discount_value ? ` ${Number(bill.discount_value).toLocaleString('id-ID')}%` : ''
   return {
-    title: 'KWITANSI SERVIS',
-    number: receipt.number,
-    fileName: `kwitansi-${safeName(receipt.number)}.pdf`,
-    info: [
-      ['Nomor kwitansi', receipt.number], ['Tanggal', formatWorkshopTimestamp(receipt.issued_at)], ['Nomor PKB', pkb.order_number],
-      ['Pelanggan', pkb.customer], ['Kendaraan', [pkb.vehicle, pkb.plate].filter(Boolean).join(', ') || 'Belum tercatat'],
-    ],
     lines: bill.lines.map((line) => {
       const service = line.kind === 'labor' || line.kind === 'external_service'
       return { label: line.label, detail: service ? 'Jasa' : `${quantityText(line.qty, line.unit ?? '')} × ${formatRupiahCents(toCents(line.price))}`,
         amount: toCents(line.amount), discount: toCents(line.discount ?? line.suggested_discount) }
     }),
     totals: [['Subtotal', toCents(bill.subtotal)], ...(lineDiscount > 0n ? [['Diskon item', -lineDiscount] as [string, bigint]] : []),
-      ...(orderDiscount > 0n ? [[`Diskon${percent}`, -orderDiscount] as [string, bigint]] : [])],
+      ...(orderDiscount > 0n ? [[`Diskon${percent}`, -orderDiscount] as [string, bigint]] : [])] as [string, bigint][],
+  }
+}
+
+const vehicleText = (pkb: PkbCashier) => [pkb.vehicle, pkb.plate].filter(Boolean).join(', ') || 'Belum tercatat'
+const paymentRows = (pkb: PkbCashier) => pkb.payments.map((payment): [string, bigint] => [
+  `${payment.kind === 'refund' ? 'Pengembalian' : 'Pembayaran'} ${methodLabel(payment.method)} · ${formatWorkshopTimestamp(payment.received_at)}`,
+  payment.kind === 'refund' ? -toCents(payment.amount) : toCents(payment.amount)])
+
+/** Nomor invoice mengikuti PKB dan versi tagihan aktual, mis. INV/PKB-2026-00012/1 (tidak memerlukan nomor baru di server). */
+export function invoiceNumber(orderNumber: string, version: number) { return `INV/${orderNumber}/${version}` }
+
+export function invoiceDocument(pkb: PkbCashier): CashierDocument {
+  const bill = pkb.bill
+  if (!bill || bill.status !== 'approved') throw new Error('Tagihan aktual belum disetujui Owner.')
+  const number = invoiceNumber(pkb.order_number, bill.version)
+  const paid = toCents(pkb.net_paid)
+  const grand = toCents(bill.grand_total)
+  return {
+    title: 'INVOICE',
+    number,
+    fileName: `invoice-${safeName(pkb.order_number)}-${bill.version}.pdf`,
+    info: [
+      ['Nomor invoice', number], ['Tanggal', formatWorkshopTimestamp(bill.decided_at ?? bill.submitted_at)], ['Nomor PKB', pkb.order_number],
+      ['Pelanggan', pkb.customer], ['Kendaraan', vehicleText(pkb)],
+    ],
+    ...billParts(bill),
+    grand,
+    grandLabel: 'TOTAL TAGIHAN',
+    payments: [...paymentRows(pkb), ['Sisa tagihan', grand - paid]],
+    note: paid >= grand ? 'Tagihan ini sudah lunas. Kwitansi diterbitkan sebagai bukti pembayaran.'
+      : `Mohon lakukan pembayaran sebesar sisa tagihan. Kwitansi diterbitkan setelah tagihan PKB ${pkb.order_number} lunas.`,
+    signatures: ['Pelanggan', 'Hormat kami'],
+  }
+}
+
+export function receiptDocument(pkb: PkbCashier): CashierDocument {
+  const receipt = pkb.receipt
+  if (!receipt) throw new Error('Kwitansi belum terbit.')
+  return {
+    title: 'KWITANSI SERVIS',
+    number: receipt.number,
+    fileName: `kwitansi-${safeName(receipt.number)}.pdf`,
+    info: [
+      ['Nomor kwitansi', receipt.number], ['Tanggal', formatWorkshopTimestamp(receipt.issued_at)], ['Nomor PKB', pkb.order_number],
+      ['Pelanggan', pkb.customer], ['Kendaraan', vehicleText(pkb)],
+    ],
+    ...billParts(receipt.bill),
     grand: toCents(receipt.total),
     grandLabel: 'TOTAL DIBAYAR',
-    payments: pkb.payments.map((payment) => [
-      `${payment.kind === 'refund' ? 'Pengembalian' : 'Pembayaran'} ${methodLabel(payment.method)} · ${formatWorkshopTimestamp(payment.received_at)}`,
-      payment.kind === 'refund' ? -toCents(payment.amount) : toCents(payment.amount)]),
+    payments: paymentRows(pkb),
     note: `Telah diterima dari ${pkb.customer} untuk pembayaran servis kendaraan sesuai PKB ${pkb.order_number}. Lunas.`,
     signatures: ['Pelanggan', `Kasir${receipt.issued_by ? ` (${receipt.issued_by})` : ''}`],
   }

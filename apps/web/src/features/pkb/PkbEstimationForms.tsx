@@ -15,7 +15,9 @@ import { useInventory } from '../inventory-master/inventoryApi'
 import { variantLabel } from '../inventory-master/sparepartVariant'
 import { useUniversalParts } from '../inventory-master/universalApi'
 import { isPackagedOil, partFitment, workshopPartsEnabled } from '../inventory-master/workshopParts'
-import { quoteOwnerReviewEnabled } from './quoteReviewConfig'
+import { DiscountFields, useDiscountDraft } from './DiscountEditor'
+import type { EditorLine } from './DiscountEditor'
+import { finalBillEnabled, quoteOwnerReviewEnabled } from './quoteReviewConfig'
 import { phaseAEnabled, procurementForPart } from '../procurement/procurementPrefill'
 import { StockQuantityInput, stockAmount, stockMillis } from '../inventory-stock/StockQuantityInput'
 import { tariffLabels, useServicePricelist } from '../service-pricelist/servicePricelistApi'
@@ -134,7 +136,7 @@ type QuoteCollector = (values: FormData) => QuoteDraft
 function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSaved, onTotal, active, tab, query, slot, included }: {
   api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; catalog: QuoteCatalog
   register: (jobId: string, collector: QuoteCollector | null) => void; onSaved: (message: string) => void
-  onTotal?: (jobId: string, total: bigint | null) => void
+  onTotal?: (jobId: string, total: bigint | null, lines: EditorLine[]) => void
   active: boolean; tab: 'service' | 'part' | 'nonstock'; query: string; slot: HTMLElement | null; included: boolean
 }) {
   const term = query.trim().toLocaleLowerCase('id-ID')
@@ -207,7 +209,22 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
   const nonStockTotal = quotedNonStock.reduce((sum, item) => sum + (estimateCents(item.selling_price!) * stockMillis(item.qty) + 500n) / 1000n, 0n)
   const total = ((service === none && parts.length + quotedNonStock.length > 0) || tariff !== null) && lineTotals.every((value) => value !== null)
     ? lineTotals.reduce((sum, value) => sum + (value ?? 0n), (tariff === null ? 0n : estimateCents(tariff)) + nonStockTotal) : null
-  useEffect(() => { onTotal?.(job.id, total) }, [onTotal, job.id, total])
+  // Baris untuk diskon Owner di form; kunci `jobId|jenis|ref` dipetakan ke id baris setelah penawaran terbit.
+  const serviceLabel = catalog[0].find(({ id }) => id === service)?.name ?? 'Jasa'
+  const editorLines: EditorLine[] = [
+    ...(service !== none && tariff !== null ? [{ id: `${job.id}|labor|${service}`, label: serviceLabel, detail: job.description, amount: estimateCents(tariff) }] : []),
+    ...parts.flatMap(({ partId }, index) => {
+      const amount = lineTotals[index]
+      const part = activeParts.find(({ id }) => id === partId)
+      return amount === null || amount === undefined || !part ? [] : [{ id: `${job.id}|part|${partId}`, label: part.name, detail: job.description, amount }]
+    }),
+    ...quotedNonStock.map((item) => ({ id: `${job.id}|non_stock|${item.id}`, label: item.label, detail: job.description,
+      amount: (estimateCents(item.selling_price!) * stockMillis(item.qty) + 500n) / 1000n })),
+  ]
+  const linesKey = editorLines.map(({ id, amount }) => `${id}=${amount}`).join(',')
+  const linesRef = useRef(editorLines)
+  linesRef.current = editorLines
+  useEffect(() => { onTotal?.(job.id, total, linesRef.current) }, [onTotal, job.id, total, linesKey])
   const strictFitment = registeredConfigurationEnabled || Boolean(configApi)
   const fitments = new Map(activeParts.map((part) => [part.id, partFitment(part, scope)]))
   const matching = strictFitment ? activeParts.filter(({ id }) => {
@@ -509,10 +526,18 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
     return ref
   }
   const toggle = (id: string, on: boolean) => setIncluded((current) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next })
-  const onTotal = useCallback((jobId: string, total: bigint | null) => setTotals((current) => current[jobId] === total ? current : { ...current, [jobId]: total }), [])
+  const [jobLines, setJobLines] = useState<Record<string, EditorLine[]>>({})
+  const onTotal = useCallback((jobId: string, total: bigint | null, lines: EditorLine[]) => {
+    setTotals((current) => current[jobId] === total ? current : { ...current, [jobId]: total })
+    setJobLines((current) => ({ ...current, [jobId]: lines }))
+  }, [])
   const collectors = useRef(new Map<string, QuoteCollector>())
   const keys = useRef(new Map<string, string>())
   const saved = useRef(new Set<string>())
+  // Owner menyusun penawaran sendiri: diskon diisi di sini dan penawaran langsung disetujui tanpa tahap ACC Owner.
+  const ownerDirect = useCurrentStaff()?.role === 'owner' && quoteOwnerReviewEnabled
+  const discountLines = list.flatMap((entry) => included.has(entry.id) && !saved.current.has(entry.id) ? jobLines[entry.id] ?? [] : [])
+  const discount = useDiscountDraft(discountLines.reduce((sum, line) => sum + line.amount, 0n), discountLines)
   const issued = useRef(new Map<string, string>())
   const reviewKey = useRef(crypto.randomUUID())
   const message = useRef('')
@@ -522,6 +547,22 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
   }, [])
   const catalogData = catalog.result.status === 'ready' ? catalog.result.data : null
   const multiple = list.length > 1
+  const decideKey = useRef(crypto.randomUUID())
+  /** Petakan kunci baris form ke id baris penawaran yang baru terbit, lalu setujui pengajuan Owner sendiri. */
+  const approveOwn = async (reviewId: string, signal: AbortSignal) => {
+    const fresh = await api.load(context.pkb_id, signal)
+    const estimateIds = new Set(issued.current.values())
+    const ids = new Map<string, string>(fresh.jobs.flatMap((entry) => entry.quotes.filter(({ id }) => estimateIds.has(id))
+      .flatMap((quote) => quote.lines.map((line) => [`${entry.id}|${line.kind}|${line.reference_id}`, line.id] as const))))
+    const payload = discount.payload()
+    const lineDiscounts = payload.lineDiscounts.flatMap(({ line_id, amount }) => {
+      const id = ids.get(line_id)
+      if (!id) throw new Error('Baris penawaran berubah sebelum diskon diterapkan.')
+      return [{ line_id: id, amount }]
+    })
+    await api.decideReview(context.pkb_id, reviewId, decideKey.current, { outcome: 'approved', lineDiscounts,
+      discountType: payload.discountType, discountValue: payload.discountValue, note: null }, signal)
+  }
   const revising = job.quotes.length > 0
 
   return <OperationForm title={revising ? 'Revisi Penawaran' : 'Buat Penawaran'} submit="Catat Penawaran Disampaikan"
@@ -556,6 +597,11 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
             <span className="qb-money">{formatRupiahCents(list.reduce((sum, entry) => included.has(entry.id) && !saved.current.has(entry.id) ? sum + (totals[entry.id] ?? 0n) : sum, 0n))}</span>
           </p>
         </article>
+        {catalogData && ownerDirect && discountLines.length > 0 && <section className="qs-owner" aria-label="Diskon Owner">
+          <h3 className="font-bold">Diskon</h3>
+          <p className="field-hint">Anda menyusun sebagai Owner: penawaran langsung disetujui dan siap dikirim ke pelanggan.</p>
+          <DiscountFields draft={discount} lines={discountLines} name="quote-discount-kind" lineDiscounts={finalBillEnabled} />
+        </section>}
         {catalogData && <>
           <ChannelField value={channel} onChange={setChannel} label="Kanal penyampaian" />
           {!pkbCompletionEnabled && <label className="flex min-h-11 min-w-0 items-center gap-2">
@@ -577,6 +623,7 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
           throw multiple && failure instanceof Error ? new Error(`${entry.description}: ${failure.message}`) : failure
         }
       })
+      if (ownerDirect && discount.result.error) throw new Error(discount.result.error)
       const done: string[] = []
       let failed = ''
       for (const { entry, draft } of drafts) {
@@ -593,8 +640,16 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
       }
       if (quoteOwnerReviewEnabled && issued.current.size) {
         try {
-          await api.submitReview(context.pkb_id, reviewKey.current, [...issued.current.values()], signal)
+          const reviewId = await api.submitReview(context.pkb_id, reviewKey.current, [...issued.current.values()], signal)
           message.current = `Penawaran diajukan ke Owner untuk disetujui${failed ? '. ' + failed : '.'}`
+          if (ownerDirect) {
+            try {
+              await approveOwn(reviewId, signal)
+              message.current = `Penawaran disetujui dan siap dikirim ke pelanggan${failed ? '. ' + failed : '.'}`
+            } catch (failure) {
+              message.current = `Penawaran tersimpan, tetapi persetujuan otomatis gagal: ${estimationError(failure)} Setujui dari bagian Penawaran.`
+            }
+          }
         } catch (failure) {
           message.current = `Penawaran tersimpan tetapi belum diajukan ke Owner: ${estimationError(failure)} Gunakan tombol Ajukan ke Owner.`
         }

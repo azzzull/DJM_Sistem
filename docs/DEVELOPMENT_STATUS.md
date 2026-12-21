@@ -2,6 +2,19 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Kasir profesional, invoice, Pengaturan, dan penawaran Owner · 21 Desember 2026
+
+Tidak ada perubahan database; semua memakai RPC 047/048/051/052/053 yang sudah ada.
+
+- **Pengaturan.** Halaman baru `/lainnya/pengaturan` (menu Lainnya → Pengaturan) memuat sakelar "Push notification di perangkat ini" dan info akun. Panel notifikasi tidak lagi memuat tombol push, hanya tautan "Atur push notification".
+- **Panel notifikasi** kini popover yang menempel di bawah ikon lonceng (Popover API, light dismiss, Esc, fokus kembali ke lonceng), bukan dialog di tengah layar.
+- **Radio seragam.** Semua `input[type=radio]` memakai gaya bersama (lingkaran merah DJM); pilihan jenis diskon tampil sebagai chip.
+- **Kasir.** Detail tagihan servis dan nota langsung memakai tata letak kasir: panel bayar tetap di samping (desktop) / di atas (HP) dengan kotak sisa tagihan, metode Tunai/Transfer/QRIS/Lainnya, uang diterima + nominal cepat (uang pas, pembulatan), kembalian, dan tombol "Bayar Rp. …". Popup pembayaran dihapus; popup tersisa hanya untuk pengembalian dana, keputusan Owner, dan serah terima.
+- **Invoice.** Setelah tagihan aktual di-ACC Owner, "Cetak Invoice" mengunduh PDF A4 bernomor `INV/<nomor PKB>/<versi tagihan>` (tanpa nomor urut database) berisi rincian, diskon, pembayaran, dan sisa tagihan. Tersedia di Kasir dan di bagian Tagihan aktual PKB.
+- **Pelunasan dari PKB.** Tagihan aktual yang disetujui menampilkan "Bayar / Pelunasan di Kasir" yang membuka tagihan itu di Kasir.
+- **Penawaran oleh Owner.** Bila Owner menyusun penawaran, form memuat diskon per item dan diskon total; setelah disimpan, penawaran diajukan lalu langsung disetujui (`djm_decide_pkb_quote_review`) sehingga siap dikirim ke pelanggan tanpa tahap "Menunggu ACC Owner". Bila persetujuan otomatis gagal, pesan meminta Owner menyetujui dari bagian Penawaran (status "Perlu persetujuan Anda"). Backend tetap menegakkan bahwa hanya Owner yang dapat memutuskan.
+- **PASS lokal.** lint, typecheck, 60 unit test, build; e2e `notifications.spec.ts` 3/3 (posisi panel di bawah lonceng, sakelar di Pengaturan), `cashier.spec.ts` 2/2 (uang muka, validasi transfer berlebih, kembalian, unduhan invoice/kwitansi/nota, overflow 320–1440 px), `pkb-quote-review.spec.ts` lulus. `pkb-quote-multi.spec.ts` 0/2 gagal sama seperti sebelum perubahan ini. Alur penawaran Owner dengan diskon belum memiliki e2e khusus. Screenshot diperiksa pada 390 px dan 1280 px.
+
 ## Notifikasi terpusat, push, dan PDF kwitansi/nota · 21 Desember 2026
 
 - **PDF A4.** Tombol "Cetak Kwitansi" (tagihan servis yang sudah lunas) dan "Cetak Nota" (nota langsung lunas) mengunduh PDF A4 berkop DJM: rincian item dan diskon, total, pembayaran, terbilang, dan dua kolom tanda tangan. Nomor telepon kop masih placeholder `letterContact`.

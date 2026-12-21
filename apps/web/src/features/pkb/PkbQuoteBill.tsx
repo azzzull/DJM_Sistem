@@ -121,7 +121,8 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
   const [deferring, setDeferring] = useState<QuotedLine | null>(null)
   const rejectedCount = quoted.flatMap((job) => job.quotes[0]!.lines).filter((line) => line.decision?.outcome === 'rejected').length
   const deferredByLine = new Map(flow.deferred.map((item) => [item.line_id, item]))
-  const status = phaseText[phase]
+  // Owner tidak menunggu dirinya sendiri: pengajuan yang tertunda tampil sebagai tugas persetujuannya.
+  const status = phase === 'owner' && flow.review?.can_decide ? { tone: 'amber' as const, label: 'Perlu persetujuan Anda' } : phaseText[phase]
   const submit = () => {
     if (!flow.api) return
     setError('')

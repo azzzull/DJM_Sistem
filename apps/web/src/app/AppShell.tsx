@@ -9,6 +9,7 @@ import { procurementEnabled } from '../features/procurement/procurementConfig'
 import { notificationsEnabled } from '../features/notifications/notificationsConfig'
 import { useNotificationPolling, useUnreadNotifications } from '../features/notifications/notificationsApi'
 import { NotificationsPanel } from '../features/notifications/NotificationsPanel'
+import { AnchoredPopover } from '../features/notifications/NotificationPopover'
 import { DialogShell } from '../shared/ui/DialogShell'
 import { EmptyState, OfflineNotice } from '../shared/ui/feedback'
 import { AppUpdateNotice } from './AppUpdateNotice'
@@ -61,7 +62,7 @@ function subscribeDesktop(onChange: () => void) {
 
 function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
   desktop: boolean
-  notify: () => void
+  notify: (anchor: HTMLElement) => void
   account: () => void
   name: string
 }) {
@@ -125,11 +126,11 @@ export function BottomNav(props: NavProps) {
   return <nav className="bottom-nav" aria-label="Navigasi utama"><NavItems {...props} /></nav>
 }
 
-function NotificationButton({ onClick }: { onClick: () => void }) {
+function NotificationButton({ onClick }: { onClick: (anchor: HTMLElement) => void }) {
   const unread = useUnreadNotifications()
   const count = notificationsEnabled ? unread : 0
   return <Button className="icon-button" variant="ghost" aria-label={count > 0 ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi'}
-    aria-haspopup="dialog" onClick={onClick}>
+    aria-haspopup="dialog" onClick={(event) => onClick(event.currentTarget)}>
     <Bell size={18} aria-hidden="true" />
     {count > 0 && <span className="notification-dot" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
   </Button>
@@ -139,7 +140,7 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase('id-ID')
 }
 
-function Topbar({ role, section, notify, account }: NavProps & { notify: () => void; account: () => void }) {
+function Topbar({ role, section, notify, account }: NavProps & { notify: (anchor: HTMLElement) => void; account: () => void }) {
   return (
     <header className="topbar">
       <div className="topbar-title">
@@ -160,17 +161,18 @@ function Topbar({ role, section, notify, account }: NavProps & { notify: () => v
   )
 }
 
-function ShellDialogs({ role, staffName, active, dismiss }: {
+function ShellDialogs({ role, staffName, active, anchor, dismiss }: {
   role: Role
   staffName: string
   active: 'notifications' | 'account'
+  anchor: HTMLElement | null
   dismiss: () => void
 }) {
   const { signOut } = useAuth()
   return active === 'notifications' ? (
-    <DialogShell open onDismiss={dismiss} title="Notifikasi" lightDismiss layout={notificationsEnabled ? 'popup' : 'default'}>
+    anchor ? <AnchoredPopover anchor={anchor} label="Notifikasi" onDismiss={dismiss}>
       {notificationsEnabled ? <NotificationsPanel dismiss={dismiss} /> : <EmptyState icon={Bell} title="Notifikasi belum tersedia" />}
-    </DialogShell>
+    </AnchoredPopover> : null
   ) : (
     <DialogShell open onDismiss={dismiss} title="Akun" description={staffName} lightDismiss
       footer={<Button onClick={() => void signOut()}>Keluar</Button>}>
@@ -186,9 +188,18 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
   const isPkb = pathname.replace(/\/+$/, '') === pkbPath
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop)
   const staffName = useCurrentStaff()?.full_name || roleLabels[role]
-  const [overlay, setOverlay] = useState<{ path: string; type: 'notifications' | 'account' } | null>(null)
-  const notify = () => setOverlay({ path: pathname, type: 'notifications' })
+  const [overlay, setOverlay] = useState<{ path: string; type: 'notifications' | 'account'; anchor?: HTMLElement } | null>(null)
+  // Klik lonceng saat panel terbuka: popover sudah tertutup oleh klik-di-luar, jadi jangan dibuka lagi.
+  const closedAt = useRef<{ anchor: HTMLElement; at: number } | null>(null)
+  const notify = (anchor: HTMLElement) => {
+    if (closedAt.current?.anchor === anchor && performance.now() - closedAt.current.at < 400) return
+    setOverlay({ path: pathname, type: 'notifications', anchor })
+  }
   const account = () => setOverlay({ path: pathname, type: 'account' })
+  const dismissOverlay = () => {
+    if (overlay?.anchor) closedAt.current = { anchor: overlay.anchor, at: performance.now() }
+    setOverlay(null)
+  }
   const lastPath = useRef(pathname)
   const scrollRegion = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -281,7 +292,7 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
       </div>
       <BottomNav role={role} section={section} />
       {overlay?.path === pathname && <ShellDialogs key={overlay.type} role={role} staffName={staffName}
-        active={overlay.type} dismiss={() => setOverlay(null)} />}
+        active={overlay.type} anchor={overlay.anchor ?? null} dismiss={dismissOverlay} />}
     </>
   )
 }

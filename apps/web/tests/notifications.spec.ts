@@ -65,7 +65,12 @@ test('Lonceng menampilkan jumlah, membuka halaman terkait, dan menandai dibaca',
   await expect(dialog.getByText('Sari · Rp. 40.000')).toBeVisible()
   await expect(dialog.getByText('Perlu tindakan')).toHaveCount(2)
   await expect(dialog.getByText('Selesai', { exact: true })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: /Aktifkan push/ })).toBeVisible()
+  // Pengaturan push pindah ke halaman Pengaturan; panel hanya menautkannya. Panel menempel di bawah lonceng.
+  await expect(dialog.getByRole('switch')).toHaveCount(0)
+  await expect(dialog.getByRole('link', { name: 'Atur push notification' })).toBeVisible()
+  const [bellBox, panelBox] = [await bell.boundingBox(), await dialog.boundingBox()]
+  expect(panelBox!.y).toBeGreaterThanOrEqual(bellBox!.y + bellBox!.height)
+  expect(panelBox!.y - (bellBox!.y + bellBox!.height)).toBeLessThan(24)
   await noOverflow(page)
   await page.setViewportSize({ width: 390, height: 844 })
 
@@ -92,9 +97,14 @@ test('Push yang belum disiapkan server menampilkan pesan yang jelas', async ({ p
   await page.setViewportSize({ width: 390, height: 844 })
   await login(page, accounts.admin, '/')
   await page.getByRole('button', { name: /^Notifikasi/ }).click()
-  const dialog = page.getByRole('dialog', { name: 'Notifikasi' })
-  await dialog.getByRole('button', { name: /Aktifkan push/ }).click()
-  await expect(dialog.getByRole('alert')).toHaveText(/Aplikasi belum terpasang lengkap|Server push belum siap/)
+  await page.getByRole('dialog', { name: 'Notifikasi' }).getByRole('link', { name: 'Atur push notification' }).click()
+  await expect(page).toHaveURL(/\/lainnya\/pengaturan$/)
+  await expect(page.getByRole('dialog', { name: 'Notifikasi' })).toHaveCount(0)
+  const toggle = page.getByRole('switch', { name: 'Push notification di perangkat ini' })
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await toggle.click()
+  await expect(page.getByRole('alert')).toHaveText(/Aplikasi belum terpasang lengkap|Server push belum siap/)
+  await noOverflow(page)
 })
 
 test('Persetujuan Owner menampilkan penawaran, nota, dan sparepart yang menunggu dengan tautan ke halamannya', async ({ page, context }) => {

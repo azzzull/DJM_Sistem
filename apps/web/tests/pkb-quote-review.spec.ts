@@ -84,7 +84,7 @@ for (const role of ['admin', 'owner'] as const) {
     const status = page.getByRole('list', { name: 'Status penawaran' })
     await expect(status.getByRole('listitem').nth(1)).toHaveAttribute('aria-current', 'step')
     await expect(page.getByRole('article', { name: 'Lembar penawaran' })).toContainText('Rp. 100.000')
-    await expect(page.getByText('Menunggu ACC Owner').first()).toBeVisible()
+    await expect(page.getByText(role === 'owner' ? 'Perlu persetujuan Anda' : 'Menunggu ACC Owner').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Pelanggan Menyetujui Penawaran' })).toHaveCount(0)
     if (role === 'admin') {
       await expect(page.getByRole('region', { name: 'Persetujuan Owner' })).toHaveCount(0)

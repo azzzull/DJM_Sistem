@@ -2,7 +2,10 @@ import { useCallback, useState } from 'react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
-import { Button, Input, StatusBadge } from '../../shared/ui/primitives'
+import { Button, ButtonLink, Input, StatusBadge } from '../../shared/ui/primitives'
+import { useCashierApi } from '../cashier/cashierApi'
+import { invoiceDocument, invoiceNumber } from '../cashier/cashierDocument'
+import { PrintButton } from '../cashier/PrintButton'
 import { DiscountFields, useDiscountDraft } from './DiscountEditor'
 import type { EditorLine } from './DiscountEditor'
 import { toCents } from './discountMath'
@@ -99,6 +102,16 @@ function OwnerBillDecision({ flow, pkbId, bill, onSaved }: { flow: EstimationFlo
   </section>
 }
 
+/** Tagihan sudah di-ACC: cetak invoice dan lanjut pelunasan di halaman Kasir. */
+function BillActions({ pkbId }: { pkbId: string }) {
+  const cashier = useCashierApi()
+  if (!cashier) return null
+  return <div className="flex flex-wrap items-start gap-2">
+    <ButtonLink to={`/kasir?tab=servis&id=${pkbId}`}>Bayar / Pelunasan di Kasir</ButtonLink>
+    <PrintButton label="Cetak Invoice" build={async (signal) => invoiceDocument(await cashier.getPkb(pkbId, signal))} />
+  </div>
+}
+
 /** Tagihan aktual (048): item disetujui × pemakaian nyata, diajukan ke Owner setelah semua pekerjaan selesai. */
 export function FinalBillSection({ pkb, flow, revision }: { pkb: PkbDetail; flow: EstimationFlow; revision: number }) {
   const [localRevision, setLocalRevision] = useState(0)
@@ -141,8 +154,9 @@ export function FinalBillSection({ pkb, flow, revision }: { pkb: PkbDetail; flow
       : <p className="field-hint">Diajukan {latest.submitted_by ? latest.submitted_by + ' · ' : ''}{formatWorkshopTimestamp(latest.submitted_at)}.
         Menunggu Owner menyetujui dan menetapkan diskon akhir.</p>)}
     {latest?.status === 'approved' && <p className="field-hint">Disetujui {latest.decided_by ?? 'Owner'}
-      {latest.decided_at ? ' · ' + formatWorkshopTimestamp(latest.decided_at) : ''}. Kirim tagihan ke pelanggan.
-      Penomoran kwitansi dan pembayaran belum tersedia di DJM.</p>}
+      {latest.decided_at ? ' · ' + formatWorkshopTimestamp(latest.decided_at) : ''}. Invoice {invoiceNumber(pkb.number, latest.version)} siap
+      dikirim ke pelanggan.</p>}
+    {latest?.status === 'approved' && <BillActions pkbId={pkb.id} />}
     {canSubmit && <div className="grid gap-2">
       <Button className="justify-self-start" disabled={command.pending} onClick={submit}>
         {command.pending ? 'Mengajukan…' : latest ? `Ajukan Ulang ke Owner (v${latest.version + 1})` : 'Ajukan Tagihan ke Owner'}</Button>
