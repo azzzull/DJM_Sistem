@@ -85,12 +85,13 @@ test('Uang muka lalu pelunasan menerbitkan kwitansi dan menanyakan serah terima'
   await noOverflow(page)
 })
 
-test('Nota langsung: Admin mengajukan, Owner ACC, lalu dibayar tunai dengan kembalian', async ({ page, context }) => {
+test('Nota langsung: Admin mengajukan, Owner ACC dengan diskon, lalu dibayar tunai dengan kembalian', async ({ page, context }) => {
   const part = { id: id(40), sku: 'BSI-01', name: 'Busi Iridium', brand: 'Merek Uji', part_number: null, unit: 'pcs', price: '25000.00', stock: '5.000' }
   const sale = { id: id(41), status: 'pending', sale_number: null as string | null, buyer_name: 'Andi', buyer_phone: '08123456789', note: null,
-    subtotal: '50000.00', created_at: at, created_by: 'Admin Uji', decided_at: null as string | null, decided_by: null as string | null, decision_note: null,
+    subtotal: '50000.00', line_discount_amount: '0.00', discount_type: null as string | null, discount_value: null as string | null,
+    order_discount_amount: '0.00', grand_total: '50000.00', created_at: at, created_by: 'Admin Uji', decided_at: null as string | null, decided_by: null as string | null, decision_note: null,
     payment_method: null as string | null, payment_reference: null, cash_tendered: null as string | null, change: null as string | null, paid_at: null as string | null, paid_by: null,
-    lines: [{ line_no: 1, sparepart_id: part.id, sku: part.sku, label: part.name, unit: 'pcs', qty: '2.000', price: '25000.00', amount: '50000.00', stock: '5.000' }] }
+    lines: [{ line_no: 1, sparepart_id: part.id, sku: part.sku, label: part.name, unit: 'pcs', qty: '2.000', price: '25000.00', amount: '50000.00', discount: '0.00', stock: '5.000' }] }
   const calls: { rpc: string; args: Record<string, unknown>; role: string }[] = []
   await stubSupabase(context, {
     cashier(rpc, args, account) {
@@ -99,16 +100,18 @@ test('Nota langsung: Admin mengajukan, Owner ACC, lalu dibayar tunai dengan kemb
       if (rpc === 'djm_list_cashier_pkbs') return { status: 200, json: { total: 0, items: [] } }
       if (rpc === 'djm_search_sale_spareparts') return { status: 200, json: { items: [part] } }
       if (rpc === 'djm_list_counter_sales') return { status: 200, json: { total: 1, can_decide: owner, pending: sale.status === 'pending' ? 1 : 0,
-        items: [{ id: sale.id, status: sale.status, sale_number: sale.sale_number, buyer_name: sale.buyer_name, subtotal: sale.subtotal, created_at: at, lines: 1 }] } }
+        items: [{ id: sale.id, status: sale.status, sale_number: sale.sale_number, buyer_name: sale.buyer_name, subtotal: sale.subtotal, grand_total: sale.grand_total, created_at: at, lines: 1 }] } }
       if (rpc === 'djm_create_counter_sale') return { status: 200, json: { id: sale.id, status: 'pending' } }
       if (rpc === 'djm_get_counter_sale') return { status: 200, json: { ...sale, can_decide: owner } }
       if (rpc === 'djm_decide_counter_sale') {
         if (!owner) return { status: 403, json: { code: '42501', message: 'owner' } }
-        Object.assign(sale, { status: 'approved', decided_at: at, decided_by: 'Owner Uji' })
-        return { status: 200, json: { id: sale.id, status: 'approved' } }
+        Object.assign(sale, { status: 'approved', decided_at: at, decided_by: 'Owner Uji', line_discount_amount: '5000.00', discount_type: 'percent',
+          discount_value: '10.00', order_discount_amount: '4500.00', grand_total: '40500.00' })
+        sale.lines[0]!.discount = '5000.00'
+        return { status: 200, json: { id: sale.id, status: 'approved', grand_total: '40500.00' } }
       }
       if (rpc === 'djm_pay_counter_sale') {
-        Object.assign(sale, { status: 'paid', sale_number: 'NT-2026-00001', payment_method: 'cash', cash_tendered: '100000.00', change: '50000.00', paid_at: at })
+        Object.assign(sale, { status: 'paid', sale_number: 'NT-2026-00001', payment_method: 'cash', cash_tendered: '50000.00', change: '9500.00', paid_at: at })
         return { status: 200, json: { id: sale.id, status: 'paid', sale_number: 'NT-2026-00001' } }
       }
       return { status: 404, json: { code: 'P0002', message: 'tidak ada' } }
@@ -146,15 +149,34 @@ test('Nota langsung: Admin mengajukan, Owner ACC, lalu dibayar tunai dengan kemb
   await expect(page.getByText('1 nota menunggu ACC Anda.')).toBeVisible()
   await page.locator('.pkb-list-card').filter({ hasText: 'Andi' }).click()
   await page.getByRole('button', { name: 'Setujui / Tolak' }).click()
-  await page.getByRole('dialog', { name: 'Keputusan Owner' }).getByRole('button', { name: 'Setujui' }).click()
-  await expect(page.getByText('Nota disetujui.')).toBeVisible()
+  const decide = page.getByRole('dialog', { name: 'Keputusan Owner' })
+  await decide.getByText(/Diskon per item/).click()
+  await decide.getByLabel('Diskon Busi Iridium').fill('60.000')
+  await decide.getByRole('button', { name: 'Setujui' }).click()
+  await expect(decide.getByText('Diskon item tidak boleh melebihi nilai item.')).toBeVisible()
+  expect(calls.filter((call) => call.rpc === 'djm_decide_counter_sale')).toHaveLength(0)
+  await decide.getByLabel('Diskon Busi Iridium').fill('5.000')
+  await decide.getByRole('radio', { name: 'Persen (%)' }).check()
+  await decide.getByLabel('Persentase diskon').fill('10')
+  await expect(decide.getByRole('status', { name: 'Ringkasan diskon' })).toContainText('Rp. 40.500')
+  await page.setViewportSize({ width: 320, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  await page.screenshot({ path: process.env.DJM_SHOT_DISCOUNT ?? 'test-results/kasir-diskon.png' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await decide.getByRole('button', { name: 'Setujui' }).click()
+  await expect(page.getByText('Nota disetujui dengan total Rp. 40.500.')).toBeVisible()
+  expect(calls.filter((call) => call.rpc === 'djm_decide_counter_sale').at(-1)?.args).toMatchObject({ p_outcome: 'approved',
+    p_line_discounts: [{ line_id: part.id, amount: '5000.00' }], p_discount_type: 'percent', p_discount_value: '10' })
+  await expect(page.getByText('Diskon item − Rp. 5.000')).toBeVisible()
+  await expect(page.locator('.qs-grand')).toContainText('Rp. 40.500')
   await page.getByRole('button', { name: 'Terima Pembayaran' }).click()
   const pay = page.getByRole('dialog', { name: 'Pembayaran Nota' })
-  await pay.getByLabel('Uang diterima').fill('100.000')
-  await expect(pay.getByText('Kembalian Rp. 50.000')).toBeVisible()
+  await expect(pay.getByLabel('Uang diterima')).toHaveValue('40.500')
+  await pay.getByLabel('Uang diterima').fill('50.000')
+  await expect(pay.getByText('Kembalian Rp. 9.500')).toBeVisible()
   await pay.getByRole('button', { name: 'Simpan Pembayaran' }).click()
-  await expect(page.getByText('Nota NT-2026-00001 lunas. Kembalian Rp. 50.000.')).toBeVisible()
-  expect(calls.find((call) => call.rpc === 'djm_pay_counter_sale')?.args).toMatchObject({ p_method: 'cash', p_cash_tendered: '100000.00' })
+  await expect(page.getByText('Nota NT-2026-00001 lunas. Kembalian Rp. 9.500.')).toBeVisible()
+  expect(calls.find((call) => call.rpc === 'djm_pay_counter_sale')?.args).toMatchObject({ p_method: 'cash', p_cash_tendered: '50000.00' })
   await page.screenshot({ path: process.env.DJM_SHOT_NOTA ?? 'test-results/kasir-nota.png', fullPage: true })
   await noOverflow(page)
 })

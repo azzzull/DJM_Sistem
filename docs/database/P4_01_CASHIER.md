@@ -5,6 +5,7 @@
 ## Keputusan pengguna · 21 Desember 2026
 
 - Nota penjualan langsung **selalu ACC Owner**. Stok berkurang saat Owner menyetujui, bukan saat nota dibuat.
+- Saat ACC, **Owner dapat memberi diskon** per item dan/atau diskon total (persen atau nominal), sama seperti ACC tagihan aktual 048 (kandidat 052).
 - Nota langsung dibayar **lunas sekali**. Tagihan servis boleh dibayar bertahap (uang muka), **sejak PKB dibuat**.
 - Nama dan nomor telepon pembeli **opsional**.
 - Retur dan pembatalan nota setelah stok keluar **belum dibangun**.
@@ -25,7 +26,7 @@
 | --- | --- |
 | `djm_search_sale_spareparts(p_query, p_limit)` | Sparepart aktif yang punya harga jual. Tidak mengembalikan modal. |
 | `djm_create_counter_sale(p_request_key, p_buyer_name, p_buyer_phone, p_note, p_lines)` | Cek stok tanpa mengurangi. Kode: `lines_invalid`, `lines_duplicate`, `phone_invalid`, `part_unavailable`, `stock_insufficient`. |
-| `djm_decide_counter_sale(p_sale_id, p_request_key, p_outcome, p_note)` | **Owner saja** (42501). Approve memanggil `djm.apply_stock_delta(... 'cash_sale_out' ...)` per baris; gagal `stock_insufficient` bila stok sudah habis. |
+| `djm_decide_counter_sale(p_sale_id, p_request_key, p_outcome, p_note, p_line_discounts, p_discount_type, p_discount_value)` (052; overload 051 tanpa diskon dicabut) | **Owner saja** (42501). `p_line_discounts` = `[{line_id: sparepart_id, amount}]`; diskon salah → `discount_invalid`. Total setelah diskon disimpan di `grand_total` dan dipakai pembayaran. Approve memanggil `djm.apply_stock_delta(... 'cash_sale_out' ...)` per baris; gagal `stock_insufficient` bila stok sudah habis. |
 | `djm_pay_counter_sale(p_sale_id, p_request_key, p_method, p_reference, p_cash_tendered)` | Hanya nota `approved`. Tunai wajib uang diterima ≥ total; kembalian dihitung server. |
 | `djm_get_counter_sale`, `djm_list_counter_sales` | Daftar memuat `pending` (jumlah menunggu ACC) dan `can_decide`. |
 | `djm_list_cashier_pkbs`, `djm_get_pkb_cashier` | PKB terbuka yang punya tagihan aktual, pembayaran, atau Siap diambil. `balance` hanya ada bila tagihan sudah disetujui Owner. |
@@ -38,4 +39,5 @@ Semua nominal dikirim sebagai teks desimal tanpa pemisah ribuan (`^[0-9]{1,15}(\
 ## Pengujian
 
 - `supabase/tests/76_cashier_local.sql` (jalankan setelah `tests/73` pada database lokal baru 001–051).
+- `supabase/tests/77_counter_sale_discount_local.sql` (setelah 76, lalu migration 052).
 - `apps/web/tests/cashier.spec.ts` (`DJM_E2E_CASHIER=true`).

@@ -15,14 +15,15 @@ export const methodLabel = (method: PaymentMethod) => paymentMethods.find((item)
 
 export type SaleStatus = 'pending' | 'approved' | 'rejected' | 'paid'
 export type SalePart = { id: string; sku: string; name: string; brand: string | null; part_number: string | null; unit: string; price: string; stock: string }
-export type SaleLine = { line_no: number; sparepart_id: string; sku: string; label: string; unit: string; qty: string; price: string; amount: string; stock: string }
+export type SaleLine = { line_no: number; sparepart_id: string; sku: string; label: string; unit: string; qty: string; price: string; amount: string; discount: string; stock: string }
 export type CounterSale = {
   id: string; status: SaleStatus; sale_number: string | null; buyer_name: string | null; buyer_phone: string | null; note: string | null
-  subtotal: string; created_at: string; created_by: string | null; decided_at: string | null; decided_by: string | null
+  subtotal: string; line_discount_amount: string; discount_type: 'percent' | 'amount' | null; discount_value: string | null
+  order_discount_amount: string; grand_total: string; created_at: string; created_by: string | null; decided_at: string | null; decided_by: string | null
   decision_note: string | null; payment_method: PaymentMethod | null; payment_reference: string | null; cash_tendered: string | null
   change: string | null; paid_at: string | null; paid_by: string | null; lines: SaleLine[]; can_decide: boolean
 }
-export type SaleSummary = { id: string; status: SaleStatus; sale_number: string | null; buyer_name: string | null; subtotal: string; created_at: string; lines: number }
+export type SaleSummary = { id: string; status: SaleStatus; sale_number: string | null; buyer_name: string | null; subtotal: string; grand_total: string; created_at: string; lines: number }
 export type PkbPayment = { id: string; kind: 'payment' | 'refund'; amount: string; method: PaymentMethod; reference: string | null
   note: string | null; received_at: string; received_by: string | null }
 export type PkbReceipt = { id: string; number: string; total: string; issued_at: string; issued_by: string | null; bill: FinalBill }
@@ -62,13 +63,23 @@ function salePart(value: unknown): SalePart {
 function saleLine(value: unknown): SaleLine {
   const row = record(value)
   return { line_no: count(row.line_no), sparepart_id: uuid(row.sparepart_id), sku: string(row.sku), label: string(row.label),
-    unit: string(row.unit), qty: money(row.qty), price: money(row.price), amount: money(row.amount), stock: money(row.stock) }
+    unit: string(row.unit), qty: money(row.qty), price: money(row.price), amount: money(row.amount),
+    discount: row.discount === undefined ? '0.00' : money(row.discount), stock: money(row.stock) }
+}
+/** Diskon Owner (052). Server tanpa 052 tidak mengirim kolom ini: total = subtotal. */
+function saleDiscount(row: Record<string, unknown>) {
+  if (row.grand_total === undefined) {
+    return { line_discount_amount: '0.00', discount_type: null, discount_value: null, order_discount_amount: '0.00', grand_total: money(row.subtotal) }
+  }
+  return { line_discount_amount: money(row.line_discount_amount), order_discount_amount: money(row.order_discount_amount),
+    discount_type: nullable(row.discount_type, (item) => choice(item, ['percent', 'amount'] as const)),
+    discount_value: nullable(row.discount_value, money), grand_total: money(row.grand_total) }
 }
 function sale(value: unknown): CounterSale {
   const row = record(value)
   return { id: uuid(row.id), status: choice(row.status, saleStatuses), sale_number: nullable(row.sale_number, string),
     buyer_name: nullable(row.buyer_name, string), buyer_phone: nullable(row.buyer_phone, string), note: nullable(row.note, string),
-    subtotal: money(row.subtotal), created_at: timestamp(row.created_at), created_by: nullable(row.created_by, string),
+    subtotal: money(row.subtotal), ...saleDiscount(row), created_at: timestamp(row.created_at), created_by: nullable(row.created_by, string),
     decided_at: nullable(row.decided_at, timestamp), decided_by: nullable(row.decided_by, string), decision_note: nullable(row.decision_note, string),
     payment_method: nullable(row.payment_method, (item) => choice(item, methods)), payment_reference: nullable(row.payment_reference, string),
     cash_tendered: nullable(row.cash_tendered, money), change: nullable(row.change, money), paid_at: nullable(row.paid_at, timestamp),
@@ -77,7 +88,8 @@ function sale(value: unknown): CounterSale {
 function saleSummary(value: unknown): SaleSummary {
   const row = record(value)
   return { id: uuid(row.id), status: choice(row.status, saleStatuses), sale_number: nullable(row.sale_number, string),
-    buyer_name: nullable(row.buyer_name, string), subtotal: money(row.subtotal), created_at: timestamp(row.created_at), lines: count(row.lines) }
+    buyer_name: nullable(row.buyer_name, string), subtotal: money(row.subtotal),
+    grand_total: row.grand_total === undefined ? money(row.subtotal) : money(row.grand_total), created_at: timestamp(row.created_at), lines: count(row.lines) }
 }
 function payment(value: unknown): PkbPayment {
   const row = record(value)
@@ -134,8 +146,11 @@ function publicApi(token: string) {
         p_buyer_phone: buyer.phone || null, p_note: buyer.note || null, p_lines: lines }, signal))
       return uuid(row.id)
     },
-    async decideSale(id: string, key: string, outcome: 'approved' | 'rejected', note: string | null, signal: AbortSignal) {
-      await rpc('djm_decide_counter_sale', { p_sale_id: id, p_request_key: key, p_outcome: outcome, p_note: note }, signal)
+    async decideSale(id: string, key: string, outcome: 'approved' | 'rejected', note: string | null, discount: {
+      lineDiscounts: { line_id: string; amount: string }[]; discountType: 'percent' | 'amount' | null; discountValue: string | null
+    }, signal: AbortSignal) {
+      await rpc('djm_decide_counter_sale', { p_sale_id: id, p_request_key: key, p_outcome: outcome, p_note: note,
+        p_line_discounts: discount.lineDiscounts, p_discount_type: discount.discountType, p_discount_value: discount.discountValue }, signal)
     },
     async paySale(id: string, key: string, method: PaymentMethod, reference: string | null, tendered: string | null, signal: AbortSignal) {
       const row = record(await rpc('djm_pay_counter_sale', { p_sale_id: id, p_request_key: key, p_method: method,
@@ -177,6 +192,7 @@ const details: Record<string, string> = {
   phone_invalid: 'Nomor telepon tidak valid (6–15 digit).',
   buyer_invalid: 'Nama atau catatan terlalu panjang.',
   decision_invalid: 'Isi alasan penolakan.',
+  discount_invalid: 'Periksa diskon: diskon item maksimal nilai item, diskon total maksimal sisa setelah diskon item.',
   sale_decided: 'Nota sudah diputuskan. Muat ulang.',
   sale_not_approved: 'Nota belum disetujui Owner.',
   sale_paid: 'Nota sudah lunas.',
