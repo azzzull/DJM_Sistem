@@ -1,4 +1,4 @@
-import { Bell, ChevronUp, ShieldCheck, Truck, Users } from 'lucide-react'
+import { Bell, ChevronUp, ShieldCheck, ShoppingCart, Truck, Users } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -6,6 +6,7 @@ import { useAuth, useCurrentStaff } from '../features/auth/AuthProvider'
 import { ownerInboxEnabled } from '../features/approvals/approvalsConfig'
 import { useInboxBadge, useInboxPolling } from '../features/approvals/approvalsApi'
 import { procurementEnabled } from '../features/procurement/procurementConfig'
+import { materialPurchaseEnabled, materialPurchasePath } from '../features/material-purchase/materialPurchaseApi'
 import { notificationsEnabled } from '../features/notifications/notificationsConfig'
 import { useNotificationPolling, useUnreadNotifications } from '../features/notifications/notificationsApi'
 import { NotificationsPanel } from '../features/notifications/NotificationsPanel'
@@ -69,6 +70,7 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
   const path = useLocation().pathname.replace(/\/+$/, '') || '/'
   const masterActive = path === masterPath || path.startsWith(`${masterPath}/`)
   const procurementActive = path === procurementPath || path.startsWith(procurementPath + '/')
+  const belanjaActive = path === materialPurchasePath || path.startsWith(materialPurchasePath + '/')
 
   return (
     <aside className={`sidebar${desktop ? ' sidebar--desktop' : ''}`}>
@@ -91,6 +93,10 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
               <NavItems role={role} section={section} desktop items={['approvals', 'reports']} />
             </div>}
             <ul className="nav-list sidebar-master">
+              {materialPurchaseEnabled && <li><Link to={materialPurchasePath} className="nav-link"
+                aria-current={belanjaActive ? (path === materialPurchasePath ? 'page' : 'location') : undefined}>
+                <ShoppingCart aria-hidden="true" /><span>Belanja Material</span>
+              </Link></li>}
               {procurementEnabled && <li><Link to={procurementPath} className="nav-link"
                 aria-current={procurementActive ? (path === procurementPath ? 'page' : 'location') : undefined}>
                 <Truck aria-hidden="true" /><span>Pengadaan</span>

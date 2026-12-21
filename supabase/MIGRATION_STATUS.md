@@ -2,6 +2,11 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 058 · Belanja Material dan stok menipis (kandidat)
+
+- **Kandidat, belum diterapkan.** File `migrations/20261221005800_058_material_purchases_low_stock.review.sql`, SHA-256 `611FEA6EA1A84CE88189765B2620D038FA06A3ECC272872CF28506DDCE329F34`. Bergantung pada 028, 042, 053, dan 055. Additive: 3 tabel baru (RLS menyala, tanpa grant), 6 RPC `public.djm_*` untuk `authenticated`, helper internal `djm.*` tanpa akses klien, trigger `low_stock_watch` (AFTER UPDATE OF on_hand pada `stock_balances`) dan `material_cost_on_approval` (BEFORE UPDATE OF master_status pada `spareparts`). Mengisi `low_stock_alerts` untuk SKU yang saat ini sudah di bawah minimum (tanpa notifikasi). Tidak mengubah data lama.
+- **Uji lokal PostgreSQL 16 PASS.** Database baru 001–058, lalu `tests/83_material_purchases_local.sql` (SHA-256 `6612E8EE22241B56A1A3B5459483298FAAFEC08742A30951A15E40BC38C3DE65`): 16 OK dan 10 penolakan yang diharapkan (harga jual oleh Admin, baris ganda, oli kemasan tanpa ukuran, varian sudah ada, tanggal masa depan, versi basi, terima ulang, ubah belanja diterima, batal tanpa alasan, anon). Tes 76–82 menghasilkan keluaran identik pada database 001–057 dan 001–058.
+
 ## Migration 057 · Catat Pengecekan per rekomendasi
 
 - **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 057, menyalakan flag, dan rilis ke master pada 21 Desember 2026. File `migrations/20261221005700_057_workshop_record_plans.review.sql`, SHA-256 `4BD63969932DC9DA8EBE0B8DFC64C57BB00283FD38FEB63995810989B86C62D6`, dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-21 09:43:01Z (16.43 WIB). Tidak ada entri ledger untuk 20261221005700; ledger 050–057 perlu direkonsiliasi sebelum memakai `supabase db push`. Bergantung pada 027, 034/045, dan 055.

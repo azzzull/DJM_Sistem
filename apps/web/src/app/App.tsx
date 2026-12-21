@@ -17,6 +17,7 @@ import { AppShell } from './AppShell'
 import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections, settingsPath } from './navigation'
 import { pkbStatusSyncEnabled } from '../features/pkb/statusSyncConfig'
 import { cashierEnabled } from '../features/cashier/cashierConfig'
+import { materialPurchaseEnabled, materialPurchasePath } from '../features/material-purchase/materialPurchaseApi'
 import type { Section } from './navigation'
 
 const ModulePage = lazy(() => import('../features/operations/ModulePage'))
@@ -29,6 +30,7 @@ const StockPage = inventoryStockEnabled ? lazy(() => import('../features/invento
 const CashierPage = cashierEnabled ? lazy(() => import('../features/cashier/CashierPage')) : null
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage'))
 const ProcurementPage = procurementEnabled ? lazy(() => import('../features/procurement/ProcurementPage')) : null
+const MaterialPurchasePage = materialPurchaseEnabled ? lazy(() => import('../features/material-purchase/MaterialPurchasePage')) : null
 
 class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -76,7 +78,8 @@ function OperationalRoutes() {
   const mode = stage === 'revisi' || stage === 'pembelian' || stage === 'penerimaan' ? stage : undefined
   const requestCreate = path === procurementPath + '/baru'
   const procurement = ProcurementPage !== null && (path === procurementPath || requestCreate || (requestDetail && (!stage || mode)))
-  const section = creatingPkb || readingPkb || history ? 'service' : stock ? 'stock' : masterData || procurement || settings ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
+  const belanja = MaterialPurchasePage !== null && (path === materialPurchasePath || path.startsWith(materialPurchasePath + '/'))
+  const section = creatingPkb || readingPkb || history ? 'service' : stock ? 'stock' : masterData || procurement || settings || belanja ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
   if (!staff) return <AuthStatus />
 
   const ownerOnly = section === 'approvals' || section === 'reports'
@@ -87,6 +90,7 @@ function OperationalRoutes() {
     : settings ? <SettingsPage role={staff.role} name={staff.full_name} />
     : masterData ? <MasterDataPage path={path} />
     : stock ? <StockPage path={stockPath} id={stockId || undefined} />
+    : belanja && MaterialPurchasePage ? <MaterialPurchasePage path={path} />
     : procurement ? <ProcurementPage id={requestDetail ? requestId : undefined} mode={requestCreate ? 'baru' : mode} />
     : section === 'home' ? <Dashboard role={staff.role} />
     : section === 'more' ? <MorePage role={staff.role} />

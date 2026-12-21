@@ -56,6 +56,7 @@ export default defineConfig({
       VITE_DJM_SPAREPART_PRODUCTS_API: process.env.DJM_E2E_SPAREPART_PRODUCTS ?? 'false',
       VITE_DJM_JOB_WORK_STATE_API: process.env.DJM_E2E_JOB_WORK_STATE ?? 'false',
       VITE_DJM_WORKSHOP_PLAN_API: process.env.DJM_E2E_WORKSHOP_PLAN ?? 'false',
+      VITE_DJM_MATERIAL_PURCHASE_API: process.env.DJM_E2E_MATERIAL_PURCHASE ?? 'false',
       VITE_DJM_CUSTOMER_API: 'true',
       VITE_DJM_CUSTOMER_LIST_API: process.env.DJM_E2E_CUSTOMER_LIST ?? 'true',
       VITE_DJM_VEHICLE_CATALOG_API: process.env.DJM_E2E_VEHICLE_CATALOG ?? 'true',

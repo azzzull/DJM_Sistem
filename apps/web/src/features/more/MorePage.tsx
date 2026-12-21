@@ -1,9 +1,10 @@
-import { ArrowRight, Bell, FileText, Settings, Truck, Users } from 'lucide-react'
+import { ArrowRight, Bell, FileText, Settings, ShoppingCart, Truck, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { masterPath, procurementPath, sections, settingsPath } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card, StatusBadge } from '../../shared/ui/primitives'
+import { materialPurchaseEnabled, materialPurchasePath } from '../material-purchase/materialPurchaseApi'
 import { procurementEnabled } from '../procurement/procurementConfig'
 
 const supportingModules = [
@@ -27,6 +28,13 @@ export function MorePage({ role }: { role: Role }) {
               </Link>
             </li>
           ))}
+          {materialPurchaseEnabled && <li>
+            <Link className="menu-row menu-link" to={materialPurchasePath}>
+              <span className="menu-icon"><ShoppingCart size={21} aria-hidden="true" /></span>
+              <div className="min-w-0"><strong>Belanja Material</strong><small>Catat belanja sparepart, stok menipis, dan laporan pembelian</small></div>
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </li>}
           <li>
             <Link className="menu-row menu-link" to={masterPath}>
               <span className="menu-icon"><Users size={21} aria-hidden="true" /></span>

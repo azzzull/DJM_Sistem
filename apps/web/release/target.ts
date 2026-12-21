@@ -59,6 +59,8 @@ const definitions = {
   VITE_DJM_JOB_WORK_STATE_API: ['__DJM_JOB_WORK_STATE_API_ENABLED__', true],
   // Catat Pengecekan per rekomendasi (Master Jasa + komponen), PDF Hasil Pemeriksaan, dan isian awal penawaran memerlukan migration 057 (terverifikasi di target 21 Des 2026).
   VITE_DJM_WORKSHOP_PLAN_API: ['__DJM_WORKSHOP_PLAN_API_ENABLED__', true],
+  // Belanja Material (nota belanja Dipesan/Diterima, harga modal rata-rata tertimbang, laporan pembelian) dan notifikasi stok menipis memerlukan migration 058.
+  VITE_DJM_MATERIAL_PURCHASE_API: ['__DJM_MATERIAL_PURCHASE_API_ENABLED__', false],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))
@@ -142,6 +144,9 @@ export function resolveFlags(env: Record<string, string | undefined>, strict: bo
   }
   if (flags.VITE_DJM_WORKSHOP_PLAN_API && (!flags.VITE_DJM_WORKSHOP_RECORD_API || !flags.VITE_DJM_SERVICE_PRICELIST_API || !flags.VITE_DJM_SPAREPART_PRODUCTS_API)) {
     errors.push('VITE_DJM_WORKSHOP_PLAN_API memerlukan VITE_DJM_WORKSHOP_RECORD_API=true, VITE_DJM_SERVICE_PRICELIST_API=true, dan VITE_DJM_SPAREPART_PRODUCTS_API=true')
+  }
+  if (flags.VITE_DJM_MATERIAL_PURCHASE_API && (!flags.VITE_DJM_NOTIFICATIONS_API || !flags.VITE_DJM_SPAREPART_PRODUCTS_API || !flags.VITE_DJM_INVENTORY_STOCK_API)) {
+    errors.push('VITE_DJM_MATERIAL_PURCHASE_API memerlukan VITE_DJM_NOTIFICATIONS_API=true, VITE_DJM_SPAREPART_PRODUCTS_API=true, dan VITE_DJM_INVENTORY_STOCK_API=true')
   }
   if (flags.VITE_DJM_PROCUREMENT_SIMPLE_API && (!flags.VITE_DJM_NOTIFICATIONS_API || !flags.VITE_DJM_PKB_STATUS_SYNC_API)) {
     errors.push('VITE_DJM_PROCUREMENT_SIMPLE_API memerlukan VITE_DJM_NOTIFICATIONS_API=true dan VITE_DJM_PKB_STATUS_SYNC_API=true')

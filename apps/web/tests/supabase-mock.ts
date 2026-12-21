@@ -37,6 +37,7 @@ type StubOptions = {
   reactivateMechanic?: (args: Record<string, unknown>, account: Account) => MockResponse
   pkb?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   cashier?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  materialPurchase?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   notifications?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
 }
 
@@ -198,6 +199,14 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('PKB RPC called without authorized staff')
       await send(await options.pkb(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (options.materialPurchase && /^\/rest\/v1\/rpc\/djm_(save_material_purchase|set_material_purchase_status|get_material_purchase|list_material_purchases|list_low_stock|list_material_parts)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Material purchase RPC called without authorized staff')
+      await send(await options.materialPurchase(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
       return
     }
 
