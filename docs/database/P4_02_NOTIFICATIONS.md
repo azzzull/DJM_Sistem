@@ -1,4 +1,4 @@
-# P4-02 · Notifikasi terpusat dan push notification (kandidat 053)
+# P4-02 · Notifikasi terpusat dan push notification (migration 053)
 
 Permintaan pengguna 21 Desember 2026: Owner harus tahu setiap hal yang perlu dikonfirmasi (penawaran, tagihan, pengadaan, barang non-stok, dan lainnya), notifikasi masuk ke push notification, dan klik notifikasi membuka halaman masing-masing. Keputusan pengguna: **penerima Owner dan Admin** (Owner menerima permintaan ACC, Admin menerima keputusan Owner) dan **push lewat Edge Function Supabase**.
 
@@ -52,7 +52,7 @@ Antrean gagal dicoba ulang (maksimal 5 kali, umur ≤ 1 hari) pada pemanggilan E
 - Halaman Persetujuan Owner menambah bagian Penawaran Servis, Tagihan Aktual, Nota Penjualan Langsung, dan Sparepart Baru dengan tombol ke halaman masing-masing.
 - iPhone/iPad: push hanya tersedia bila DJM ditambahkan ke Layar Utama dan dibuka dari ikon tersebut (iOS 16.4+).
 
-## Deploy (urutan, perlu izin pengguna)
+## Deploy (selesai 21 Desember 2026, lihat MIGRATION_STATUS)
 
 1. Terapkan 053 (memasang `pg_net` bila tersedia).
 2. Deploy Edge Function `push-dispatch` dengan `verify_jwt = false`.

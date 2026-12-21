@@ -15,6 +15,6 @@
 
 - **Kasir (disetujui pengguna 21 Des 2026; kandidat SQL 051).** Halaman Kasir memuat tagihan servis dan penjualan sparepart langsung. Nama dan telepon pembeli opsional. Setelah lunas kasir menanyakan apakah pelanggan langsung mengambil kendaraan; bila tidak, PKB tetap Siap diambil dan serah terima dilakukan kemudian dari halaman Kasir. Retur/pembatalan belum diperlukan. [Kontrak](../database/P4_01_CASHIER.md)
 
-- **Notifikasi dan push (disetujui pengguna 21 Des 2026; kandidat SQL 053).** Penerima Owner (permintaan ACC) dan Admin (keputusan Owner); push lewat Edge Function Supabase. Masih terbuka: pengulangan otomatis push yang gagal (saat ini hanya saat ada notifikasi berikutnya; dapat ditambah `pg_cron`), notifikasi untuk peristiwa non-persetujuan (stok minimum, pengingat oli), dan pembersihan notifikasi lama. [Kontrak](../database/P4_02_NOTIFICATIONS.md)
+- **Notifikasi dan push (disetujui pengguna 21 Des 2026; migration 053 diterapkan).** Penerima Owner (permintaan ACC) dan Admin (keputusan Owner); push lewat Edge Function Supabase. Masih terbuka: pengulangan otomatis push yang gagal (saat ini hanya saat ada notifikasi berikutnya; dapat ditambah `pg_cron`), notifikasi untuk peristiwa non-persetujuan (stok minimum, pengingat oli), dan pembersihan notifikasi lama. [Kontrak](../database/P4_02_NOTIFICATIONS.md)
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.
