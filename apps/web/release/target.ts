@@ -59,8 +59,8 @@ const definitions = {
   VITE_DJM_JOB_WORK_STATE_API: ['__DJM_JOB_WORK_STATE_API_ENABLED__', true],
   // Catat Pengecekan per rekomendasi (Master Jasa + komponen), PDF Hasil Pemeriksaan, dan isian awal penawaran memerlukan migration 057 (terverifikasi di target 21 Des 2026).
   VITE_DJM_WORKSHOP_PLAN_API: ['__DJM_WORKSHOP_PLAN_API_ENABLED__', true],
-  // Belanja Material (nota belanja Dipesan/Diterima, harga modal rata-rata tertimbang, laporan pembelian) dan notifikasi stok menipis memerlukan migration 058.
-  VITE_DJM_MATERIAL_PURCHASE_API: ['__DJM_MATERIAL_PURCHASE_API_ENABLED__', false],
+  // Belanja Material (nota belanja Dipesan/Diterima, harga modal rata-rata tertimbang, laporan pembelian) dan notifikasi stok menipis memerlukan migration 058 (terverifikasi di target 21 Des 2026).
+  VITE_DJM_MATERIAL_PURCHASE_API: ['__DJM_MATERIAL_PURCHASE_API_ENABLED__', true],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))
