@@ -16,6 +16,8 @@ import { QuoteBill } from './PkbQuoteBill'
 import { DeferredCard } from './PkbDeferred'
 import { FinalBillSection } from './PkbFinalBill'
 import { finalBillEnabled } from './quoteReviewConfig'
+import { JobWorkStateForm } from './JobWorkStateForm'
+import { autoWorkState, effectiveWorkState, jobWorkStateEnabled, workStateLabels, workStateTones } from './jobWorkState'
 import { hasOpenQuote, hasUndecidedLine, jobStage, jobStep, pkbPhase, pkbPhases, stageHints, stageLabels, stageTones, stepLabels } from './jobFlow'
 import type { JobStep, PkbPhase } from './jobFlow'
 import { Accordion } from '../../shared/ui/Accordion'
@@ -269,6 +271,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const [offset, setOffset] = useState(0)
   const [inspectionOffset, setInspectionOffset] = useState(0)
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [stateJob, setStateJob] = useState<ServiceJob | null>(null)
   const [notice, setNotice] = useState('')
   const [estimationRevision, setEstimationRevision] = useState(0)
   const noticeRef = useRef<HTMLParagraphElement>(null)
@@ -284,6 +287,9 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const result = unified ? unifiedResult : legacyJobs
   const retry = unified ? retryUnified : retryJobs
   const unifiedData = unifiedResult.status === 'ready' ? unifiedResult.data : null
+  const readStates = useCallback((signal: AbortSignal) => api.workStates(pkbId, signal), [api, pkbId])
+  const { result: statesResult, retry: retryStates } = useRead(jobWorkStateEnabled ? readStates : null)
+  const manualStates = new Map((statesResult.status === 'ready' ? statesResult.data : []).map((item) => [item.jobId, item]))
   const readContext = useCallback((signal: AbortSignal) => api.context(pkbId, 0, signal), [api, pkbId])
   const { result: contextResult, retry: retryContext } = useRead(readContext)
   const context = contextResult.status === 'ready' ? contextResult.data : null
@@ -320,6 +326,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     retry()
     retryInspections()
     retryContext()
+    retryStates()
     setEstimationRevision((current) => current + 1)
   }
   const flow = usePkbEstimationFlow(pkb, estimationRevision, refresh)
@@ -363,7 +370,19 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const firstStep = planned.find(({ step }) => step && !jobSteps.includes(step))
   const cardSteps = planned.filter(({ step }) => step && jobSteps.includes(step))
   const doneCount = planned.filter(({ job }) => job.status === 'completed').length
-  const working = planned.filter(({ job }) => job.status === 'in_progress').map(({ job }) => job.description)
+  function workState(job: ServiceJob) {
+    if (!jobWorkStateEnabled || job.status !== 'in_progress') return null
+    const estimate = estimateById.get(job.id)
+    return effectiveWorkState(manualStates.get(job.id), autoWorkState({
+      undecidedQuote: hasUndecidedLine(estimate), nonStock: estimate?.non_stock_items ?? [] }))
+  }
+  // Ringkasan pekerjaan berjalan dikelompokkan per status pengerjaan.
+  const running = new Map<string, string[]>()
+  for (const { job } of planned) {
+    if (job.status !== 'in_progress') continue
+    const label = workStateLabels[workState(job)?.state ?? 'working']
+    running.set(label, [...running.get(label) ?? [], job.description])
+  }
   const next: NextStep | null = (() => {
     if (!canWrite) return null
     if (!hasItems) {
@@ -411,18 +430,26 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     const { stage, step } = plan(job)
     const inline = step && jobSteps.includes(step) ? step : null
     const mutable = canWrite && job.status !== 'completed'
+    const work = stage === 'in_progress' ? workState(job) : null
+    const manual = manualStates.get(job.id)
+    const canSetState = Boolean(work && mutable && manual)
     const mechanics = job.mechanics.map(({ name, active }) => active ? name : `${name} (nonaktif)`).join(', ')
     return <div className="grid min-w-0 gap-2">
       <div className="flex min-w-0 flex-wrap items-start gap-2">
         <h3 className="min-w-0 flex-1 basis-48 wrap-anywhere whitespace-pre-wrap font-semibold">{job.description}</h3>
-        <StatusBadge tone={stageTones[stage]}>{stageLabels[stage]}</StatusBadge>
+        <StatusBadge tone={work ? workStateTones[work.state] : stageTones[stage]}>
+          {work ? workStateLabels[work.state] : stageLabels[stage]}</StatusBadge>
       </div>
+      {work?.note && <p className="job-work-note wrap-anywhere">{work.note}
+        {work.automatic ? ' (otomatis)' : manual?.updatedBy ? ` · ${manual.updatedBy}` : ''}</p>}
       <p className="subheading wrap-anywhere">{mechanics ? `Mekanik ${mechanics} · ` : ''}Dicatat {jobTime(job.createdAt)}
         {job.startedAt && ` · Mulai ${jobTime(job.startedAt)}`}
         {job.completedAt && ` · Selesai ${jobTime(job.completedAt)}`}</p>
-      {(inline || (mutable && job.descriptionEditable)) && <div className="flex min-w-0 flex-wrap gap-2">
+      {(inline || canSetState || (mutable && job.descriptionEditable)) && <div className="flex min-w-0 flex-wrap gap-2">
         {inline && <Button className="min-h-11 min-w-0 grow sm:grow-0" variant="primary"
           onClick={() => runStep(job, inline)}>{stepLabels[inline]}</Button>}
+        {canSetState && <Button className="min-h-11 min-w-0 grow sm:grow-0" variant="light"
+          onClick={() => { setNotice(''); setStateJob(job) }}>Ubah Status</Button>}
         {mutable && job.descriptionEditable && <Button variant="light" onClick={() => open({ action: 'edit_job', job })}>Edit</Button>}
       </div>}
     </div>
@@ -503,7 +530,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       </p>
       {canWrite && cardSteps.length > 0 && <div className="grid min-w-0 gap-1">
         {jobs.length > 1 && <p className="font-semibold">{doneCount} dari {jobs.length} pekerjaan selesai</p>}
-        {working.length > 0 && <p className="wrap-anywhere">Sedang dikerjakan: {working.join(', ')}.</p>}
+        {[...running].map(([label, names]) => <p key={label} className="wrap-anywhere">{label}: {names.join(', ')}.</p>)}
       </div>}
       {next ? <>
         <p className="wrap-anywhere text-muted">{next.hint}</p>
@@ -597,6 +624,14 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       dialog.action !== 'unified_record' && <ServiceJobForm api={api} pkbId={pkbId}
       selection={dialog} load={loadMechanics} onDismiss={() => setDialog(null)} onRefresh={onRefreshPkb} onSaved={() => {
         setNotice(`${savedLabels[dialog.action]}.`)
+        refresh()
+      }} />}
+    {stateJob && <JobWorkStateForm api={api} pkbId={pkbId} job={stateJob} current={manualStates.get(stateJob.id)}
+      onDismiss={() => setStateJob(null)} onRefresh={() => { setStateJob(null); onRefreshPkb(); refresh() }}
+      onSaved={(state) => {
+        setStateJob(null)
+        setNotice(`Status pekerjaan: ${workStateLabels[state]}.`)
+        onRefreshPkb()
         refresh()
       }} />}
     <EstimateDialogs flow={flow} pkb={pkb} />

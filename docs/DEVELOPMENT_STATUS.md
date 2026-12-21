@@ -2,6 +2,15 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## PKB · Status pengerjaan per pekerjaan dan warna Kasir · 21 Desember 2026
+
+Diminta pengguna: pekerjaan perlu status seperti menunggu sparepart, sedang dikerjakan, menunggu konfirmasi pelanggan; kotak total Kasir hitam diganti merah DJM. Keputusan pengguna (21 Des 2026): pola gabungan (otomatis + manual), pilihan Sedang dikerjakan, Menunggu sparepart, Menunggu konfirmasi pelanggan, Ditunda.
+
+- **Kasir.** Kotak Sisa tagihan memakai `--color-action` (merah DJM gelap, kontras teks putih memadai) menggantikan hitam.
+- **Kandidat Migration 056 (belum diterapkan).** `supabase/migrations/20261221005600_056_service_job_work_state.review.sql`. Additive: kolom `work_state`, `work_state_note`, `work_state_at`, `work_state_by` pada `djm.service_jobs` (hanya untuk pekerjaan yang sedang dikerjakan; dilepas otomatis saat selesai); RPC `djm_set_service_job_state` (Owner/Admin, idempoten, versi optimistik, Ditunda wajib catatan, riwayat dicatat sebagai progres "Status: …") dan `djm_list_service_job_states`; `djm.derive_pkb_status` menambah Menunggu sparepart manual sebagai pemicu PKB Menunggu sparepart.
+- **UI (flag `VITE_DJM_JOB_WORK_STATE_API`, mati sampai 056 diterapkan).** Kartu pekerjaan yang sedang dikerjakan menampilkan badge status, catatan, dan tombol "Ubah Status" (dialog pilihan status + catatan). Status otomatis tanpa input: barang inden yang dipesan belum datang → Menunggu sparepart; penawaran tambahan belum diputuskan → Menunggu konfirmasi pelanggan (ditandai "otomatis"); status manual selain Sedang dikerjakan diutamakan. Langkah Berikutnya mengelompokkan pekerjaan berjalan per status.
+- **PASS lokal.** SQL: database baru 001–055, 056, lalu `tests/81_service_job_work_state_local.sql`: 10 OK + 7 penolakan yang diharapkan; `tests/75` identik pada 054 dan 056. Web: lint, typecheck, 64 unit test (3 baru untuk aturan status), build; e2e `service-jobs.spec.ts` "pekerjaan dimulai bertahap…" dengan flag menyala (Ditunda wajib catatan, badge, ringkasan, kembali Sedang dikerjakan) dan `cashier.spec.ts` 2/2; screenshot 390 px dan 1280 px diperiksa.
+
 ## PKB · Pengerjaan bertahap per pekerjaan · 21 Desember 2026
 
 Diminta pengguna: PKB dengan beberapa pekerjaan hanya punya satu tombol "Mulai Pengerjaan" di Langkah Berikutnya, yang mengikuti pekerjaan pertama sampai selesai, sehingga pekerjaan lain tidak bisa dimulai. Tidak ada perubahan database; status PKB di server sudah benar (Siap diambil hanya setelah semua pekerjaan selesai).

@@ -16,7 +16,7 @@ const detail = { id: pkbId, order_number: 'PKB-ABCD2345', status: 'received', ch
   complaint: 'Bunyi roda', note: null, entrusted_items: [], created_by_name: 'Admin Uji', mechanics: [] }
 
 type Job = { id: string; description: string; version: number; mechanics: typeof mechanics; approved: boolean
-  status?: 'planned' | 'in_progress' | 'completed' }
+  status?: 'planned' | 'in_progress' | 'completed'; workState?: string; workNote?: string | null }
 type InspectionEvent = { id: number; kind: 'begin_inspection' | 'edit_inspectors'; actor_name: string;
   occurred_at: string; before: typeof mechanics; after: typeof mechanics }
 type Custody = { version: number; status: string; reason: unknown; actual_at: unknown; expected_at: unknown;
@@ -52,6 +52,9 @@ function workshop(assigned = false) {
           created_at: date, started_at: job.status && job.status !== 'planned' ? date : null,
           completed_at: job.status === 'completed' ? date : null, mechanics_ready: job.mechanics.length > 0 })),
       } }
+      if (rpc === 'djm_list_service_job_states') return { status: 200, json: jobs.filter(({ status }) => status === 'in_progress')
+        .map((job) => ({ job_id: job.id, version: job.version, work_state: job.workState ?? 'working', note: job.workNote ?? null,
+          updated_at: job.workState ? date : null, updated_by: job.workState ? 'Admin Uji' : null })) }
       if (rpc === 'djm_get_service_job') {
         expect(args.p_job_id).toBeNull()
         return { status: 200, json: { pkb_id: pkbId, has_more: false, inspections: findings } }
@@ -72,6 +75,17 @@ function workshop(assigned = false) {
       writes.push(args)
       const previous = results.get(args.p_request_key)
       if (previous) return { status: 200, json: previous }
+      if (rpc === 'djm_set_service_job_state') {
+        const job = jobs.find(({ id }) => id === args.p_job_id)
+        if (!job) throw new Error('Job not found')
+        expect(args.p_expected_version).toBe(job.version)
+        job.version += 1
+        job.workState = String(args.p_state)
+        job.workNote = args.p_note === null ? null : String(args.p_note)
+        const json = { pkb_id: pkbId, job_id: job.id, version: job.version, work_state: job.workState }
+        results.set(args.p_request_key, json)
+        return { status: 200, json }
+      }
       if (rpc === 'djm_save_service_job' && (args.p_action === 'start' || args.p_action === 'complete')) {
         const job = jobs.find(({ id }) => id === args.p_job_id)
         if (!job) throw new Error('Job not found')
@@ -309,6 +323,29 @@ test('pekerjaan dimulai bertahap dari kartu masing-masing tanpa menunggu pekerja
   await page.getByRole('dialog', { name: 'Mulai Pengerjaan' }).getByRole('button', { name: 'Mulai' }).click()
   await expect(card('Ganti oli').getByRole('button', { name: 'Selesaikan Pekerjaan' })).toBeVisible()
   await expect(next.getByText(/Sedang dikerjakan: Ganti kampas rem, Ganti oli\./)).toBeVisible()
+  if (process.env.DJM_E2E_JOB_WORK_STATE === 'true') {
+    await card('Ganti oli').getByRole('button', { name: 'Ubah Status' }).click()
+    const form = page.getByRole('dialog', { name: 'Ubah Status Pengerjaan' })
+    await form.getByRole('radio', { name: 'Ditunda' }).check()
+    const save = form.getByRole('button', { name: 'Simpan Status' })
+    await expect(save).toBeDisabled()
+    await form.getByLabel('Catatan').fill('Menunggu lift kosong')
+    await save.click()
+    await expect(card('Ganti oli').getByText('Ditunda', { exact: true })).toBeVisible()
+    await expect(card('Ganti oli').getByText(/Menunggu lift kosong · Admin Uji/)).toBeVisible()
+    await expect(next.getByText('Ditunda: Ganti oli.')).toBeVisible()
+    await expect(next.getByText('Sedang dikerjakan: Ganti kampas rem.')).toBeVisible()
+    if (process.env.DJM_SHOT) for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.screenshot({ path: `${process.env.DJM_SHOT}/state-${width}.png`, fullPage: true })
+    }
+    await card('Ganti oli').getByRole('button', { name: 'Ubah Status' }).click()
+    await form.getByRole('radio', { name: 'Sedang dikerjakan' }).check()
+    await form.getByRole('button', { name: 'Simpan Status' }).click()
+    await expect(card('Ganti oli').getByText('Sedang dikerjakan', { exact: true })).toBeVisible()
+    expect(fixture.writes.filter(({ p_state }) => p_state).map(({ p_state, p_note }) => [p_state, p_note]))
+      .toEqual([['on_hold', 'Menunggu lift kosong'], ['working', null]])
+  }
   expect(fixture.writes.filter(({ p_action }) => p_action === 'start').map(({ p_job_id }) => p_job_id))
     .toEqual(['02300000-0000-4000-a000-000000000061', '02300000-0000-4000-a000-000000000062'])
   for (const width of [320, 390, 1280]) {

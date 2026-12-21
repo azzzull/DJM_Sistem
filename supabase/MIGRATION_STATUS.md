@@ -2,6 +2,12 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 056 · Status pengerjaan per pekerjaan
+
+- **Kandidat, belum diterapkan ke target mana pun.** File `migrations/20261221005600_056_service_job_work_state.review.sql`, SHA-256 `9868E90905169C10FC131EFAC9C77C3C7DD497EFC87D0EE050502709161AE02F`. Bergantung pada 049 dan 054 (precheck). Penerapan menunggu izin pengguna.
+- **Isi.** Kolom `work_state`, `work_state_note`, `work_state_at`, `work_state_by` dan constraint `service_jobs_work_state_shape` pada `djm.service_jobs`; fungsi trigger `djm.clear_service_job_work_state` dengan trigger `service_job_work_state_clear`; `djm.derive_pkb_status` diganti (signature sama); RPC baru `djm_set_service_job_state` dan `djm_list_service_job_states` untuk `authenticated`.
+- **Uji lokal PostgreSQL 16 PASS.** Database baru 001–055, 056, lalu `tests/81_service_job_work_state_local.sql` (SHA-256 `EEAD08D5505744839688AEC3AFBFF5293A4A9CBC2F0FFB639A54BE19919B292D`): 10 OK dan 7 penolakan yang diharapkan (kunci dipakai ulang, versi basi, Ditunda tanpa catatan, pekerjaan belum dimulai, status sama, constraint pekerjaan planned, PKB ditutup). `tests/75` menghasilkan keluaran identik pada 054 dan 056.
+
 ## Migration 055 · Barang sparepart, seri varian, dan nama dokumen
 
 - **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 055, menyalakan flag, dan rilis ke master pada 21 Desember 2026. File `migrations/20261221005500_055_sparepart_products_variant_labels.review.sql`, SHA-256 `2ADF768B1833A1829669D6C82907514F3655A15B66686F44239329C96732933D`, dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-21 06:55:57Z (13.55 WIB). Tidak ada entri ledger untuk 20261221005500; ledger 050–055 perlu direkonsiliasi sebelum memakai `supabase db push`. Bergantung pada 039 dan 048–051.

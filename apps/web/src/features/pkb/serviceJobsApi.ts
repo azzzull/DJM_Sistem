@@ -188,8 +188,28 @@ function workshopRecord(value: unknown) {
 
 export type WorkshopRecord = ReturnType<typeof workshopRecord>
 
+export const workStates = ['working', 'waiting_parts', 'waiting_customer', 'on_hold'] as const
+export type WorkState = typeof workStates[number]
+function workState(value: unknown) {
+  const row = record(value)
+  if (typeof row.work_state !== 'string' || !(workStates as readonly string[]).includes(row.work_state)) return invalid()
+  return { jobId: uuid(row.job_id), version: version(row.version), state: row.work_state as WorkState,
+    note: nullableText(row.note), updatedAt: nullableDate(row.updated_at), updatedBy: nullableText(row.updated_by) }
+}
+export type JobWorkState = ReturnType<typeof workState>
+
 export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSignal) => Promise<unknown>) {
   return {
+    async workStates(pkbId: string, signal: AbortSignal) {
+      return rows(await rpc('djm_list_service_job_states', { p_pkb_id: pkbId }, signal), workState)
+    },
+    async setWorkState(pkbId: string, key: string, job: { id: string; version: number }, state: WorkState, note: string | null,
+      signal: AbortSignal) {
+      const row = record(await rpc('djm_set_service_job_state', { p_pkb_id: pkbId, p_request_key: key, p_job_id: job.id,
+        p_expected_version: job.version, p_state: state, p_note: note }, signal))
+      if (uuid(row.pkb_id) !== pkbId || uuid(row.job_id) !== job.id || version(row.version) !== job.version + 1 ||
+        row.work_state !== state) return invalid()
+    },
     unified: __DJM_WORKSHOP_RECORD_API_ENABLED__ ? {
       async read(pkbId: string, recordOffset: number, jobOffset: number, signal: AbortSignal) {
         const row = record(await rpc('djm_list_workshop_records', {
