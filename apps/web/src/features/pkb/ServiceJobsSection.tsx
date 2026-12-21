@@ -421,7 +421,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
         {job.startedAt && ` · Mulai ${jobTime(job.startedAt)}`}
         {job.completedAt && ` · Selesai ${jobTime(job.completedAt)}`}</p>
       {(inline || (mutable && job.descriptionEditable)) && <div className="flex min-w-0 flex-wrap gap-2">
-        {inline && <Button className="min-h-11 min-w-0 grow sm:grow-0" variant={cardSteps[0]?.job.id === job.id ? 'primary' : 'light'}
+        {inline && <Button className="min-h-11 min-w-0 grow sm:grow-0" variant="primary"
           onClick={() => runStep(job, inline)}>{stepLabels[inline]}</Button>}
         {mutable && job.descriptionEditable && <Button variant="light" onClick={() => open({ action: 'edit_job', job })}>Edit</Button>}
       </div>}
