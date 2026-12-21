@@ -797,17 +797,13 @@
   .belanja-day { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin: 0; padding-block-end: 0.375rem;
     border-block-end: 1px solid var(--color-line); font-size: 0.875rem; font-weight: 600; }
   .belanja-day strong { font-variant-numeric: tabular-nums; }
-  .belanja-bills, .belanja-low-list, .belanja-lines, .belanja-detail-lines { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+  .belanja-bills, .belanja-lines, .belanja-detail-lines { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
   .belanja-bill { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; min-inline-size: 0;
     padding: 0.75rem; border: 1px solid var(--color-line); border-radius: 0.75rem; color: inherit; text-decoration: none; }
   a.belanja-bill:hover { border-color: #d3d5da; background: #fafafa; }
   a.belanja-bill:focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; }
   .belanja-bill-end { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-inline-start: auto; }
   .belanja-amount { font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .belanja-low { border-color: #f5c26b; background: #fffaf0; }
-  .belanja-low h2 { color: #7a4b00; }
-  .belanja-low-list > li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-inline-size: 0; }
-  .belanja-low-list .button { flex: none; white-space: nowrap; }
   .belanja-lines > li, .belanja-detail-lines > li { display: grid; gap: 0.625rem; min-inline-size: 0; padding: 0.75rem;
     border: 1px solid var(--color-line); border-radius: 0.75rem; }
   .belanja-detail-lines > li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }

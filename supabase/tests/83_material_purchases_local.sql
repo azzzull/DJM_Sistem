@@ -162,18 +162,16 @@ select djm.apply_stock_delta(:'oil',5,'opname_adjustment','spareparts',:'oil','t
 select djm.apply_stock_delta(:'oil',-7,'opname_adjustment','spareparts',:'oil','t58-low-4',:'owner','uji');
 select case when count(*)=4 and count(*) filter (where title='Stok habis')=2 then 'OK 24 notifikasi berulang setelah stok pulih' else 'GAGAL 24 '||count(*) end
 from djm.notifications where kind='low_stock';
--- 25. Admin melihat notifikasi sistem walau Admin yang memicu (actor kosong) dan daftar stok menipis.
+-- 25. Admin melihat pilihan barang belanja (stok, harga beli terakhir).
 set role authenticated;
 select set_config('request.jwt.claim.sub',:'admin',false);
-select case when jsonb_array_length(l)=1 and l->0->>'id'=:'oil' and l->0->>'last_cost'='60000.00'
-  then 'OK 25 daftar stok menipis dengan harga beli terakhir' else 'GAGAL 25 '||l::text end from public.djm_list_low_stock() l;
 select case when (select count(*) from jsonb_array_elements(public.djm_list_material_parts()))=4
   and (select e->>'last_cost' from jsonb_array_elements(public.djm_list_material_parts()) e where e->>'id'=:'oil')='60000.00'
-  then 'OK 26a pilihan barang belanja dengan harga beli terakhir' else 'GAGAL 26a' end;
+  then 'OK 25 pilihan barang belanja dengan harga beli terakhir' else 'GAGAL 25' end;
 \echo --- 26 anon tidak dapat memanggil (harus permission denied)
 reset role;
 set role anon;
-select public.djm_list_low_stock();
+select public.djm_list_material_parts();
 reset role;
 select case when not has_table_privilege('authenticated','djm.material_purchases','select')
   and not has_function_privilege('authenticated','djm.material_receive(uuid,uuid)','execute')

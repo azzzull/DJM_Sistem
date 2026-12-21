@@ -1,15 +1,14 @@
 import { lazy, useCallback, useState } from 'react'
-import { AlertTriangle, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { Link } from 'react-router'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { PageHeader } from '../../shared/ui/PageHeader'
-import { Button, ButtonLink, Card, FormField, StatusBadge } from '../../shared/ui/primitives'
+import { ButtonLink, Card, FormField, StatusBadge } from '../../shared/ui/primitives'
 import { SelectField } from '../../shared/ui/SelectField'
-import { quantityText } from '../pkb/PkbEstimationForms'
 import { useRead } from '../pkb/useRead'
 import { formatPurchaseDate, jakartaDate, materialPurchasePath, purchaseStatusText, useMaterialPurchase } from './materialPurchaseApi'
-import type { LowStockPart, PurchaseBill } from './materialPurchaseApi'
+import type { PurchaseBill } from './materialPurchaseApi'
 import { decimalCents, periodRange } from './materialPurchaseMath'
 import type { Period } from './materialPurchaseMath'
 
@@ -40,15 +39,11 @@ function MaterialPurchaseList() {
   const [from, to] = periodRange(period, jakartaDate())
   const read = useCallback((signal: AbortSignal) => api.report(from, to, signal), [api, from, to])
   const { result, retry } = useRead(read)
-  const lowRead = useCallback((signal: AbortSignal) => api.lowStock(signal), [api])
-  const low = useRead(lowRead)
 
   return <>
-    <PageHeader title="Belanja Material" description="Catat belanja sparepart, pantau stok menipis, dan lihat total pengeluaran."
+    <PageHeader title="Belanja Material" description="Catat belanja sparepart dan lihat total pengeluaran."
       action={<ButtonLink to={`${materialPurchasePath}/baru`}><Plus size={17} aria-hidden="true" />Catat Belanja</ButtonLink>} />
     <div className="grid min-w-0 gap-4">
-      {low.result.status === 'error' && <Card className="p-4"><ErrorState title="Stok menipis gagal dimuat" description={low.result.description} onRetry={low.retry} /></Card>}
-      {low.result.status === 'ready' && low.result.data.length > 0 && <LowStockCard parts={low.result.data} />}
       <Card className="grid min-w-0 gap-4 p-4 sm:p-5">
         <div className="belanja-toolbar">
           <h2 className="belanja-title">Laporan Pembelian</h2>
@@ -69,26 +64,6 @@ function MaterialPurchaseList() {
       </Card>
     </div>
   </>
-}
-
-function LowStockCard({ parts }: { parts: LowStockPart[] }) {
-  const [all, setAll] = useState(false)
-  const shown = all ? parts : parts.slice(0, 5)
-  return <Card className="grid min-w-0 gap-3 p-4 sm:p-5 belanja-low">
-    <h2 className="belanja-title flex items-center gap-2"><AlertTriangle size={18} aria-hidden="true" />Stok menipis ({parts.length})</h2>
-    <ul className="belanja-low-list">
-      {shown.map((part) => <li key={part.id}>
-        <div className="min-w-0">
-          <strong className="wrap-anywhere">{part.name}</strong>
-          <p className="field-hint">{part.sku} · sisa {quantityText(part.stock, part.unit)} · minimum {quantityText(part.minimum, part.unit)}
-            {part.last_cost && ` · beli terakhir ${money(part.last_cost)}`}</p>
-        </div>
-        <ButtonLink variant="ghost" to={`${materialPurchasePath}/baru?sku=${part.id}`} aria-label={`Beli ${part.name}`}>Beli</ButtonLink>
-      </li>)}
-    </ul>
-    {parts.length > 5 && <Button variant="text" className="justify-self-start" onClick={() => setAll(!all)}>
-      {all ? 'Tampilkan lebih sedikit' : `Lihat semua ${parts.length} barang`}</Button>}
-  </Card>
 }
 
 function BillsByDay({ bills, days }: { bills: PurchaseBill[]; days: { date: string; total: string; count: number }[] }) {

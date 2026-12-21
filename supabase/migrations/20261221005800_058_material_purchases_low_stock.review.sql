@@ -11,7 +11,7 @@
 --  * Barang baru mengikuti format Barang → Varian (merek, seri, spesifikasi, nomor part). Owner boleh langsung mengisi harga
 --    jual (SKU Aktif). Tanpa harga jual, SKU "Menunggu persetujuan" Owner; stok tetap masuk dan saat Owner menyetujui,
 --    harga modal terisi dari belanja bila tidak diisi.
---  * Notifikasi "Stok menipis" untuk Owner dan Admin saat stok turun ke/di bawah stok minimum (minimum > 0); tidak diulang
+--  * Notifikasi "Stok menipis" (hanya di notifikasi, tanpa daftar terpisah) untuk Owner dan Admin saat stok turun ke/di bawah stok minimum (minimum > 0); tidak diulang
 --    sampai stok naik lagi di atas minimum.
 BEGIN;
 SET LOCAL lock_timeout='5s';
@@ -449,21 +449,6 @@ BEGIN
 END;
 $$;
 
--- Stok menipis: SKU aktif dengan minimum > 0 dan stok ≤ minimum, beserta modal dan harga beli terakhir.
-CREATE FUNCTION public.djm_list_low_stock() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-BEGIN
-  PERFORM djm.require_staff();
-  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('id',s.id,'sku',s.sku,'name',coalesce(s.display_name,s.name),'unit',s.unit,
-      'stock',coalesce(b.on_hand,0)::text,'minimum',s.minimum_stock::text,'unit_cost',s.unit_cost::text,
-      'last_cost',(SELECT l.unit_cost FROM djm.material_purchase_lines l JOIN djm.material_purchases p ON p.id=l.purchase_id
-        WHERE l.sparepart_id=s.id AND p.status='received' ORDER BY p.received_at DESC LIMIT 1)::text)
-      ORDER BY coalesce(b.on_hand,0)/nullif(s.minimum_stock,0), s.name)
-    FROM djm.spareparts s LEFT JOIN djm.stock_balances b ON b.sparepart_id=s.id
-    WHERE s.active AND s.minimum_stock>0 AND coalesce(b.on_hand,0)<=s.minimum_stock),'[]'::jsonb);
-END;
-$$;
-
 -- Pilihan barang di form belanja: SKU aktif/menunggu persetujuan beserta stok, modal, dan harga beli terakhir.
 CREATE FUNCTION public.djm_list_material_parts() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
@@ -485,10 +470,10 @@ REVOKE ALL ON FUNCTION djm.notify_system(text,text,text,text,text,text,uuid), dj
   djm.material_purchase_json(uuid), djm.stock_quantity_text(numeric) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.djm_save_material_purchase(uuid,uuid,integer,text,date,uuid,text,text,jsonb),
   public.djm_set_material_purchase_status(uuid,uuid,integer,text,text), public.djm_get_material_purchase(uuid),
-  public.djm_list_material_purchases(date,date), public.djm_list_low_stock(), public.djm_list_material_parts() FROM PUBLIC, anon;
+  public.djm_list_material_purchases(date,date), public.djm_list_material_parts() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.djm_save_material_purchase(uuid,uuid,integer,text,date,uuid,text,text,jsonb),
   public.djm_set_material_purchase_status(uuid,uuid,integer,text,text), public.djm_get_material_purchase(uuid),
-  public.djm_list_material_purchases(date,date), public.djm_list_low_stock(), public.djm_list_material_parts() TO authenticated;
+  public.djm_list_material_purchases(date,date), public.djm_list_material_parts() TO authenticated;
 
 NOTIFY pgrst,'reload schema';
 COMMIT;

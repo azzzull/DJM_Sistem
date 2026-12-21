@@ -38,8 +38,6 @@ async function stub(page: Page, saves: Record<string, unknown>[], statuses: Reco
     inventory: (rpc) => rpc === 'djm_list_sparepart_products' ? ok(products) : rpc === 'djm_list_sparepart_brands' ? ok(brands) : ok([]),
     materialPurchase(rpc, args, account) {
       if (rpc === 'djm_list_material_parts') return ok([oil, filter])
-      if (rpc === 'djm_list_low_stock') return ok([{ id: oil.id, sku: oil.sku, name: oil.name, unit: oil.unit, stock: oil.stock,
-        minimum: oil.minimum, unit_cost: oil.unit_cost, last_cost: oil.last_cost }])
       if (rpc === 'djm_list_material_purchases') {
         const items = [...purchases.values()].map((row) => ({ id: row.id, kind: 'material', number: row.number, status: row.status,
           date: row.purchase_date, supplier_name: row.supplier_name, total: row.total, items: (row.lines as Line[]).length }))
@@ -67,13 +65,12 @@ async function stub(page: Page, saves: Record<string, unknown>[], statuses: Reco
   })
 }
 
-test('Admin: stok menipis → beli, tambah barang baru menunggu harga Owner, langsung diterima', async ({ page }) => {
+test('Admin: notifikasi stok menipis → beli, tambah barang baru menunggu harga Owner, langsung diterima', async ({ page }) => {
   const saves: Record<string, unknown>[] = []
   await stub(page, saves, [])
   await login(page, accounts.admin, '/belanja')
   await expect(page.getByRole('heading', { name: 'Belanja Material' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: /Stok menipis \(1\)/ })).toBeVisible()
-  await expect(page.getByText('sisa 2 botol · minimum 3 botol')).toBeVisible()
+  await expect(page.getByText(/Stok menipis/)).toHaveCount(0)
   await expect(page.getByText('PB-000007 · 1 barang · dari Pengadaan')).toBeVisible()
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 800 })
@@ -81,7 +78,8 @@ test('Admin: stok menipis → beli, tambah barang baru menunggu harga Owner, lan
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await page.screenshot({ path: test.info().outputPath('belanja-daftar.png'), fullPage: true })
-  await page.getByRole('link', { name: `Beli ${oil.name}` }).click()
+  // Tautan notifikasi stok menipis membuka form belanja dengan barang itu.
+  await page.goto(`/belanja/baru?sku=${oil.id}`)
 
   await expect(page.getByRole('heading', { name: 'Catat Belanja' })).toBeVisible()
   const lines = page.getByRole('list', { name: 'Barang di belanja' })

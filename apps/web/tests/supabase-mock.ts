@@ -202,7 +202,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (options.materialPurchase && /^\/rest\/v1\/rpc\/djm_(save_material_purchase|set_material_purchase_status|get_material_purchase|list_material_purchases|list_low_stock|list_material_parts)$/.test(url.pathname)) {
+    if (options.materialPurchase && /^\/rest\/v1\/rpc\/djm_(save_material_purchase|set_material_purchase_status|get_material_purchase|list_material_purchases|list_material_parts)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Material purchase RPC called without authorized staff')

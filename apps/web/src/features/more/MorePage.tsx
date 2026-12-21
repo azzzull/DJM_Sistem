@@ -31,7 +31,7 @@ export function MorePage({ role }: { role: Role }) {
           {materialPurchaseEnabled && <li>
             <Link className="menu-row menu-link" to={materialPurchasePath}>
               <span className="menu-icon"><ShoppingCart size={21} aria-hidden="true" /></span>
-              <div className="min-w-0"><strong>Belanja Material</strong><small>Catat belanja sparepart, stok menipis, dan laporan pembelian</small></div>
+              <div className="min-w-0"><strong>Belanja Material</strong><small>Catat belanja sparepart dan laporan pembelian</small></div>
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </li>}

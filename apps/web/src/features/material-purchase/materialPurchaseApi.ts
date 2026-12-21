@@ -18,7 +18,6 @@ export type MaterialPart = {
   master_status: 'active' | 'pending' | 'draft'; whole_quantity: boolean
   stock: string; minimum: string; unit_cost: string | null; last_cost: string | null
 }
-export type LowStockPart = Pick<MaterialPart, 'id' | 'sku' | 'name' | 'unit' | 'stock' | 'minimum' | 'unit_cost' | 'last_cost'>
 export type PurchaseLine = {
   id: string; sparepart_id: string; sku: string; name: string; product_id: string; unit: string; qty: string; unit_cost: string
   amount: string; new_item: boolean; master_status: string; cost_before: string | null; cost_after: string | null; stock: string
@@ -66,14 +65,10 @@ function rows<T>(value: unknown, parse: (value: unknown) => T) { return Array.is
 function choice<T extends string>(value: unknown, options: readonly T[]) { return options.includes(value as T) ? value as T : fail() }
 const statuses = ['ordered', 'received', 'cancelled'] as const
 
-function lowStock(value: unknown): LowStockPart {
-  const row = record(value)
-  return { id: uuid(row.id), sku: string(row.sku), name: string(row.name), unit: string(row.unit), stock: decimal(row.stock),
-    minimum: decimal(row.minimum), unit_cost: nullable(row.unit_cost, decimal), last_cost: nullable(row.last_cost, decimal) }
-}
 function part(value: unknown): MaterialPart {
   const row = record(value)
-  return { ...lowStock(row), part_number: nullable(row.part_number, string),
+  return { id: uuid(row.id), sku: string(row.sku), name: string(row.name), unit: string(row.unit), stock: decimal(row.stock),
+    minimum: decimal(row.minimum), unit_cost: nullable(row.unit_cost, decimal), last_cost: nullable(row.last_cost, decimal), part_number: nullable(row.part_number, string),
     master_status: choice(row.master_status, ['active', 'pending', 'draft'] as const), whole_quantity: bool(row.whole_quantity) }
 }
 function line(value: unknown): PurchaseLine {
@@ -115,7 +110,6 @@ function createMaterialPurchaseApi(token: string) {
   return {
     report: async (from: string, to: string, signal: AbortSignal) =>
       report(await rpc('djm_list_material_purchases', { p_from: from, p_to: to }, signal)),
-    lowStock: async (signal: AbortSignal) => rows(await rpc('djm_list_low_stock', {}, signal), lowStock),
     parts: async (signal: AbortSignal) => rows(await rpc('djm_list_material_parts', {}, signal), part),
     detail: async (id: string, signal: AbortSignal) => {
       const data = await rpc('djm_get_material_purchase', { p_id: id }, signal)
