@@ -6,7 +6,7 @@
 
 - **Masalah.** Owner hanya bisa menyetujui atau menolak nota; tidak ada isian diskon.
 - **Perubahan.** Dialog Keputusan Owner kini memakai form diskon yang sama dengan ACC tagihan aktual: diskon per item (maksimal nilai item) lalu diskon total persen atau nominal dari sisa setelah diskon item, dengan ringkasan total. Detail nota menampilkan diskon item, diskon total, dan total; pembayaran, kembalian, dan daftar nota memakai total setelah diskon. Admin tidak dapat memberi diskon (server menolak).
-- **Kandidat 052 belum diterapkan.** Perlu izin pengguna; frontend dan 052 harus dirilis bersamaan. [Status kandidat 052](../supabase/MIGRATION_STATUS.md#kandidat-052--diskon-owner-pada-nota-penjualan-langsung)
+- **052 diterapkan ke produksi** pada 21 Desember 2026 08.54 WIB lewat Management API (preflight, dry-run, postflight lulus; belum ada entri ledger 050–052), disusul rilis frontend `f4b263c`. [Status migrasi 052](../supabase/MIGRATION_STATUS.md#migration-052--diskon-owner-pada-nota-penjualan-langsung)
 - **PASS lokal.** SQL `tests/77` lulus 21 langkah; `tests/73` dan `tests/76` tetap lulus. Lint, typecheck, 55 unit test, dan build lulus. `cashier.spec.ts` lulus 2/2, termasuk diskon item yang melebihi nilai ditolak sebelum dikirim, ACC diskon item 5.000 + 10% (total Rp. 40.500), kembalian, dan overflow 320–1440 px. Diperiksa dengan screenshot 320 px dan 390 px.
 
 ## Kasir · Tagihan servis dan penjualan langsung · 21 Desember 2026

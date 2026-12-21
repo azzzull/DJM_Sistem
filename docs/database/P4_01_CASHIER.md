@@ -5,7 +5,7 @@
 ## Keputusan pengguna · 21 Desember 2026
 
 - Nota penjualan langsung **selalu ACC Owner**. Stok berkurang saat Owner menyetujui, bukan saat nota dibuat.
-- Saat ACC, **Owner dapat memberi diskon** per item dan/atau diskon total (persen atau nominal), sama seperti ACC tagihan aktual 048 (kandidat 052).
+- Saat ACC, **Owner dapat memberi diskon** per item dan/atau diskon total (persen atau nominal), sama seperti ACC tagihan aktual 048 (migration 052, diterapkan 21 Des 2026).
 - Nota langsung dibayar **lunas sekali**. Tagihan servis boleh dibayar bertahap (uang muka), **sejak PKB dibuat**.
 - Nama dan nomor telepon pembeli **opsional**.
 - Retur dan pembatalan nota setelah stok keluar **belum dibangun**.
