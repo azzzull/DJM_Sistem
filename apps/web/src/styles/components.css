@@ -713,6 +713,7 @@
   .checkout-docs { display: flex; flex-wrap: wrap; align-items: start; gap: 0.5rem; }
   .checkout { display: grid; gap: 1rem; min-inline-size: 0; }
   .checkout-main { display: grid; align-content: start; gap: 1rem; min-inline-size: 0; }
+  .checkout-main .qs-paper { max-inline-size: none; }
   .checkout-side { display: grid; align-content: start; gap: 0.75rem; min-inline-size: 0; }
   @media (min-width: 1024px) {
     .checkout { grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem); align-items: start; }
