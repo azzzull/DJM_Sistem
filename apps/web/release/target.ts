@@ -57,9 +57,8 @@ const definitions = {
   VITE_DJM_SPAREPART_PRODUCTS_API: ['__DJM_SPAREPART_PRODUCTS_API_ENABLED__', true],
   // Status pengerjaan per pekerjaan (Menunggu sparepart, Menunggu konfirmasi pelanggan, Ditunda) memerlukan migration 056 (terverifikasi di target 21 Des 2026).
   VITE_DJM_JOB_WORK_STATE_API: ['__DJM_JOB_WORK_STATE_API_ENABLED__', true],
-  // Catat Pengecekan per rekomendasi (Master Jasa + komponen), PDF Hasil Pemeriksaan, dan isian awal penawaran memerlukan migration 057.
-  // Aktifkan hanya setelah 057 terverifikasi di target.
-  VITE_DJM_WORKSHOP_PLAN_API: ['__DJM_WORKSHOP_PLAN_API_ENABLED__', false],
+  // Catat Pengecekan per rekomendasi (Master Jasa + komponen), PDF Hasil Pemeriksaan, dan isian awal penawaran memerlukan migration 057 (terverifikasi di target 21 Des 2026).
+  VITE_DJM_WORKSHOP_PLAN_API: ['__DJM_WORKSHOP_PLAN_API_ENABLED__', true],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))
