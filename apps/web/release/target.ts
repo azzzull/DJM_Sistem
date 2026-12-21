@@ -51,8 +51,8 @@ const definitions = {
   VITE_DJM_CASHIER_API: ['__DJM_CASHIER_API_ENABLED__', true],
   // Lonceng notifikasi, kotak masuk Owner lengkap, dan push memerlukan migration 053 (terverifikasi di target 21 Des 2026).
   VITE_DJM_NOTIFICATIONS_API: ['__DJM_NOTIFICATIONS_API_ENABLED__', true],
-  // Pengadaan disederhanakan (non-stok beli langsung/inden, Menunggu sparepart, tanpa penugasan petugas) memerlukan migration 054.
-  VITE_DJM_PROCUREMENT_SIMPLE_API: ['__DJM_PROCUREMENT_SIMPLE_API_ENABLED__', false],
+  // Pengadaan disederhanakan (non-stok beli langsung/inden, Menunggu sparepart, tanpa penugasan petugas) memerlukan migration 054 (terverifikasi di target 21 Des 2026).
+  VITE_DJM_PROCUREMENT_SIMPLE_API: ['__DJM_PROCUREMENT_SIMPLE_API_ENABLED__', true],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))
