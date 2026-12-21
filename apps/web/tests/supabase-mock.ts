@@ -19,7 +19,7 @@ const cors = {
   'access-control-allow-headers': 'apikey, authorization, content-type, content-profile, accept-profile, x-client-info, x-supabase-api-version, prefer',
 }
 
-type MockResponse = { status: number; json?: object | null }
+type MockResponse = { status: number; json?: object | number | null }
 type StubOptions = {
   apiOrigin?: string
   profile?: (account: Account, request: Request) => Promise<MockResponse | undefined> | MockResponse | undefined
@@ -37,6 +37,7 @@ type StubOptions = {
   reactivateMechanic?: (args: Record<string, unknown>, account: Account) => MockResponse
   pkb?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   cashier?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  notifications?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
 }
 
 function tokenResponse(account: Account) {
@@ -205,6 +206,24 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Cashier RPC called without authorized staff')
       await send(await options.cashier(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (/^\/rest\/v1\/rpc\/djm_(list_notifications|notification_unread_count|mark_notifications_read|push_public_key|(save|delete)_push_subscription|owner_inbox_links)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Notification RPC called without authorized staff')
+      const rpc = url.pathname.split('/').at(-1)!
+      // Lonceng (053) dipoll di shell aplikasi; spec yang tidak menguji notifikasi menerima nol/kosong.
+      if (!options.notifications) await route.fulfill({ status: 200, json: rpc === 'djm_owner_inbox_links' ? [] : 0, headers: cors })
+      else await send(await options.notifications(rpc, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (options.notifications && url.pathname === '/rest/v1/rpc/djm_owner_inbox') {
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Kotak masuk dipanggil tanpa staf')
+      await send(await options.notifications('djm_owner_inbox', {}, account))
       return
     }
 

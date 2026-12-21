@@ -71,3 +71,39 @@ self.addEventListener('message', (event) => {
     })())
   }
 })
+
+// Push notification dari Edge Function push-dispatch: { title, body, link, tag }.
+type PushPayload = { title?: unknown; body?: unknown; link?: unknown; tag?: unknown }
+const internalLink = (value: unknown) => typeof value === 'string' && /^\/(?![/\\])[A-Za-z0-9/_?=&.-]*$/.test(value) ? value : '/'
+
+self.addEventListener('push', (event) => {
+  let payload: PushPayload = {}
+  try { payload = event.data?.json() as PushPayload ?? {} } catch { payload = { body: event.data?.text() } }
+  const title = typeof payload.title === 'string' && payload.title ? payload.title : 'Diant Jaya Motor'
+  event.waitUntil((async () => {
+    await self.registration.showNotification(title, {
+      body: typeof payload.body === 'string' ? payload.body : '',
+      icon: '/djm-192.png',
+      badge: '/djm-192.png',
+      tag: typeof payload.tag === 'string' ? payload.tag : undefined,
+      data: { url: internalLink(payload.link) },
+    })
+    // Tab yang terbuka memuat ulang jumlah di lonceng.
+    for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage('DJM_NOTIFICATION')
+  })())
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = new URL(internalLink((event.notification.data as { url?: unknown } | null)?.url), scope).href
+  event.waitUntil((async () => {
+    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const tab = tabs.find((client) => new URL(client.url).origin === new URL(scope).origin)
+    if (tab) {
+      await tab.focus()
+      await tab.navigate(target).catch(() => undefined)
+      return
+    }
+    await self.clients.openWindow(target)
+  })())
+})

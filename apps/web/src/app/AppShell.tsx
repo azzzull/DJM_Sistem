@@ -6,6 +6,9 @@ import { useAuth, useCurrentStaff } from '../features/auth/AuthProvider'
 import { ownerInboxEnabled } from '../features/approvals/approvalsConfig'
 import { useInboxBadge, useInboxPolling } from '../features/approvals/approvalsApi'
 import { procurementEnabled } from '../features/procurement/procurementConfig'
+import { notificationsEnabled } from '../features/notifications/notificationsConfig'
+import { useNotificationPolling, useUnreadNotifications } from '../features/notifications/notificationsApi'
+import { NotificationsPanel } from '../features/notifications/NotificationsPanel'
 import { DialogShell } from '../shared/ui/DialogShell'
 import { EmptyState, OfflineNotice } from '../shared/ui/feedback'
 import { AppUpdateNotice } from './AppUpdateNotice'
@@ -123,8 +126,12 @@ export function BottomNav(props: NavProps) {
 }
 
 function NotificationButton({ onClick }: { onClick: () => void }) {
-  return <Button className="icon-button" variant="ghost" aria-label="Notifikasi" aria-haspopup="dialog" onClick={onClick}>
+  const unread = useUnreadNotifications()
+  const count = notificationsEnabled ? unread : 0
+  return <Button className="icon-button" variant="ghost" aria-label={count > 0 ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi'}
+    aria-haspopup="dialog" onClick={onClick}>
     <Bell size={18} aria-hidden="true" />
+    {count > 0 && <span className="notification-dot" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
   </Button>
 }
 
@@ -161,8 +168,8 @@ function ShellDialogs({ role, staffName, active, dismiss }: {
 }) {
   const { signOut } = useAuth()
   return active === 'notifications' ? (
-    <DialogShell open onDismiss={dismiss} title="Notifikasi" lightDismiss>
-      <EmptyState icon={Bell} title="Notifikasi belum tersedia" />
+    <DialogShell open onDismiss={dismiss} title="Notifikasi" lightDismiss layout={notificationsEnabled ? 'popup' : 'default'}>
+      {notificationsEnabled ? <NotificationsPanel dismiss={dismiss} /> : <EmptyState icon={Bell} title="Notifikasi belum tersedia" />}
     </DialogShell>
   ) : (
     <DialogShell open onDismiss={dismiss} title="Akun" description={staffName} lightDismiss
@@ -174,6 +181,7 @@ function ShellDialogs({ role, staffName, active, dismiss }: {
 
 export function AppShell({ role, section, children }: NavProps & { children: ReactNode }) {
   useInboxPolling(ownerInboxEnabled && role === 'owner')
+  useNotificationPolling()
   const { pathname } = useLocation()
   const isPkb = pathname.replace(/\/+$/, '') === pkbPath
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop)

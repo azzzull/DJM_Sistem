@@ -215,3 +215,10 @@ test('kasir (051) aktif di produksi dan memerlukan tagihan aktual 048 serta stat
   assert.throws(() => resolveFlags({ ...approved, VITE_DJM_CASHIER_API: 'true', VITE_DJM_PKB_STATUS_SYNC_API: 'false' }, false), /CASHIER_API memerlukan/)
   assert.equal(resolveFlags({ ...approved, VITE_DJM_CASHIER_API: 'true' }, false).define.__DJM_CASHIER_API_ENABLED__, 'true')
 })
+
+test('notifikasi (053) mati di produksi sampai migrasi terverifikasi dan memerlukan kasir 051 serta inbox 045', () => {
+  assert.equal(productionFlags.VITE_DJM_NOTIFICATIONS_API, false)
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_NOTIFICATIONS_API: 'true' }, true), /NOTIFICATIONS_API harus false/)
+  assert.throws(() => resolveFlags({ ...approved, VITE_DJM_NOTIFICATIONS_API: 'true', VITE_DJM_CASHIER_API: 'false' }, false), /NOTIFICATIONS_API memerlukan/)
+  assert.equal(resolveFlags({ ...approved, VITE_DJM_NOTIFICATIONS_API: 'true' }, false).define.__DJM_NOTIFICATIONS_API_ENABLED__, 'true')
+})

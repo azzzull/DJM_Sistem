@@ -15,6 +15,8 @@ import { estimationError, priceSourceLabels, usePkbEstimation } from '../pkb/pkb
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { inboxTotal, markInboxSeen, useApprovalsApi } from './approvalsApi'
+import { useNotificationsApi } from '../notifications/notificationsApi'
+import type { OwnerLink } from '../notifications/notificationsApi'
 import type { ApprovalsApi, InboxNonStock, InboxPriceRequest } from './approvalsApi'
 
 const moneyPattern = /^\d{1,16}(?:\.\d{1,2})?$/
@@ -115,14 +117,43 @@ function NonStockDialog({ item, mode, onClose, onDone }: { item: InboxNonStock; 
   </DialogShell>
 }
 
+const linkGroups: { kind: string; title: string; action: string }[] = [
+  { kind: 'quote_review', title: 'Penawaran Servis', action: 'Tinjau Penawaran' },
+  { kind: 'final_bill', title: 'Tagihan Aktual', action: 'Tinjau Tagihan' },
+  { kind: 'counter_sale', title: 'Nota Penjualan Langsung', action: 'Tinjau Nota' },
+  { kind: 'sparepart', title: 'Sparepart Baru', action: 'Tinjau Sparepart' },
+]
+
+/** Item yang diputuskan di halamannya sendiri; kartu di sini hanya mengarahkan ke sana. */
+function LinkSections({ links }: { links: OwnerLink[] }) {
+  return <>{linkGroups.map((group) => {
+    const items = links.filter((item) => item.kind === group.kind)
+    return items.length > 0 && <DetailSection key={group.kind} title={`${group.title} (${items.length})`}>
+      <ul className="grid min-w-0 gap-2" aria-label={`${group.title} menunggu keputusan`} role="list">
+        {items.map((item) => <ItemCard key={item.id} title={<strong>{item.subject}</strong>}
+          actions={<Link className="button button--primary" to={item.link}>{group.action}</Link>}>
+          <p className="subheading">{item.title} · {when(item.created_at)}</p>
+          {item.amount !== null && <p>{rupiah(item.amount)}</p>}
+        </ItemCard>)}
+      </ul>
+    </DetailSection>
+  })}</>
+}
+
+type Combined = Awaited<ReturnType<ApprovalsApi['inbox']>> & { links: OwnerLink[] }
+
 export function ApprovalsPage() {
   const api = useApprovalsApi()
-  const reader = useCallback((signal: AbortSignal) => api!.inbox(signal), [api])
+  const notifications = useNotificationsApi()
+  const reader = useCallback(async (signal: AbortSignal): Promise<Combined> => {
+    const [inbox, links] = await Promise.all([api!.inbox(signal), notifications ? notifications.ownerLinks(signal) : []])
+    return { ...inbox, links }
+  }, [api, notifications])
   const { result, retry } = useRead(api ? reader : null)
   const [price, setPrice] = useState<InboxPriceRequest | null>(null)
   const [stock, setStock] = useState<{ item: InboxNonStock; mode: StockMode } | null>(null)
   const [notice, setNotice] = useState('')
-  const total = result.status === 'ready' ? inboxTotal(result.data) : null
+  const total = result.status === 'ready' ? inboxTotal(result.data) + result.data.links.length : null
   useEffect(() => { if (total !== null) markInboxSeen(total) }, [total])
   const done = (message: string) => { setPrice(null); setStock(null); setNotice(message); retry() }
 
@@ -133,6 +164,7 @@ export function ApprovalsPage() {
     {api && result.status === 'error' && <ErrorState title="Inbox gagal dimuat" description={result.description} onRetry={retry} />}
     {api && (result.status === 'loading' || result.status === 'idle') && <LoadingState label="Memuat persetujuan…" />}
     {api && result.status === 'ready' && (total === 0 ? <EmptyState title="Tidak ada yang menunggu keputusan" /> : <>
+      <LinkSections links={result.data.links} />
       {result.data.price_requests.length > 0 && <DetailSection title={`Harga Jasa (${result.data.price_requests.length})`}>
         <ul className="grid min-w-0 gap-2" aria-label="Permintaan harga jasa" role="list">
           {result.data.price_requests.map((item) => <ItemCard key={item.id}

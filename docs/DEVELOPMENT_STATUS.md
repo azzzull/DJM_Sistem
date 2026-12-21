@@ -2,6 +2,13 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Notifikasi terpusat, push, dan PDF kwitansi/nota · 21 Desember 2026
+
+- **PDF A4.** Tombol "Cetak Kwitansi" (tagihan servis yang sudah lunas) dan "Cetak Nota" (nota langsung lunas) mengunduh PDF A4 berkop DJM: rincian item dan diskon, total, pembayaran, terbilang, dan dua kolom tanda tangan. Nomor telepon kop masih placeholder `letterContact`.
+- **Notifikasi (kandidat 053, flag `VITE_DJM_NOTIFICATIONS_API` mati di produksi).** Lonceng dengan jumlah belum dibaca; dialog daftar notifikasi yang membuka halaman masing-masing; tandai dibaca; aktifkan push per perangkat. Owner menerima permintaan ACC penawaran, tagihan aktual, nota langsung, pengadaan, barang non-stok, harga jasa, dan sparepart baru; Admin menerima keputusan Owner. Halaman Persetujuan menampilkan semua jenis yang menunggu. Push lewat Edge Function `push-dispatch` + `pg_net`. [Kontrak](database/P4_02_NOTIFICATIONS.md) · [Status migrasi](../supabase/MIGRATION_STATUS.md#kandidat-053--notifikasi-terpusat-dan-push-notification)
+- **PASS lokal.** SQL `tests/78` 34 langkah; lint, typecheck, 60 unit test, build lulus; `notifications.spec.ts` 3/3 (lonceng, klik membuka nota dan menandai dibaca, tandai semua, tautan luar dinetralkan, pesan push belum siap, bagian Persetujuan baru, overflow 320–1440 px); `cashier.spec.ts` 2/2 termasuk unduhan PDF. Diperiksa dengan screenshot 390 px dan 1280 px.
+- **Berikutnya (perlu izin).** Terapkan 053, deploy Edge Function, isi `dispatch_url`, inisialisasi kunci VAPID, nyalakan flag produksi.
+
 ## Kasir · Diskon Owner pada nota penjualan langsung · 21 Desember 2026
 
 - **Masalah.** Owner hanya bisa menyetujui atau menolak nota; tidak ada isian diskon.
