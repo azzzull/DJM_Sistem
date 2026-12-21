@@ -47,8 +47,8 @@ const definitions = {
   VITE_DJM_PKB_FINAL_BILL_API: ['__DJM_PKB_FINAL_BILL_API_ENABLED__', true],
   // Status PKB otomatis dan Riwayat memerlukan migration 049. Aktifkan hanya setelah 049 terverifikasi di target.
   VITE_DJM_PKB_STATUS_SYNC_API: ['__DJM_PKB_STATUS_SYNC_API_ENABLED__', true],
-  // Kasir (nota penjualan langsung, pembayaran PKB, kwitansi, serah terima) memerlukan migration 051. Aktifkan hanya setelah 051 terverifikasi.
-  VITE_DJM_CASHIER_API: ['__DJM_CASHIER_API_ENABLED__', false],
+  // Kasir (nota penjualan langsung, pembayaran PKB, kwitansi, serah terima) memerlukan migration 051 (terverifikasi di target 21 Des 2026).
+  VITE_DJM_CASHIER_API: ['__DJM_CASHIER_API_ENABLED__', true],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))

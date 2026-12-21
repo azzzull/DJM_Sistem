@@ -1,6 +1,6 @@
 # P4-01 · Kasir: tagihan servis dan penjualan sparepart langsung (kandidat 051)
 
-Kandidat [Migration 051](../../supabase/migrations/20261221005100_051_cashier_counter_sales_pkb_payments.review.sql) belum diterapkan ke produksi. Frontend memakai flag `VITE_DJM_CASHIER_API` (default `false`); flag ini bergantung pada `VITE_DJM_PKB_FINAL_BILL_API` (048) dan `VITE_DJM_PKB_STATUS_SYNC_API` (049).
+[Migration 051](../../supabase/migrations/20261221005100_051_cashier_counter_sales_pkb_payments.review.sql) diterapkan ke produksi pada 21 Desember 2026 (lewat SQL, belum di ledger). Frontend memakai flag `VITE_DJM_CASHIER_API` (`true` di profil produksi, `false` di `.env.example`); flag ini bergantung pada `VITE_DJM_PKB_FINAL_BILL_API` (048) dan `VITE_DJM_PKB_STATUS_SYNC_API` (049).
 
 ## Keputusan pengguna · 21 Desember 2026
 

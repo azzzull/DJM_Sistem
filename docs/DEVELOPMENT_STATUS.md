@@ -5,9 +5,9 @@
 ## Kasir · Tagihan servis dan penjualan langsung · 21 Desember 2026
 
 - **Halaman `/kasir`** (flag `VITE_DJM_CASHIER_API`, default `false`) dengan dua tab. **Tagihan Servis**: daftar PKB dengan tagihan/pembayaran/Siap diambil, rincian tagihan atau kwitansi, riwayat pembayaran, dialog Terima Pembayaran (uang muka sejak PKB dibuat, pengembalian dana, metode tunai/transfer/QRIS/lainnya). Saat lunas, kwitansi terbit dan muncul dialog "Apakah pelanggan langsung mengambil kendaraan?"; bila Tidak, PKB tetap Siap diambil dan tombol Serah Terima Kendaraan tersedia. **Penjualan Langsung**: nota sparepart dengan nama/telepon pembeli opsional, diajukan ke Owner; Owner menyetujui (stok berkurang) atau menolak dengan alasan; nota disetujui dibayar lunas dengan uang diterima dan kembalian. Owner melihat jumlah nota yang menunggu ACC.
-- **Kandidat 051 belum diterapkan.** Tanpa 051 dan flag, menu Kasir tetap menampilkan halaman kosong lama. [Status kandidat 051](../supabase/MIGRATION_STATUS.md#kandidat-051--kasir-nota-langsung-dan-pembayaran-pkb) · [Kontrak](database/P4_01_CASHIER.md)
+- **051 diterapkan ke produksi** pada 21 Desember 2026 08.32 WIB lewat Management API (preflight, dry-run, postflight lulus; belum ada entri ledger 050/051). Flag `VITE_DJM_CASHIER_API` kini `true` di profil produksi. [Status migrasi 051](../supabase/MIGRATION_STATUS.md#migration-051--kasir-nota-langsung-dan-pembayaran-pkb) · [Kontrak](database/P4_01_CASHIER.md)
 - **PASS lokal.** SQL `tests/76` dan `tests/73` lulus pada PostgreSQL 16 (001–051). Lint, typecheck, 55 unit test, dan build lulus. `cashier.spec.ts` lulus 2/2 (uang muka → lunas → tanya serah terima → serah terima; nota Admin → ACC Owner → bayar tunai dengan kembalian), termasuk overflow 320–1440 px dan dialog nota pada 320 px. Diperiksa dengan screenshot 390 px dan 320 px.
-- **Belum.** Retur/pembatalan nota, cetak PDF kwitansi dan nota, laporan kas harian.
+- **Belum.** Retur/pembatalan nota, cetak PDF kwitansi dan nota, laporan kas harian, rekonsiliasi ledger 050–051.
 
 ## Detail PKB · Tahap berjalan dan urutan tampilan per tahap · 20 Desember 2026
 
