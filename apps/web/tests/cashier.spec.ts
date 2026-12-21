@@ -75,6 +75,11 @@ test('Uang muka lalu pelunasan menerbitkan kwitansi dan menanyakan serah terima'
   await ask.getByRole('button', { name: 'Tidak, nanti diambil' }).click()
   await expect(page.getByText('Kendaraan menunggu diambil.')).toBeVisible()
   await expect(page.getByText('KW-2026-00001').first()).toBeVisible()
+  const receiptPdf = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Cetak Kwitansi' }).click()
+  const receiptFile = await receiptPdf
+  expect(receiptFile.suggestedFilename()).toBe('kwitansi-KW-2026-00001.pdf')
+  if (process.env.DJM_PDF_DIR) await receiptFile.saveAs(process.env.DJM_PDF_DIR + '/kwitansi.pdf')
   expect(state.calls.some((call) => call.rpc === 'djm_release_pkb_vehicle')).toBe(false)
 
   await page.getByRole('button', { name: 'Serah Terima Kendaraan' }).click()
@@ -177,6 +182,11 @@ test('Nota langsung: Admin mengajukan, Owner ACC dengan diskon, lalu dibayar tun
   await pay.getByRole('button', { name: 'Simpan Pembayaran' }).click()
   await expect(page.getByText('Nota NT-2026-00001 lunas. Kembalian Rp. 9.500.')).toBeVisible()
   expect(calls.find((call) => call.rpc === 'djm_pay_counter_sale')?.args).toMatchObject({ p_method: 'cash', p_cash_tendered: '50000.00' })
+  const notaPdf = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Cetak Nota' }).click()
+  const notaFile = await notaPdf
+  expect(notaFile.suggestedFilename()).toBe('nota-NT-2026-00001.pdf')
+  if (process.env.DJM_PDF_DIR) await notaFile.saveAs(process.env.DJM_PDF_DIR + '/nota.pdf')
   await page.screenshot({ path: process.env.DJM_SHOT_NOTA ?? 'test-results/kasir-nota.png', fullPage: true })
   await noOverflow(page)
 })

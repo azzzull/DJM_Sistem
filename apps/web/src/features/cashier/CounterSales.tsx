@@ -18,7 +18,9 @@ import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { cashierError, methodLabel, paymentMethods } from './cashierApi'
 import type { CashierApi, CounterSale, PaymentMethod, SalePart, SaleStatus, SaleSummary } from './cashierApi'
+import { saleDocument } from './cashierDocument'
 import { money } from './money'
+import { PrintButton } from './PrintButton'
 
 const pageSize = 20
 const maxOffset = 2147483620
@@ -292,6 +294,7 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
       <div className="flex flex-wrap gap-2">
         {sale.status === 'pending' && sale.can_decide && <Button onClick={() => { setNotice(''); setDialog('decide') }}>Setujui / Tolak</Button>}
         {sale.status === 'approved' && <Button onClick={() => { setNotice(''); setDialog('pay') }}>Terima Pembayaran</Button>}
+        {sale.status === 'paid' && <PrintButton label="Cetak Nota" build={() => saleDocument(sale)} />}
       </div>
     </Card>
     {dialog === 'decide' && <DecideDialog api={api} sale={sale} onDismiss={() => setDialog(null)} onSaved={saved} />}

@@ -15,7 +15,9 @@ import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { cashierError, methodLabel, paymentMethods } from './cashierApi'
 import type { CashierApi, CashierPkbSummary, PaymentMethod, PkbCashier } from './cashierApi'
+import { receiptDocument } from './cashierDocument'
 import { money, signedCents } from './money'
+import { PrintButton } from './PrintButton'
 
 const pageSize = 20
 const maxOffset = 2147483620
@@ -182,6 +184,7 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
           (number) => { setNotice(`Kwitansi ${number} terbit.`); setIssueError(''); setDialog({ kind: 'release', asked: true, receipt: number }); reload() },
           (failure) => setIssueError(cashierError(failure)))}>Terbitkan Kwitansi</Button>}
         {pkb.can_release && <Button variant={pkb.can_pay ? 'light' : 'primary'} onClick={() => setDialog({ kind: 'release', asked: false, receipt: null })}>Serah Terima Kendaraan</Button>}
+        {pkb.receipt && <PrintButton label="Cetak Kwitansi" build={() => receiptDocument(pkb)} />}
         <ButtonLink variant="ghost" to={`/servis/${pkb.pkb_id}`}>Buka PKB</ButtonLink>
       </div>
     </Card>
