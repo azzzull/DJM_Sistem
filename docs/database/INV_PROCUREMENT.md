@@ -99,3 +99,13 @@ npm run test:e2e -- tests/registered-vehicle-pricing.spec.ts tests/procurement.s
 
 Pemilih mencari dan menyimpan UUID yang dipilih. Fokus berpindah ke pencarian saat dibuka dan kembali ke tombol pemilih saat hasil dipilih atau Escape ditekan. Uji Chrome juga mencakup sentuhan dan pengukuran overflow pada delapan lebar layar. [Tes Pengadaan](../../apps/web/tests/procurement.spec.ts) · [Tes Estimasi dan Stock Issue](../../apps/web/tests/pkb-stock-issue.spec.ts)
 
+## Addendum kandidat 054 · Pengadaan tanpa penugasan dan Menunggu sparepart
+
+Keputusan pengguna 21 Desember 2026. Status: kandidat, belum diterapkan ke produksi.
+
+- ACC pengadaan stok tidak lagi mewajibkan anggaran, pembeli, atau penerima. Bila tidak diisi, setiap Owner/Admin boleh mencatat pembelian dan penerimaan. Bila diisi, aturan lama tetap berlaku.
+- Pengajuan yang dibuat Owner langsung disetujui (UI mengirim keputusan bersama pengajuan).
+- Barang non-stok punya cara pengadaan `direct` (beli langsung) atau `order` (pesan/inden), harga beli (`proposed_cost`), dan perkiraan datang (`eta`). Owner ACC cukup dengan harga jual; anggaran opsional. Barang yang ditambah Owner langsung berstatus `authorized`.
+- Aksi `order` mencatat barang inden sudah dipesan (setelah pelanggan menyetujui). Selama barang dipesan belum dibeli/dibatalkan, atau pengadaan PKB sudah di-ACC tetapi belum diterima penuh, PKB otomatis `waiting_parts` (Menunggu sparepart).
+- `buy` dengan `install: true` mencatat pembelian sekaligus pemasangan bila pekerjaan sedang dikerjakan.
+

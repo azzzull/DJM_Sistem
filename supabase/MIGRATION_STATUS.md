@@ -2,6 +2,12 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Kandidat Migration 054 · Pengadaan disederhanakan dan Menunggu sparepart
+
+- **Belum diterapkan.** File `migrations/20261221005400_054_procurement_simplified_waiting_parts.review.sql`, SHA-256 `0A38E55FAC6486D23AD772FE126E6ADB93E8BB4C375CE726A03EAD24C0D38E4F`. Bergantung pada 045–053. Belum ada preflight, dry-run, atau postflight produksi; belum ada entri ledger.
+- **Isi.** Kolom additive `sourcing`, `proposed_cost`, `eta`, `ordered_at`, `ordered_by` di `djm.pkb_non_stock_items`; constraint `procurement_versions` diganti `procurement_versions_decision_terms` (anggaran/pembeli/penerima opsional saat disetujui); fungsi diganti dengan signature sama: `djm.procurement_decide`, `djm_record_procurement_purchase`, `djm_receive_procurement_goods`, `djm_list_procurements`, `djm_get_procurement`, `djm_save_pkb_non_stock` (aksi `order`, `buy`+`install`), `djm_get_pkb_estimation`, `djm_owner_inbox`, `djm.derive_pkb_status`; fungsi trigger baru `djm.pkb_waiting_parts_trigger` dengan trigger di `pkb_non_stock_items`, `procurement_versions`, `purchase_lines`, `goods_receipt_lines`; sinkronisasi ulang status PKB aktif.
+- **Uji lokal PostgreSQL 16 PASS.** Database baru 001–054 lalu `tests/79_procurement_simplified_local.sql` (SHA-256 `7AFABF1E80D917D9DB66185FE1CBFB0EF0F69AD08D138AE3A01A362BEBE01624`): 19 OK dan 8 penolakan yang diharapkan. `tests/75` lulus; `tests/74` identik dengan 053 kecuali langkah 17 (`waiting_parts` manual kini kembali `in_progress`, sesuai keputusan status otomatis).
+
 ## Migration 053 · Notifikasi terpusat dan push notification
 
 - **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 053, pemasangan `pg_net`, deploy Edge Function, dan rilis ke master pada 21 Desember 2026. File `migrations/20261221005300_053_notifications_push.review.sql`, SHA-256 `CE403E919E395A20769667954CB1C0D49F4579AF71AB072F3C972BC81915B1E9`, dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-21 02:35:41Z (09.35 WIB); file ini memasang `pg_net` 0.20.4. Tidak ada entri ledger untuk 20261221005300; ledger 050–053 perlu direkonsiliasi sebelum memakai `supabase db push`. Bergantung pada 045–052.

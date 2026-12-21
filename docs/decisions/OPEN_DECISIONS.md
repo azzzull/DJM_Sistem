@@ -18,5 +18,6 @@
 - **Notifikasi dan push (disetujui pengguna 21 Des 2026; migration 053 diterapkan).** Penerima Owner (permintaan ACC) dan Admin (keputusan Owner); push lewat Edge Function Supabase. Masih terbuka: pengulangan otomatis push yang gagal (saat ini hanya saat ada notifikasi berikutnya; dapat ditambah `pg_cron`), notifikasi untuk peristiwa non-persetujuan (stok minimum, pengingat oli), dan pembersihan notifikasi lama. [Kontrak](../database/P4_02_NOTIFICATIONS.md)
 
 - **Invoice dan penawaran Owner (diputuskan pengguna 21 Des 2026).** Invoice dicetak dari tagihan aktual yang sudah di-ACC dengan nomor turunan `INV/<nomor PKB>/<versi>`; tidak ada nomor urut invoice di database. Penawaran yang disusun Owner langsung disetujui beserta diskonnya, tanpa tahap ACC terpisah.
+- **Pengadaan disederhanakan (diputuskan pengguna 21 Des 2026).** ACC barang non-stok tetap terpisah tetapi cukup harga jual; Admin mengisi harga beli dan usulan harga jual; barang beli langsung bisa langsung dibeli setelah ACC dan disetujui pelanggan, barang inden dicatat dipesan dan PKB berstatus Menunggu sparepart sampai barang datang. Penugasan petugas beli/terima dihapus dari alur. Hanya Owner yang ACC. Kandidat migration 054.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.

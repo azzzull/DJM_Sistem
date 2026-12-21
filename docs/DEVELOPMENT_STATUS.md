@@ -2,6 +2,17 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Pengadaan disederhanakan dan status Menunggu sparepart · 21 Desember 2026
+
+Diminta pengguna: alur pengadaan sampai ACC terlalu rumit. Keputusan pengguna (21 Des 2026): ACC non-stok tetap terpisah tetapi disederhanakan, penugasan petugas beli/terima dihapus, hanya Owner yang ACC.
+
+- **Kandidat migration 054 (belum diterapkan ke produksi).** `supabase/migrations/20261221005400_054_procurement_simplified_waiting_parts.review.sql`. Additive: kolom `sourcing` (`direct`/`order`), `proposed_cost`, `eta`, `ordered_at`, `ordered_by` pada `djm.pkb_non_stock_items`; anggaran, pembeli, dan penerima pengadaan menjadi opsional; aksi non-stok baru `order`; `buy` dengan `install` (beli sekaligus pasang); barang yang ditambah Owner langsung disetujui; pengajuan pengadaan siapa pun Owner/Admin boleh beli dan terima bila tidak ditugaskan.
+- **Menunggu sparepart otomatis.** `djm.derive_pkb_status` kini memberi `waiting_parts` bila ada barang non-stok inden yang sudah dicatat dipesan, atau pengadaan PKB yang sudah di-ACC tetapi belum diterima penuh. Status kembali ke dikerjakan/disetujui setelah barang datang atau dibatalkan. Perubahan perilaku: `waiting_parts` manual tidak lagi dipertahankan (langkah 17 `tests/74` kini menghasilkan `in_progress`); tidak ada UI yang menyetel status itu manual.
+- **UI (flag `VITE_DJM_PROCUREMENT_SIMPLE_API`, default mati sampai 054 diterapkan).** Form non-stok di Buat Penawaran: pilihan "Beli langsung" / "Pesan / inden", harga beli, harga jual (Owner) atau usulan harga jual (Admin), selisih per satuan, perkiraan datang. ACC Owner hanya harga jual ("ACC Harga Jual", tanpa anggaran). Aksi "Catat Sudah Dipesan", tombol "Barang Datang", centang "Barang sudah dipasang" saat pekerjaan berjalan. Pengadaan stok: tanpa pilihan petugas, anggaran opsional, pengajuan Owner langsung disetujui.
+- **PASS lokal.** SQL `tests/79_procurement_simplified_local.sql` (27 langkah) pada database baru 001–054; `tests/75` dan `tests/74` (kecuali perubahan langkah 17 di atas) pada 054. Lint, typecheck, 60 unit test, build. E2E dengan flag menyala: `pkb-non-stock-simple.spec.ts` 1/1 (baru), `procurement.spec.ts` 6/6, `pkb-stock-issue.spec.ts:335` 1/1, notifikasi/quote-review/final-bill lulus; dengan flag mati `procurement.spec.ts` 6/6 dan `pkb-stock-issue.spec.ts:335` 1/1. Masih gagal sejak sebelum perubahan ini (gagal juga di kode asli): `pkb-stock-issue.spec.ts:51` dan `pkb-quote-multi.spec.ts:76`. Mock e2e kini melayani `djm_list_universal_spareparts`.
+- **Belum diuji:** tes SQL lama berbasis PowerShell `53`/`65`/`69` (69 menguji perilaku anggaran lama).
+- **Langkah berikutnya:** izin pengguna untuk preflight, dry-run, penerapan, dan postflight 054 di produksi; lalu menyalakan flag di `release/target.ts`.
+
 ## Kasir profesional, invoice, Pengaturan, dan penawaran Owner · 21 Desember 2026
 
 Tidak ada perubahan database; semua memakai RPC 047/048/051/052/053 yang sudah ada.

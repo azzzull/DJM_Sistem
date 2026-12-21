@@ -13,6 +13,7 @@ import type { PkbDetail } from './pkbApi'
 import { ownerInboxEnabled } from '../approvals/approvalsConfig'
 import { useRead } from './useRead'
 import { finalBillEnabled, quoteOwnerReviewEnabled } from './quoteReviewConfig'
+import { procurementSimpleEnabled } from '../procurement/simpleConfig'
 
 type NonStockSelection = { action: 'non-stock'; job: EstimateJob; operation: NonStockAction; item?: NonStockItem }
 export type EstimateSelection = { action: 'quote'; job: EstimateJob } | { action: 'decision' } |
@@ -126,20 +127,25 @@ function NonStockItems({ job, items, editable, owner, onAction }: {
         const approved = line?.decision?.outcome === 'approved'
         const actions: NonStockAction[] = []
         if (editable && owner && item.state === 'proposed') actions.push('authorize')
-        if (editable && owner && item.state === 'authorized') actions.push('adjust_budget')
+        const ordered = Boolean(item.ordered_at)
+        if (editable && owner && item.state === 'authorized' && !procurementSimpleEnabled) actions.push('adjust_budget')
         if (ownerInboxEnabled && editable && owner && item.state === 'authorized') actions.push('adjust_price')
         if (ownerInboxEnabled && editable && owner && (item.state === 'purchased' || item.state === 'installed')) actions.push('adjust_cost')
+        if (procurementSimpleEnabled && editable && approved && item.state === 'authorized' && item.sourcing === 'order' && !ordered) actions.push('order')
         if (editable && approved && item.state === 'authorized') actions.push('buy')
         if (editable && approved && item.state === 'purchased' && job.status === 'in_progress') actions.push('install')
         if (job.status !== 'completed' && (item.state === 'proposed' || item.state === 'authorized')) actions.push('cancel')
         if (job.status !== 'completed' && (item.state === 'purchased' || item.state === 'installed')) actions.push('return')
         return <li key={item.id} className="grid min-w-0 gap-2 rounded-lg border border-line p-2">
           <p className="font-semibold wrap-anywhere">{item.label} · {quantityText(item.qty, item.unit)}</p>
-          <p className="field-hint">{nonStockStates[item.state]}{item.state === 'authorized' && !approved &&
-            (line ? ' · Menunggu ACC pelanggan' : ' · Siap ditambahkan ke penawaran')}</p>
+          <p className="field-hint">{item.state === 'authorized' && ordered ? 'Dipesan · menunggu barang datang' : nonStockStates[item.state]}
+            {item.state === 'authorized' && !approved && (line ? ' · Menunggu ACC pelanggan' : ' · Siap ditambahkan ke penawaran')}
+            {procurementSimpleEnabled && item.sourcing && ` · ${item.sourcing === 'order' ? 'Pesan / inden' : 'Beli langsung'}`}
+            {item.eta && item.state === 'authorized' && ` · perkiraan datang ${item.eta.split('-').reverse().join('/')}`}</p>
+          {item.proposed_cost != null && item.state === 'proposed' && <p className="field-hint">Harga beli {estimateMoney(item.proposed_cost)} / {item.unit}</p>}
           {item.state === 'proposed' && item.proposed_price != null && <p className="field-hint">Usulan harga {estimateMoney(item.proposed_price)} / {item.unit} · menunggu Owner</p>}
           {item.selling_price !== null && <p className="field-hint">Harga jual {estimateMoney(item.selling_price)} / {item.unit}
-            {item.budget !== null && ` · Batas anggaran ${estimateMoney(item.budget)}`}</p>}
+            {item.budget !== null && !procurementSimpleEnabled && ` · Batas anggaran ${estimateMoney(item.budget)}`}</p>}
           {item.unit_cost !== null && <p className="field-hint wrap-anywhere">{[item.seller, item.purchase_date, item.purchase_reference,
             `Harga beli ${estimateMoney(item.unit_cost)} / ${item.unit}`].filter(Boolean).join(' · ')}</p>}
           {item.refund !== null && <p className="field-hint">Dana dikembalikan {estimateMoney(item.refund)}</p>}
@@ -151,7 +157,8 @@ function NonStockItems({ job, items, editable, owner, onAction }: {
             </li>)}</ul>
           </details>}
           {actions.length > 0 && <div className="flex min-w-0 flex-wrap gap-2">{actions.map((action) =>
-            <Button key={action} variant="light" onClick={() => onAction(action, item)}>{nonStockActions[action]}</Button>)}</div>}
+            <Button key={action} variant="light" onClick={() => onAction(action, item)}>
+              {action === 'buy' && procurementSimpleEnabled ? (ordered ? 'Barang Datang' : 'Catat Pembelian') : nonStockActions[action]}</Button>)}</div>}
         </li>
       })}
     </ul>}

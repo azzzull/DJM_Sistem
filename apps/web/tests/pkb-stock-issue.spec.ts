@@ -9,6 +9,7 @@ const replayDeployedBuild = process.env.DJM_SMOKE_DEPLOYED_040 === 'true'
 const registeredConfiguration = process.env.DJM_E2E_REGISTERED_CONFIGURATION === 'true' && !replayDeployedBuild
 const workshopParts = process.env.DJM_E2E_WORKSHOP_PARTS === 'true' && registeredConfiguration
 const completion = process.env.DJM_E2E_PKB_COMPLETION === 'true' && workshopParts
+const simpleProcurement = process.env.VITE_DJM_PROCUREMENT_SIMPLE_API === 'true'
 if (replayDeployedBuild) test.use({ baseURL: target.origin, serviceWorkers: 'block' })
 
 const id = (number: number) => '04000000-0000-4000-a000-' + String(number).padStart(12, '0')
@@ -368,8 +369,8 @@ test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({
       if (rpc === 'djm_save_pkb_non_stock') {
         expect(account.role).toBe('owner')
         expect(args).toMatchObject({ p_job_id: jobId, p_id: item.id, p_version: 1, p_action: 'authorize',
-          p_data: { selling_price: '22000', budget: '30000' } })
-        Object.assign(item, { state: 'authorized', version: 2, selling_price: '22000.00', budget: '30000.00' })
+          p_data: simpleProcurement ? { selling_price: '22000' } : { selling_price: '22000', budget: '30000' } })
+        Object.assign(item, { state: 'authorized', version: 2, selling_price: '22000.00', budget: simpleProcurement ? null : '30000.00' })
         return ok({ id: item.id })
       }
       if (rpc === 'djm_issue_pkb_estimate') {
@@ -387,16 +388,17 @@ test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({
   await add.getByRole('tab', { name: 'Non-stok' }).click()
   await add.getByRole('button', { name: 'Tambah Barang Non-Stok' }).click()
   await add.getByLabel('Nama barang').fill(item.label)
-  await add.getByLabel('Satuan').fill(item.unit)
+  await add.getByRole('textbox', { name: 'Satuan', exact: true }).fill(item.unit)
   await add.getByRole('textbox', { name: 'Jumlah', exact: true }).fill('2')
   await checkLayout(page, add)
-  await add.getByRole('button', { name: 'Simpan Barang', exact: true }).click()
+  await add.getByRole('button', { name: /^(Usulkan ke Owner|Simpan Barang)$/ }).click()
   await logout(page)
   await login(page, accounts.owner, `/servis/${pkbId}`)
-  await region.getByRole('button', { name: 'ACC Harga dan Pembelian' }).click()
-  const acc = page.getByRole('dialog', { name: 'ACC Harga dan Pembelian' })
+  const accTitle = simpleProcurement ? 'ACC Harga Jual' : 'ACC Harga dan Pembelian'
+  await region.getByRole('button', { name: accTitle }).click()
+  const acc = page.getByRole('dialog', { name: accTitle })
   await acc.getByLabel('Harga jual per satuan').pressSequentially('22000')
-  await acc.getByLabel('Batas anggaran pembelian').pressSequentially('30000')
+  if (!simpleProcurement) await acc.getByLabel('Batas anggaran pembelian').pressSequentially('30000')
   await acc.getByRole('button', { name: 'Simpan', exact: true }).click()
   await expect(region.getByText(/Siap ditambahkan ke penawaran/)).toBeVisible()
   await expect(region.getByRole('button', { name: 'Catat Pembelian Non-Stok' })).toHaveCount(0)

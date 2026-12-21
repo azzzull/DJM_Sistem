@@ -11,6 +11,7 @@ import { CatalogPicker } from '../../shared/ui/Combobox'
 import type { SelectOption } from '../../shared/ui/SelectField'
 import { isPackagedOil, workshopPartsEnabled } from '../inventory-master/workshopParts'
 import { phaseAEnabled } from './procurementPrefill'
+import { procurementSimpleEnabled } from './simpleConfig'
 import type { readProcurementPrefill } from './procurementPrefill'
 import { useInventory } from '../inventory-master/inventoryApi'
 import { sparepartVariantEnabled } from '../inventory-master/sparepartVariant'
@@ -140,13 +141,13 @@ export function RequestForm({ api, item, ownerId, prefill }: {
 }) {
   const navigate = useNavigate()
   const direct = Boolean(prefill?.direct && prefill.pkb)
-  const [accNow, setAccNow] = useState(Boolean(ownerId && (direct || !phaseAEnabled || item)))
+  const [accNow, setAccNow] = useState(Boolean(ownerId && (procurementSimpleEnabled || direct || !phaseAEnabled || item)))
   const { api: inventory } = useInventory()
   const catalogReader = useCallback((signal: AbortSignal) =>
     Promise.all([inventory.listParts(signal), inventory.listSuppliers(signal),
       sparepartVariantEnabled ? inventory.listVehicles(signal) : Promise.resolve([])]), [inventory])
   const catalog = useRead(catalogReader)
-  const staff = useRead(ownerId ? api.staff : null)
+  const staff = useRead(ownerId && !procurementSimpleEnabled ? api.staff : null)
   const [supplier, setSupplier] = useState(item?.supplier_id ?? none)
   const [pkb, setPkb] = useState(item?.pkb?.number ?? prefill?.pkb ?? '')
   const [vehicleMode, setVehicleMode] = useState('pkb')
@@ -166,13 +167,14 @@ export function RequestForm({ api, item, ownerId, prefill }: {
   const [rows, setRows] = useState(() => item?.items.map((row) => ({
     key: row.id, id: row.sparepart_id, qty: row.requested,
   })) ?? [{ key: crypto.randomUUID(), id: prefill?.id ?? '', qty: prefill?.qty ?? '' }])
-  const command = useProcurementCommand(api.save, (id) => void navigate(procurementPath + '/' + id + (direct && accNow && buyer === ownerId ? '/pembelian' : ''), {
+  const command = useProcurementCommand(api.save, (id) => void navigate(procurementPath + '/' + id + (direct && accNow && (procurementSimpleEnabled || buyer === ownerId) ? '/pembelian' : ''), {
     state: { message: accNow ? 'Permintaan dan ACC Owner tersimpan.' : 'Permintaan dikirim untuk ACC Owner.' },
   }))
 
   if (catalog.result.status === 'error') return <CatalogState error={catalog.result.description} retry={catalog.retry} />
-  if (ownerId && staff.result.status === 'error') return <CatalogState error={staff.result.description} retry={staff.retry} />
-  if (catalog.result.status !== 'ready' || (ownerId && staff.result.status !== 'ready')) return <LoadingState label="Memuat pilihan pengadaan…" />
+  const needStaff = Boolean(ownerId && !procurementSimpleEnabled)
+  if (needStaff && staff.result.status === 'error') return <CatalogState error={staff.result.description} retry={staff.retry} />
+  if (catalog.result.status !== 'ready' || (needStaff && staff.result.status !== 'ready')) return <LoadingState label="Memuat pilihan pengadaan…" />
   const [parts, suppliers, brands] = catalog.result.data
   const pkbVehicle = pkbRead.result.status === 'ready' ? pkbRead.result.data : null
   const model = vehicleMode === 'pkb' ? pkbVehicle?.model_id : vehicleMode === 'all' ? null : vehicleMode
@@ -200,7 +202,8 @@ export function RequestForm({ api, item, ownerId, prefill }: {
         if (!reason.trim()) throw new Error('Isi alasan pengadaan.')
         if (sparepartVariantEnabled && pkbNumber && !pkbVehicle) throw new Error('Periksa nomor PKB dan tunggu data kendaraan dimuat.')
         if (estimate && !decimalMoney.test(estimate)) throw new Error('Periksa nominal perkiraan.')
-        if (accNow && (!decimalMoney.test(budget) || !buyer || !receiver)) throw new Error('Isi batas anggaran dan petugas ACC.')
+        if (accNow && !procurementSimpleEnabled && (!decimalMoney.test(budget) || !buyer || !receiver)) throw new Error('Isi batas anggaran dan petugas ACC.')
+        if (accNow && procurementSimpleEnabled && budget && !decimalMoney.test(budget)) throw new Error('Periksa batas anggaran.')
         const items = rows.map((row) => {
           const selected = active.find((part) => part.id === row.id)
           if (!selected || !decimalQty.test(row.qty) || stockMillis(row.qty) <= 0n) throw new Error('Pilih sparepart aktif dan isi jumlah setiap baris.')
@@ -210,7 +213,8 @@ export function RequestForm({ api, item, ownerId, prefill }: {
         return { p_id: item?.id ?? null, p_expected_version: item?.version ?? null,
           p_supplier: supplier === none ? null : supplier, p_pkb_number: optional(pkb), p_reason: reason.trim(),
           p_note: optional(note), p_estimate: optional(estimate), p_items: items,
-          p_authorization: accNow ? { budget, buyer_id: buyer, receiver_id: receiver } : null }
+          p_authorization: !accNow ? null : procurementSimpleEnabled ? { budget: optional(budget), buyer_id: null, receiver_id: null }
+            : { budget, buyer_id: buyer, receiver_id: receiver } }
       }))}>
         <fieldset disabled={command.saving} className="grid min-w-0 gap-3">
           <legend className="mb-3 font-semibold">Kebutuhan pembelian</legend>
@@ -283,23 +287,28 @@ export function RequestForm({ api, item, ownerId, prefill }: {
             Cari atau ajukan SKU di Master Sparepart
           </Link>}
         </fieldset>
-        {phaseAEnabled && ownerId && !direct && !item && <label className="flex min-h-11 items-center gap-2">
+        {phaseAEnabled && ownerId && !direct && !item && !procurementSimpleEnabled && <label className="flex min-h-11 items-center gap-2">
           <input type="checkbox" className="size-5 shrink-0 accent-action" checked={accNow} onChange={(event) => setAccNow(event.target.checked)} />
           Catat ACC Owner sekarang
         </label>}
         {accNow && <fieldset disabled={command.saving} className="grid min-w-0 gap-3">
           <legend className="mb-3 font-semibold">ACC Owner</legend>
-          <MoneyField label="Batas anggaran disetujui" value={budget} change={setBudget} required />
-          <Assignment buyer={buyer} receiver={receiver} setBuyer={setBuyer} setReceiver={setReceiver} staff={staffList} />
+          {procurementSimpleEnabled ? <>
+            <p className="field-hint">Anda Owner: pengajuan langsung disetujui. Owner atau Admin mana pun dapat mencatat pembelian dan penerimaan.</p>
+            <MoneyField label="Batas anggaran (opsional)" value={budget} change={setBudget} />
+          </> : <>
+            <MoneyField label="Batas anggaran disetujui" value={budget} change={setBudget} required />
+            <Assignment buyer={buyer} receiver={receiver} setBuyer={setBuyer} setReceiver={setReceiver} staff={staffList} />
+          </>}
         </fieldset>}
         <FormActions {...command} disabled={Boolean(sparepartVariantEnabled && pkbNumber && !pkbVehicle)}
-          label={accNow ? direct && buyer === ownerId ? 'ACC dan Lanjut Catat Pembelian' : 'Simpan dan ACC' : 'Ajukan untuk ACC'} back={back} />
+          label={accNow ? direct && (procurementSimpleEnabled || buyer === ownerId) ? 'ACC dan Lanjut Catat Pembelian' : 'Simpan dan ACC' : 'Ajukan untuk ACC'} back={back} />
       </form>}
   </Card>
 }
 
 export function DecisionForm({ api, item, onSaved }: FormProps) {
-  const staff = useRead(api.staff)
+  const staff = useRead(procurementSimpleEnabled ? null : api.staff)
   const [decision, setDecision] = useState('approve')
   const [budget, setBudget] = useState(item.estimated ?? '')
   const [buyer, setBuyer] = useState('')
@@ -307,23 +316,27 @@ export function DecisionForm({ api, item, onSaved }: FormProps) {
   const [note, setNote] = useState('')
   const command = useProcurementCommand(api.decide, () => onSaved(decision === 'approve' ? 'ACC Owner tersimpan.' : 'Penolakan tersimpan.'))
 
-  if (staff.result.status === 'error') return <CatalogState error={staff.result.description} retry={staff.retry} />
-  if (staff.result.status !== 'ready') return <LoadingState label="Memuat petugas pengadaan…" />
+  if (!procurementSimpleEnabled && staff.result.status === 'error') return <CatalogState error={staff.result.description} retry={staff.retry} />
+  if (!procurementSimpleEnabled && staff.result.status !== 'ready') return <LoadingState label="Memuat petugas pengadaan…" />
+  const staffList = staff.result.status === 'ready' ? staff.result.data : []
   const approve = decision === 'approve'
   return <form className="grid min-w-0 gap-4" onSubmit={(event) => onFormSubmit(event, () => void command.submit(() => {
-    if (approve && (!decimalMoney.test(budget) || !buyer || !receiver)) throw new Error('Isi batas anggaran dan pilih kedua petugas.')
+    if (approve && !procurementSimpleEnabled && (!decimalMoney.test(budget) || !buyer || !receiver)) throw new Error('Isi batas anggaran dan pilih kedua petugas.')
+    if (approve && procurementSimpleEnabled && budget && !decimalMoney.test(budget)) throw new Error('Periksa batas anggaran.')
     if (!approve && !note.trim()) throw new Error('Isi alasan penolakan.')
-    return { p_id: item.id, p_version: item.version, p_approve: approve, p_budget: approve ? budget : null,
-      p_buyer: approve ? buyer : null, p_receiver: approve ? receiver : null, p_note: optional(note) }
+    return { p_id: item.id, p_version: item.version, p_approve: approve, p_budget: approve ? optional(budget) : null,
+      p_buyer: approve && !procurementSimpleEnabled ? buyer : null, p_receiver: approve && !procurementSimpleEnabled ? receiver : null, p_note: optional(note) }
   }))}>
     <fieldset disabled={command.saving} className="grid min-w-0 gap-3">
       <Choice label="Keputusan" value={decision} change={setDecision} choices={[
         { value: 'approve', label: 'Setujui' }, { value: 'reject', label: 'Tolak' },
       ]} required />
-      {approve && <>
-        <MoneyField label="Batas anggaran disetujui" value={budget} change={setBudget} required />
-        <Assignment buyer={buyer} receiver={receiver} setBuyer={setBuyer} setReceiver={setReceiver} staff={staff.result.data} />
-      </>}
+      {approve && (procurementSimpleEnabled
+        ? <MoneyField label="Batas anggaran (opsional)" value={budget} change={setBudget} />
+        : <>
+          <MoneyField label="Batas anggaran disetujui" value={budget} change={setBudget} required />
+          <Assignment buyer={buyer} receiver={receiver} setBuyer={setBuyer} setReceiver={setReceiver} staff={staffList} />
+        </>)}
       <Note label={approve ? 'Catatan keputusan' : 'Alasan penolakan'} value={note} onChange={setNote} required={!approve} />
     </fieldset>
     <FormActions {...command} label={approve ? 'Setujui pengajuan' : 'Tolak pengajuan'} />

@@ -16,12 +16,14 @@ type Channel = keyof typeof approvalChannels
 type QuoteKind = 'labor' | 'part' | 'non_stock'
 export type QuoteLineInput = { kind: QuoteKind; ref: string; qty: string; expected_price: string; fitment_confirmed?: boolean
   custom_price?: string; custom_reason?: string; price_request_id?: string }
-export type NonStockAction = 'add' | 'authorize' | 'adjust_budget' | 'adjust_price' | 'adjust_cost' | 'buy' | 'install' | 'cancel' | 'return'
+export type NonStockAction = 'add' | 'authorize' | 'adjust_budget' | 'adjust_price' | 'adjust_cost' | 'order' | 'buy' | 'install' | 'cancel' | 'return'
 export type NonStockItem = {
   id: string; label: string; qty: string; unit: string; version: number
   state: 'proposed' | 'authorized' | 'purchased' | 'installed' | 'cancelled' | 'returned'
   selling_price: string | null; proposed_price?: string | null; budget: string | null; unit_cost: string | null; refund: string | null
   seller: string | null; purchase_date: string | null; purchase_reference: string | null
+  /** 054: cara pengadaan, harga beli perkiraan, dan status pesanan/inden. */
+  sourcing?: 'direct' | 'order'; proposed_cost?: string | null; eta?: string | null; ordered_at?: string | null
   audit: { action: string; at: string; actor: string | null; note: string | null }[]
 }
 export type ActualPartInput = { line_id: string; qty: string; stock_revision: string; fitment_confirmed?: true }
@@ -150,7 +152,10 @@ function nonStockItem(value: unknown): NonStockItem {
     proposed_price: row.proposed_price === undefined ? null : nullable(row.proposed_price, numeric), budget: nullable(row.budget, numeric),
     unit_cost: nullable(row.unit_cost, numeric), refund: nullable(row.refund, numeric),
     seller: nullable(row.seller, string), purchase_date: nullable(row.purchase_date, string),
-    purchase_reference: nullable(row.purchase_reference, string), audit: rows(row.audit, (item) => {
+    purchase_reference: nullable(row.purchase_reference, string),
+    ...(row.sourcing === undefined ? {} : { sourcing: choice(row.sourcing, ['direct', 'order'] as const),
+      proposed_cost: nullable(row.proposed_cost, numeric), eta: nullable(row.eta, string), ordered_at: nullable(row.ordered_at, string) }),
+    audit: rows(row.audit, (item) => {
       const event = record(item)
       return { action: string(event.action), at: timestamp(event.at), actor: nullable(event.actor, string), note: nullable(event.note, string) }
     }) }
@@ -321,7 +326,7 @@ function createApi(token: string) {
       return uuid(row.id)
     },
     async nonStock(pkbId: string, jobId: string, item: Pick<NonStockItem, 'id' | 'version'> | undefined, key: string,
-      action: NonStockAction, data: Record<string, string | null>, signal: AbortSignal) {
+      action: NonStockAction, data: Record<string, string | boolean | null>, signal: AbortSignal) {
       const row = await rpc('djm_save_pkb_non_stock', { p_pkb_id: pkbId, p_job_id: jobId, p_id: item?.id ?? null,
         p_version: item?.version ?? null, p_key: key, p_action: action, p_data: data }, signal)
       if (item && row.id !== item.id) invalid()

@@ -10,7 +10,8 @@ export type InboxPriceRequest = {
   official: { tariff: string | null; source: string }
 }
 export type InboxNonStock = {
-  id: string; label: string; qty: string; unit: string; proposed_price: string | null; created_at: string; version: number
+  id: string; label: string; qty: string; unit: string; proposed_price: string | null; proposed_cost: string | null
+  sourcing: 'direct' | 'order' | null; eta: string | null; created_at: string; version: number
   pkb_id: string; pkb_number: string; job_id: string; job: string; requester: string | null
 }
 export type InboxProcurement = { id: string; number: string; reason: string; requester: string; created_at: string }
@@ -45,7 +46,8 @@ export function parseInbox(data: unknown): Inbox {
         requested_at: text(item.requested_at), official: { tariff: maybe(official?.tariff), source: text(official?.source ?? 'UNAVAILABLE') } }
     }),
     non_stock: list(row.non_stock, (item) => ({ id: id(item.id), label: text(item.label), qty: text(item.qty), unit: text(item.unit),
-      proposed_price: maybe(item.proposed_price), created_at: text(item.created_at), version: Number(item.version),
+      proposed_price: maybe(item.proposed_price), proposed_cost: maybe(item.proposed_cost),
+      sourcing: item.sourcing === 'order' ? 'order' as const : item.sourcing === 'direct' ? 'direct' as const : null, eta: maybe(item.eta), created_at: text(item.created_at), version: Number(item.version),
       pkb_id: id(item.pkb_id), pkb_number: text(item.pkb_number), job_id: id(item.job_id), job: text(item.job), requester: maybe(item.requester) })),
     procurements: list(row.procurements, (item) => ({ id: id(item.id), number: text(item.number), reason: text(item.reason),
       requester: text(item.requester), created_at: text(item.created_at) })),

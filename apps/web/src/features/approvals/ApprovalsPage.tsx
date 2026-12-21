@@ -2,7 +2,8 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { procurementPath } from '../../app/navigation'
-import { formatRupiahCents } from '../../shared/rupiah'
+import { formatRupiah, formatRupiahCents } from '../../shared/rupiah'
+import { procurementSimpleEnabled } from '../procurement/simpleConfig'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -91,12 +92,16 @@ function NonStockDialog({ item, mode, onClose, onDone }: { item: InboxNonStock; 
     setError('')
     if (!estimation) { setError('Layanan estimasi belum tersedia.'); return }
     if (mode === 'reject' && !note.trim()) { setError('Isi alasan penolakan.'); return }
-    if (mode === 'approve' && (!moneyPattern.test(price) || !moneyPattern.test(budget))) { setError('Isi harga jual dan batas anggaran dalam Rupiah.'); return }
+    if (mode === 'approve' && (!moneyPattern.test(price) || (!procurementSimpleEnabled && !moneyPattern.test(budget)))) {
+      setError(procurementSimpleEnabled ? 'Isi harga jual dalam Rupiah.' : 'Isi harga jual dan batas anggaran dalam Rupiah.'); return
+    }
     if (mode === 'approve' && Number(price) === 0 && !note.trim()) { setError('Isi alasan bila harga gratis.'); return }
-    const data: Record<string, string | null> = mode === 'approve' ? { selling_price: price, budget, note: note.trim() || null } : { note: note.trim() }
+    const data: Record<string, string | null> = mode === 'approve'
+      ? { selling_price: price, ...(procurementSimpleEnabled ? {} : { budget }), note: note.trim() || null } : { note: note.trim() }
     void command.execute((signal) => estimation.nonStock(item.pkb_id, item.job_id, item, key, mode === 'approve' ? 'authorize' : 'cancel', data, signal),
       onDone, (failure) => setError(estimationError(failure)))
   }
+  const margin = item.proposed_cost && moneyPattern.test(price) ? Math.round((Number(price) - Number(item.proposed_cost)) * 100) : null
   return <DialogShell open layout="popup" title={mode === 'approve' ? 'Setujui Harga Barang' : 'Tolak Barang Non-Stok'} onDismiss={onClose}
     allowClose={() => !command.pending}
     footer={<>
@@ -106,9 +111,14 @@ function NonStockDialog({ item, mode, onClose, onDone }: { item: InboxNonStock; 
     <div className="grid min-w-0 gap-3">
       <p className="font-semibold wrap-anywhere">{item.label} · {item.qty} {item.unit}</p>
       <p className="field-hint">PKB {item.pkb_number} · {item.job}{item.requester && ` · diusulkan ${item.requester}`}</p>
+      {item.sourcing && <p className="field-hint wrap-anywhere">{[item.sourcing === 'order' ? 'Pesan / inden' : 'Beli langsung',
+        item.proposed_cost && `Harga beli ${formatRupiah(Number(item.proposed_cost))} / ${item.unit}`,
+        item.eta && `Perkiraan datang ${item.eta.split('-').reverse().join('/')}`].filter(Boolean).join(' · ')}</p>}
       {mode === 'approve' && <>
         <FormField label="Harga jual per satuan" required>{(props) => <RupiahInput {...props} value={price} onValueChange={setPrice} required />}</FormField>
-        <FormField label="Batas anggaran pembelian" required>{(props) => <RupiahInput {...props} value={budget} onValueChange={setBudget} required />}</FormField>
+        {margin !== null && <p className="field-hint" role="status">Selisih per satuan {formatRupiahCents(BigInt(margin))}</p>}
+        {!procurementSimpleEnabled && <FormField label="Batas anggaran pembelian" required>{(props) =>
+          <RupiahInput {...props} value={budget} onValueChange={setBudget} required />}</FormField>}
       </>}
       <FormField label={mode === 'reject' ? 'Alasan' : 'Catatan'} required={mode === 'reject'}>{(props) =>
         <Input {...props} value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} />}</FormField>

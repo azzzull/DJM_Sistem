@@ -41,7 +41,7 @@ export type Procurement = Summary & {
     decided_by: string | null; decision_note: string | null; budget: string | null;
     items: (ItemIdentity & { id: string; unit: string; qty: string })[] }[]
 }
-type Authorization = { budget: string; buyer_id: string; receiver_id: string }
+type Authorization = { budget: string | null; buyer_id: string | null; receiver_id: string | null }
 export type RequestArgs = {
   p_id: string | null; p_expected_version: number | null; p_supplier: string | null; p_pkb_number: string | null
   p_reason: string; p_note: string | null; p_estimate: string | null

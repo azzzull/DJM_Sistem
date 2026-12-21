@@ -6,6 +6,9 @@ import { accounts, login, stubSupabase } from './supabase-mock'
 test.skip(process.env.DJM_E2E_PROCUREMENT !== 'true', 'Aktifkan kontrak Pengadaan untuk uji ini.')
 const workshopParts = process.env.DJM_E2E_WORKSHOP_PARTS === 'true'
 const phaseA = process.env.DJM_E2E_PHASE_A === 'true'
+// 054: tanpa penugasan petugas; batas anggaran opsional.
+const simple = process.env.VITE_DJM_PROCUREMENT_SIMPLE_API === 'true'
+const budgetLabel = simple ? 'Batas anggaran (opsional)' : 'Batas anggaran disetujui'
 
 const uuid = (suffix: string) => '03600000-0000-4000-a000-0000000000' + suffix
 const partId = uuid('11')
@@ -179,13 +182,13 @@ test('Owner menetapkan ACC dan penugasan Admin, lalu mengesahkan pengajuan sendi
       if (rpc === 'djm_decide_procurement') {
         decisionCount++
         expect(args).toMatchObject({ p_id: requestId, p_version: 1, p_approve: true, p_budget: '100000.00',
-          p_buyer: accounts.admin.id, p_receiver: accounts.owner.id })
+          p_buyer: simple ? null : accounts.admin.id, p_receiver: simple ? null : accounts.owner.id })
         stage = approved
         return ok({ id: requestId })
       }
       expect(rpc).toBe('djm_save_procurement_request')
       expect(args).toMatchObject({ p_estimate: null, p_authorization: { budget: '120000',
-        buyer_id: accounts.owner.id, receiver_id: accounts.owner.id },
+        buyer_id: simple ? null : accounts.owner.id, receiver_id: simple ? null : accounts.owner.id },
       })
       stage = { ...approved, requester: 'Owner Uji', budget: '120000.00' }
       return ok({ id: requestId })
@@ -197,8 +200,12 @@ test('Owner menetapkan ACC dan penugasan Admin, lalu mengesahkan pengajuan sendi
   await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveAttribute('scope', 'col')
   await fit(page)
   await page.getByRole('link', { name: 'PR-36', exact: true }).click()
-  await select(page, 'Petugas pembelian', 'Admin Uji')
-  await select(page, 'Petugas penerimaan', 'Owner Uji')
+  if (simple) {
+    await expect(page.getByText('Petugas pembelian')).toHaveCount(0)
+  } else {
+    await select(page, 'Petugas pembelian', 'Admin Uji')
+    await select(page, 'Petugas penerimaan', 'Owner Uji')
+  }
   await page.getByRole('button', { name: 'Setujui pengajuan' }).click()
   await expect(page.getByText('ACC Owner tersimpan.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Catat pembelian' })).toBeVisible()
@@ -207,8 +214,9 @@ test('Owner menetapkan ACC dan penugasan Admin, lalu mengesahkan pengajuan sendi
   await page.getByLabel('Alasan pengadaan').fill('Pengisian gudang')
   await select(page, 'Pilih sparepart 1', /SP-036/)
   await page.getByRole('textbox', { name: 'Jumlah (pcs)', exact: true }).fill('2')
-  if (phaseA) await page.getByRole('checkbox', { name: 'Catat ACC Owner sekarang' }).check()
-  await page.getByLabel('Batas anggaran disetujui').pressSequentially('120000')
+  // 054: pengajuan Owner selalu langsung disetujui, tanpa centang.
+  if (phaseA && !simple) await page.getByRole('checkbox', { name: 'Catat ACC Owner sekarang' }).check()
+  await page.getByLabel(budgetLabel).pressSequentially('120000')
   await page.getByRole('button', { name: 'Simpan dan ACC' }).click()
   await expect(page.getByText('Permintaan dan ACC Owner tersimpan.')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Keputusan Owner' })).toHaveCount(0)
@@ -229,7 +237,7 @@ test('Owner melanjutkan pembelian langsung dari SKU dan jumlah PKB tanpa isi ula
       expect(rpc).toBe('djm_save_procurement_request')
       expect(args).toMatchObject({ p_estimate: null, p_pkb_number: 'PKB-036', p_reason: 'Pembelian langsung untuk PKB',
         p_items: [{ sparepart_id: partId, qty: '2', unit: 'pcs' }],
-        p_authorization: { budget: '45000', buyer_id: accounts.owner.id, receiver_id: accounts.owner.id } })
+        p_authorization: { budget: '45000', buyer_id: simple ? null : accounts.owner.id, receiver_id: simple ? null : accounts.owner.id } })
       return ok({ id: requestId })
     },
   })
@@ -237,7 +245,7 @@ test('Owner melanjutkan pembelian langsung dari SKU dan jumlah PKB tanpa isi ula
   await expect(page.getByRole('heading', { name: 'Pembelian Langsung' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pilih sparepart 1' })).toContainText(primary.sku)
   await expect(page.getByRole('textbox', { name: 'Jumlah (pcs)', exact: true })).toHaveValue('2')
-  await page.getByLabel('Batas anggaran disetujui').pressSequentially('45000')
+  await page.getByLabel(budgetLabel).pressSequentially('45000')
   await page.getByRole('button', { name: 'ACC dan Lanjut Catat Pembelian' }).click()
   await expect(page).toHaveURL(new RegExp(path + '/pembelian$'))
   await expect(page.getByRole('textbox', { name: 'Jumlah dibeli · pcs' })).toHaveValue('2.000')
