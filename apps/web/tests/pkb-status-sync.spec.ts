@@ -32,32 +32,30 @@ test('Daftar Servis hanya PKB aktif dan Riwayat memuat yang selesai', async ({ p
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
 
-test('Owner menyamakan status PKB lama lalu daftar dimuat ulang', async ({ page, context }) => {
-  let synced = false
-  let resyncCalls = 0
+
+test('Filter status memakai dropdown dan tidak meluber', async ({ page, context }) => {
+  const statuses: unknown[] = []
   await stubSupabase(context, {
-    pkb(rpc) {
-      if (rpc === 'djm_resync_pkb_statuses') { resyncCalls += 1; synced = true; return { status: 200, json: { changed: 2 } } }
-      if (rpc === 'djm_list_pkb_scoped') return { status: 200, json: { total: 1,
-        items: [row(1, synced ? 'awaiting_customer_approval' : 'received', 'PKB-LAMA')] } }
-      return { status: 200, json: { total: 0, items: [] } }
+    pkb(rpc, args) {
+      if (rpc === 'djm_list_pkb') { statuses.push(args.p_status); return { status: 200, json: { total: 1, items: [row(3, 'approved', 'PKB-ACC')] } } }
+      return { status: 200, json: { total: 1, items: [row(1, 'awaiting_customer_approval', 'PKB-AKTIF')] } }
     },
   })
-  await login(page, accounts.owner, '/servis')
-  await expect(page.getByText('Diterima').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Samakan Status PKB' }).click()
-  await expect(page.getByRole('status').filter({ hasText: '2 PKB diperbarui.' })).toBeVisible()
-  await expect(page.getByText('Menunggu persetujuan pelanggan').first()).toBeVisible()
-  expect(resyncCalls).toBe(1)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, accounts.admin, '/servis')
+  await expect(page.getByRole('group', { name: 'Status pekerjaan' })).toHaveCount(0)
+  const filter = page.getByRole('combobox', { name: 'Filter status pekerjaan' })
+  await expect(filter).toHaveText(/Semua status/)
+  await filter.click()
+  await page.getByRole('option', { name: 'Disetujui' }).click()
+  await expect(page.locator('.pkb-list-card').filter({ hasText: 'PKB-ACC' })).toBeVisible()
+  expect(statuses).toEqual(['approved'])
+  await filter.click()
+  await page.getByRole('option', { name: 'Semua status' }).click()
+  await expect(page.locator('.pkb-list-card').filter({ hasText: 'PKB-AKTIF' })).toBeVisible()
+  await page.screenshot({ path: process.env.DJM_SHOT ?? 'test-results/filter.png' })
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow ${width}px`).toBe(0)
   }
-})
-
-test('Admin tidak melihat tombol samakan status', async ({ page, context }) => {
-  await stubSupabase(context, { pkb: () => ({ status: 200, json: { total: 0, items: [] } }) })
-  await login(page, accounts.admin, '/servis')
-  await expect(page.getByText('Belum ada PKB yang cocok')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Samakan Status PKB' })).toHaveCount(0)
 })

@@ -10,6 +10,12 @@
 - **PASS lokal.** `npm run lint`, `npm run typecheck`, `npm run test:unit` (49 tes), dan `npm run build` lulus. Dua skenario Chrome baru di `pkb-quote-review.spec.ts` lulus, termasuk overflow 320–1440 px. Pada spec PKB lain, 8–10 skenario lama gagal identik sebelum dan sesudah perubahan dengan kombinasi flag yang dipakai; perlu set flag per spec yang benar.
 - **Kandidat 048 disusun.** ACC Owner otomatis, diskon per item, "lain kali", dan ACC tagihan aktual kini ada sebagai kandidat SQL yang teruji lokal; tampilan web tersedia di balik flag `VITE_DJM_PKB_FINAL_BILL_API`. Kandidat 047 dan 048 belum diterapkan; flag `VITE_DJM_QUOTE_OWNER_REVIEW_API` masih `false` di produksi. [Status kandidat 048](../supabase/MIGRATION_STATUS.md#kandidat-048--alur-penawaran-lain-kali-dan-tagihan-aktual-pkb)
 
+## Servis · Filter dropdown dan status otomatis · 21 Desember 2026
+
+- **Filter status** kini satu dropdown Radix (`SelectField`) di samping kolom pencarian, menggantikan tujuh tombol chip yang memakan beberapa baris di HP. "Semua status" dipetakan ke penanda `all` karena nilai Radix Select tidak boleh kosong.
+- **Tombol "Samakan Status PKB" dihapus.** Tombol itu hanya untuk data sebelum 049. Owner sudah menjalankannya pada 21 Desember 2026 pukul 07.17 WIB (6 PKB berubah, dua percobaan berikutnya 0). Pemeriksaan baca-saja di produksi menunjukkan 0 dari 9 PKB berbeda dengan status turunannya. Perubahan berikutnya berjalan otomatis lewat trigger 049/050 pada penawaran, keputusan pelanggan, dan pekerjaan. RPC `djm_resync_pkb_statuses` tetap ada di database bila perlu dipakai lagi.
+- Lint, typecheck, 54 unit test, dan build lulus. Spec status, tagihan aktual, dan penawaran lulus 14/14, termasuk pemilihan filter lewat dropdown dan overflow 320–1440 px. Diperiksa dengan screenshot 390 px.
+
 ## Servis · Kartu PKB di HP · 21 Desember 2026
 
 - Kartu PKB di daftar Servis dan Pekerjaan Terbaru kini menumpuk nomor, pelanggan/plat, lalu status di bawahnya, sehingga label panjang seperti "Menunggu persetujuan pelanggan" tidak lagi memeras nomor PKB menjadi dua baris. Warna status dibedakan lewat `pkbStatusTone` (kuning menunggu pihak lain, hijau siap/selesai, biru proses, abu Diterima, merah dibatalkan), juga di Detail PKB. Tombol Owner "Samakan Status PKB" diringkas menjadi tombol teks di bawah judul daftar.

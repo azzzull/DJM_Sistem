@@ -12,7 +12,6 @@ import { SelectField } from '../../shared/ui/SelectField'
 import { PkbList } from '../pkb/PkbList'
 import { pkbApiEnabled } from '../pkb/pkbApi'
 import { pkbStatusSyncEnabled } from '../pkb/statusSyncConfig'
-import { PkbStatusResync } from '../pkb/PkbStatusResync'
 import type { PkbStatus } from '../pkb/pkbApi'
 
 type ModuleSection = Exclude<Section, 'home' | 'more'>
@@ -32,6 +31,8 @@ const serviceFilters: { label: string; status: PkbStatus | '' }[] = [
   { label: 'Siap diambil', status: 'ready_for_pickup' },
   { label: 'Menunggu sparepart', status: 'waiting_parts' },
 ]
+/** Nilai Radix Select tidak boleh kosong; '' (semua status) dipetakan ke penanda ini. */
+const allStatuses = 'all'
 const syncedFilters: typeof serviceFilters = [
   { label: 'Semua', status: '' },
   { label: 'Menunggu estimasi', status: 'diagnosing' },
@@ -92,7 +93,6 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
   const [serviceFilter, setServiceFilter] = useState<PkbStatus | ''>('')
   const [stockFilter, setStockFilter] = useState('all')
   const [showFilter, setShowFilter] = useState(false)
-  const [listRevision, setListRevision] = useState(0)
   const searchable = section === 'stock' || section === 'service'
   const searchLabel = section === 'stock' ? 'Cari part atau kode rak' : 'Cari plat, pelanggan, atau nomor PKB'
   const filtered = Boolean(query.trim()) || Boolean(serviceFilter) || stockFilter !== 'all'
@@ -120,18 +120,19 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
               )}
             </FormField>
           </div>
+          {section === 'service' && (
+            <div className="toolbar-select">
+              <FormField label="Filter status pekerjaan" labelHidden>
+                {(props) => <SelectField {...props} value={serviceFilter || allStatuses}
+                  onValueChange={(value) => setServiceFilter(value === allStatuses ? '' : value as PkbStatus)}
+                  options={(pkbStatusSyncEnabled ? syncedFilters : serviceFilters).map(({ label, status }) =>
+                    ({ value: status || allStatuses, label: status ? label : 'Semua status' }))} />}
+              </FormField>
+            </div>
+          )}
           {section === 'stock' && (
             <Button variant="ghost" onClick={() => setShowFilter(true)}><Filter size={16} aria-hidden="true" /> Filter</Button>
           )}
-        </div>
-      )}
-      {section === 'service' && (
-        <div className="filters" role="group" aria-label="Status pekerjaan">
-          {(pkbStatusSyncEnabled ? syncedFilters : serviceFilters).map(({ label, status }) => (
-            <Button key={label} className="filter" variant="ghost" aria-pressed={serviceFilter === status} onClick={() => setServiceFilter(status)}>
-              {label}
-            </Button>
-          ))}
         </div>
       )}
       <Card>
@@ -139,9 +140,8 @@ export default function ModulePage({ section }: { section: ModuleSection }) {
           <h2>{listTitle}</h2>
           {stockFilter !== 'all' && <StatusBadge tone="red">{stockFilters.find(({ value }) => value === stockFilter)?.label}</StatusBadge>}
         </div>
-        {section === 'service' && pkbApiEnabled() && pkbStatusSyncEnabled && <PkbStatusResync onDone={() => setListRevision((value) => value + 1)} />}
         {section === 'service' && pkbApiEnabled() ? (
-          <PkbList key={JSON.stringify([query.trim(), serviceFilter, listRevision])} query={query.trim()} status={serviceFilter} scope={pkbStatusSyncEnabled ? 'active' : undefined} />
+          <PkbList key={JSON.stringify([query.trim(), serviceFilter])} query={query.trim()} status={serviceFilter} scope={pkbStatusSyncEnabled ? 'active' : undefined} />
         ) : <EmptyState
           icon={sections[section].icon}
           title={filtered ? 'Pratinjau filter' : 'Data operasional belum tersedia'}
