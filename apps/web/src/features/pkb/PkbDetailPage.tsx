@@ -9,7 +9,7 @@ import { useMechanicManagement } from '../mechanics/mechanicApi'
 import { CustomerProfileCard } from './CustomerProfileCard'
 import { useCustomerApi } from './customerApi'
 import { unavailableContextualApi } from './contextualApi'
-import { pkbStatusLabels, usePkbApi } from './pkbApi'
+import { pkbStatusLabels, pkbStatusTone, usePkbApi } from './pkbApi'
 import { ServiceJobsSection } from './ServiceJobsSection'
 import { useRead } from './useRead'
 
@@ -24,7 +24,7 @@ export default function PkbDetailPage({ id }: { id: string }) {
   const { result, retry } = useRead(api ? read : null)
   const pkb = result.status === 'ready' ? result.data : null
   const customerId = pkb?.customerId ?? null
-  const badge = pkb && <StatusBadge tone="blue">{pkbStatusLabels[pkb.status]}</StatusBadge>
+  const badge = pkb && <StatusBadge tone={pkbStatusTone(pkb.status)}>{pkbStatusLabels[pkb.status]}</StatusBadge>
   const assigned = pkb?.assignment?.mechanics ?? pkb?.mechanics.map((name) => ({
     id: null, name, phone: null, specialization: null, active: undefined,
   })) ?? []

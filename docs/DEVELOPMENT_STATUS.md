@@ -10,6 +10,11 @@
 - **PASS lokal.** `npm run lint`, `npm run typecheck`, `npm run test:unit` (49 tes), dan `npm run build` lulus. Dua skenario Chrome baru di `pkb-quote-review.spec.ts` lulus, termasuk overflow 320–1440 px. Pada spec PKB lain, 8–10 skenario lama gagal identik sebelum dan sesudah perubahan dengan kombinasi flag yang dipakai; perlu set flag per spec yang benar.
 - **Kandidat 048 disusun.** ACC Owner otomatis, diskon per item, "lain kali", dan ACC tagihan aktual kini ada sebagai kandidat SQL yang teruji lokal; tampilan web tersedia di balik flag `VITE_DJM_PKB_FINAL_BILL_API`. Kandidat 047 dan 048 belum diterapkan; flag `VITE_DJM_QUOTE_OWNER_REVIEW_API` masih `false` di produksi. [Status kandidat 048](../supabase/MIGRATION_STATUS.md#kandidat-048--alur-penawaran-lain-kali-dan-tagihan-aktual-pkb)
 
+## Servis · Kartu PKB di HP · 21 Desember 2026
+
+- Kartu PKB di daftar Servis dan Pekerjaan Terbaru kini menumpuk nomor, pelanggan/plat, lalu status di bawahnya, sehingga label panjang seperti "Menunggu persetujuan pelanggan" tidak lagi memeras nomor PKB menjadi dua baris. Warna status dibedakan lewat `pkbStatusTone` (kuning menunggu pihak lain, hijau siap/selesai, biru proses, abu Diterima, merah dibatalkan), juga di Detail PKB. Tombol Owner "Samakan Status PKB" diringkas menjadi tombol teks di bawah judul daftar.
+- Diperiksa dengan screenshot Chrome 390 px dan 320 px. Lint, typecheck, 54 unit test, dan build lulus. Spec status, tagihan aktual, dan penawaran lulus 15/15; tiga kegagalan `dashboard-kpi.spec.ts` sama dengan baseline `master`.
+
 ## Servis · Status PKB tidak berubah setelah 049 · 21 Desember 2026
 
 - **Penyebab.** (1) Trigger 049 hanya bereaksi pada penawaran, keputusan, atau pekerjaan yang berubah setelah 049 diterapkan; PKB lama tetap `Diterima` sampai `djm_resync_pkb_statuses()` dijalankan, dan RPC itu hanya bisa dipanggil dari sesi Owner. (2) Pada 049, PKB dengan sebagian item ditolak tertahan di "Menunggu persetujuan pelanggan" sampai pekerjaan dimulai. (3) PKB yang belum mulai pemeriksaan dan belum punya penawaran memang tetap `Diterima`.

@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { ButtonLink, Card, MetricCard, StatusBadge } from '../../shared/ui/primitives'
 import type { Role } from '../../app/navigation'
-import { pkbStatusLabels, usePkbApi } from '../pkb/pkbApi'
+import { pkbStatusLabels, pkbStatusTone, usePkbApi } from '../pkb/pkbApi'
 import type { DashboardPkbCounts, PkbSummary } from '../pkb/pkbApi'
 import { useRead } from '../pkb/useRead'
 
@@ -42,7 +42,7 @@ function RecentPkb({ result, onRetry }: {
   return <ol className="grid gap-2 p-3" aria-label="PKB terbaru">
     {result.data.map((row) => (
       <li key={row.id}>
-        <Link to={`/servis/${row.id}`} className="management-list-card management-list-compact wrap-anywhere">
+        <Link to={`/servis/${row.id}`} className="management-list-card management-list-compact pkb-list-card wrap-anywhere">
           <div>
             <strong>{row.number}</strong>
             <p className="subheading">{row.customer}</p>
@@ -51,7 +51,7 @@ function RecentPkb({ result, onRetry }: {
               {formatDateTime(dateTimeInZone(workshopTimeZone, new Date(row.checkedInAt)), true)} WIB
             </time>
           </div>
-          <StatusBadge tone="blue">{pkbStatusLabels[row.status]}</StatusBadge>
+          <StatusBadge tone={pkbStatusTone(row.status)}>{pkbStatusLabels[row.status]}</StatusBadge>
         </Link>
       </li>
     ))}

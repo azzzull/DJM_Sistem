@@ -37,10 +37,10 @@ export function PkbStatusResync({ onDone }: { onDone: () => void }) {
   }
 
   return <div className="pkb-resync">
-    <Button variant="light" onClick={run} disabled={state.kind === 'busy'} aria-describedby="pkb-resync-hint">
-      <RefreshCw size={16} aria-hidden="true" /> {state.kind === 'busy' ? 'Menyamakan…' : 'Samakan Status PKB'}
+    <Button variant="text" onClick={run} disabled={state.kind === 'busy'}
+      title="Perbarui status PKB lama agar mengikuti penawaran dan pengerjaannya">
+      <RefreshCw size={15} aria-hidden="true" /> {state.kind === 'busy' ? 'Menyamakan…' : 'Samakan Status PKB'}
     </Button>
-    <p id="pkb-resync-hint" className="subheading">Perbarui status PKB lama agar mengikuti penawaran dan pengerjaannya.</p>
     {state.kind === 'done' && <p role="status" className="pkb-resync-result">
       {state.changed ? `${state.changed} PKB diperbarui.` : 'Semua status PKB sudah sesuai.'}</p>}
     {state.kind === 'error' && <p role="alert" className="field-error">{state.message}</p>}

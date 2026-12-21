@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Pagination, ResponsiveDataList } from '../../shared/ui/management'
 import type { DataColumn } from '../../shared/ui/management'
 import { Button, StatusBadge } from '../../shared/ui/primitives'
-import { pkbStatusLabels, usePkbApi } from './pkbApi'
+import { pkbStatusLabels, pkbStatusTone, usePkbApi } from './pkbApi'
 import type { PkbStatus, PkbSummary } from './pkbApi'
 import { useRead } from './useRead'
 
@@ -17,7 +17,7 @@ const columns: DataColumn<PkbSummary>[] = [
   { key: 'customer', label: 'Pelanggan', render: (row) => row.customer },
   { key: 'vehicle', label: 'Kendaraan', render: (row) => [row.plate, row.vehicle].filter(Boolean).join(' · ') || '—' },
   { key: 'time', label: 'Masuk (WIB)', render: (row) => formatDateTime(dateTimeInZone(workshopTimeZone, new Date(row.checkedInAt)), true) },
-  { key: 'status', label: 'Status', render: (row) => <StatusBadge tone={row.status === 'completed' ? 'green' : 'blue'}>{pkbStatusLabels[row.status]}</StatusBadge> },
+  { key: 'status', label: 'Status', render: (row) => <StatusBadge tone={pkbStatusTone(row.status)}>{pkbStatusLabels[row.status]}</StatusBadge> },
 ]
 
 export function PkbList({ query, status, scope }: { query: string; status: PkbStatus | ''; scope?: 'active' | 'history' }) {
@@ -35,9 +35,9 @@ export function PkbList({ query, status, scope }: { query: string; status: PkbSt
     action={offset > 0 && <Button variant="ghost" onClick={() => setOffset(0)}>Ke halaman pertama</Button>} />
   return <>
     <ResponsiveDataList label="Daftar PKB" rows={result.data.items} columns={columns} renderCard={(row) =>
-      <Link to={`/servis/${row.id}`} className="management-list-card management-list-compact">
+      <Link to={`/servis/${row.id}`} className="management-list-card management-list-compact pkb-list-card">
         <div><strong>{row.number}</strong><p className="subheading">{row.customer}{row.plate && ` · ${row.plate}`}</p></div>
-        <StatusBadge tone={row.status === 'completed' ? 'green' : 'blue'}>{pkbStatusLabels[row.status]}</StatusBadge>
+        <StatusBadge tone={pkbStatusTone(row.status)}>{pkbStatusLabels[row.status]}</StatusBadge>
       </Link>
     } />
     <Pagination offset={offset} limit={pageSize} count={result.data.items.length} total={result.data.total}

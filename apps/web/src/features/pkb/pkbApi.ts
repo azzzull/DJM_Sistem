@@ -25,6 +25,15 @@ export const pkbStatusLabels = {
 } as const
 export type PkbStatus = keyof typeof pkbStatusLabels
 
+/** Warna badge status PKB: kuning = menunggu pihak lain, hijau = siap/selesai, merah = dibatalkan, biru = proses bengkel. */
+export function pkbStatusTone(status: PkbStatus): 'blue' | 'amber' | 'green' | 'red' | 'neutral' {
+  if (status === 'ready_for_pickup' || status === 'completed') return 'green'
+  if (status === 'awaiting_customer_approval' || status === 'waiting_parts' || status === 'on_hold') return 'amber'
+  if (status === 'cancelled') return 'red'
+  if (status === 'received') return 'neutral'
+  return 'blue'
+}
+
 function record(value: unknown) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Respons PKB tidak valid.')
   return value as Record<string, unknown>
