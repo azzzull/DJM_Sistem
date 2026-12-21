@@ -2,6 +2,14 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## UI · Stepper jumlah, pemilih tanggal seragam, radio ringkas, dan judul halaman · 21 Desember 2026
+
+- **Stepper jumlah (− / +) bersama.** `StockQuantityInput` kini satu kontrol: tombol Kurangi di kiri, angka di tengah, Tambah di kanan (target sentuh 46 px di perangkat sentuh, panah atas/bawah keyboard tetap jalan). Dipakai di Belanja Material, Nota Penjualan Langsung (Kasir), barang non-stok PKB, komponen Catat Pengecekan, Pengadaan, Master Sparepart, stok opname, dan jumlah terpakai. Validasi (bilangan bulat untuk oli kemasan, maksimal 3 desimal) tidak berubah.
+- **Pemilih tanggal seragam.** Komponen baru `shared/ui/DatePicker.tsx` (tampilan dan popover sama dengan `DateTimePicker`, tanpa jam; tombol Hari ini/Kosongkan; batas min/max; "hari ini" mengikuti WIB). Semua input tanggal bawaan peramban diganti: tanggal efektif kendaraan, tanggal pembelian Pengadaan, tanggal belanja, perkiraan datang dan tanggal pembelian non-stok. Waktu konfirmasi keputusan pelanggan memakai `DateTimePicker` (presisi menit; menit yang sama dengan pengiriman penawaran dianggap tepat setelahnya). Tidak ada lagi `type="date"`/`datetime-local` di aplikasi.
+- **Radio di HP (≤700 px).** Pilihan `.qs-radio` tampil sebagai radio polos tanpa kotak/padding; titik merah DJM menandai pilihan. Desktop tetap berbentuk pil.
+- **Judul halaman lebih ringkas.** Label "DIANT JAYA MOTOR" di atas setiap judul dihapus (logo sudah menampilkan merek; judul tab tetap "… | Diant Jaya Motor"). Tautan kembali (bukan breadcrumb) dipertahankan untuk halaman detail/form dengan jarak lebih rapat.
+- **Uji.** Typecheck, lint, 69 unit test lulus. E2E dengan semua flag: `material-purchase`, `cashier`, `workshop-plan`, `pkb-non-stock-simple`, `procurement`, `sparepart-reference` (asersi tata letak stepper diperbarui) lulus; kegagalan lain identik dengan master (dibandingkan per tes). Tanpa flag: `shell`, `pkb`, `service-jobs`, `vehicle-custody-flow` memiliki 6 kegagalan yang sama persis dengan master. Pemeriksaan visual 320/360/390/768/1280 tanpa overflow horizontal. Helper uji baru `tests/date-picker.ts`.
+
 ## Stok · Belanja Material, laporan pembelian, dan notifikasi stok menipis · 21 Desember 2026
 
 - **Menu Belanja Material (flag `VITE_DJM_MATERIAL_PURCHASE_API`, menyala di produksi sejak 21 Des 2026).** Halaman penuh di Lainnya → Belanja Material (dan sidebar desktop), untuk Owner dan Admin, tanpa ACC. Setiap belanja menjadi satu nota `BLJ-YYMMDD-NNN` dengan tanggal, toko, catatan, daftar barang (jumlah × harga beli), dan total. Status "Sudah diterima" langsung menambah stok; "Baru dipesan" belum menambah stok, masih bisa diubah, lalu "Terima Barang" atau "Batalkan" (wajib alasan).

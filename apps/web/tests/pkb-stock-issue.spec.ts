@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import type { Issue, NonStockItem, Quote, QuotedLine } from '../src/features/pkb/pkbEstimationApi'
 import { target } from '../release/target'
+import { pickDate } from './date-picker'
 import { accounts, login, logout, stubSupabase } from './supabase-mock'
 
 test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true', 'Aktifkan fixture 040.')
@@ -274,7 +275,10 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
   await expect(decision.getByRole('checkbox')).toHaveCount(2)
   await expect(decision.getByRole('status')).toContainText('2 disetujui · 0 ditolak')
   await choose(page, decision, 'Kanal konfirmasi', 'Telepon')
-  await decision.getByLabel('Waktu konfirmasi (WIB)').fill('2026-11-25T11:00:00')
+  const when = await pickDate(page, decision.getByRole('button', { name: 'Waktu konfirmasi (WIB)' }), '2026-11-25', 'Pilih tanggal dan waktu')
+  await when.getByRole('textbox', { name: 'Jam (00–23)' }).fill('11')
+  await when.getByRole('textbox', { name: 'Menit (00–59)' }).fill('00')
+  await when.getByRole('button', { name: 'Terapkan' }).click()
   await decision.getByLabel('Rujukan bukti').fill('Catatan panggilan uji')
   expect(await decision.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
   await decision.getByRole('button', { name: 'Simpan 2 Keputusan' }).click()

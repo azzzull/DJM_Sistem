@@ -8,7 +8,8 @@ import { useServicePricelist } from '../service-pricelist/servicePricelistApi'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { CatalogPicker, SearchableCombobox } from '../../shared/ui/Combobox'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
-import { Button, FormField, Input } from '../../shared/ui/primitives'
+import { Button, FormField } from '../../shared/ui/primitives'
+import { StockQuantityInput } from '../inventory-stock/StockQuantityInput'
 import { workshopRecordLimits } from './serviceJobsApi'
 import type { WorkshopContext, WorkshopRecordSource } from './serviceJobsApi'
 import { useCommand } from './useCommand'
@@ -220,10 +221,10 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
                         <strong className="block wrap-anywhere">{part.label}</strong>
                         <span className="field-hint wrap-anywhere">{part.detail}</span>
                       </div>
-                      <Input aria-label={`Jumlah ${part.label}`} className="plan-part-qty" inputMode="decimal"
-                        value={part.qty} readOnly={locked} aria-invalid={qtyPattern.test(part.qty.trim()) ? undefined : true}
-                        onChange={(event) => patch(group.key, ({ parts }) => ({ parts: parts.map((row) =>
-                          row.key === part.key ? { ...row, qty: event.target.value } : row) }))} />
+                      <StockQuantityInput label={`Jumlah ${part.label}`} aria-label={`Jumlah ${part.label}`} value={part.qty} positive readOnly={locked}
+                        aria-invalid={qtyPattern.test(part.qty.trim()) ? undefined : true}
+                        onValueChange={(qty) => patch(group.key, ({ parts }) => ({ parts: parts.map((row) =>
+                          row.key === part.key ? { ...row, qty } : row) }))} />
                       <Button variant="text" aria-label={`Hapus komponen ${partIndex + 1} rekomendasi ${index + 1}`}
                         onClick={() => patch(group.key, ({ parts }) => ({ parts: parts.filter(({ key }) => key !== part.key) }))}>
                         Hapus

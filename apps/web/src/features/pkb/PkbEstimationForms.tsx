@@ -7,6 +7,9 @@ import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Button, ButtonLink, FormField, Input } from '../../shared/ui/primitives'
+import { DatePicker } from '../../shared/ui/DatePicker'
+import { DateTimePicker } from '../../shared/ui/DateTimePicker'
+import { workshopTimeZone } from '../../shared/ui/dateTime'
 import { RupiahInput } from '../../shared/ui/RupiahInput'
 import { SelectField } from '../../shared/ui/SelectField'
 import { useCurrentStaff } from '../auth/AuthProvider'
@@ -486,7 +489,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
             <FormField label="Satuan" required>{(props) =>
               <Input {...props} value={nsUnit} onChange={(event) => setNsUnit(event.target.value)} maxLength={24} />}</FormField>
             <FormField label="Jumlah" required>{(props) =>
-              <Input {...props} inputMode="decimal" value={nsQty} onChange={(event) => setNsQty(event.target.value)} />}</FormField>
+              <StockQuantityInput {...props} label="Jumlah" value={nsQty} positive onValueChange={setNsQty} />}</FormField>
           </div>
           {procurementSimpleEnabled && <FormField label="Harga beli per satuan" hint="Modal dari penjual.">{(props) =>
             <RupiahInput {...props} value={nsCost} onValueChange={setNsCost} />}</FormField>}
@@ -497,7 +500,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
           {procurementSimpleEnabled && moneyPattern.test(nsCost) && moneyPattern.test(nsPrice) && <p className="field-hint" role="status">
             Selisih per satuan {formatRupiahCents(estimateCents(nsPrice) - estimateCents(nsCost))}</p>}
           {procurementSimpleEnabled && nsSourcing === 'order' && <FormField label="Perkiraan datang">{(props) =>
-            <Input {...props} type="date" min={purchaseDay.format(new Date())} value={nsEta} onChange={(event) => setNsEta(event.target.value)} />}</FormField>}
+            <DatePicker {...props} min={purchaseDay.format(new Date())} value={nsEta} onChange={setNsEta} optional />}</FormField>}
           {nsError && <p role="alert" className="field-error wrap-anywhere">{nsError}</p>}
           <div className="flex min-w-0 flex-wrap gap-2">
             <Button disabled={nsCommand.pending} onClick={() => {
@@ -817,7 +820,7 @@ export function NonStockForm({ api, pkbId, job, item, action, onClose, onSaved }
         <RupiahInput {...props} value={proposed} onValueChange={setProposed} required={simple && owner} />}</FormField>}
       {addMargin !== null && <p className="field-hint" role="status">Selisih per satuan {formatRupiahCents(addMargin)}</p>}
       {simple && sourcing === 'order' && <FormField label="Perkiraan datang">{(props) =>
-        <Input {...props} name="eta" type="date" min={today} />}</FormField>}
+        <DatePicker {...props} name="eta" min={today} optional />}</FormField>}
     </>}
     {action === 'authorize' && <>
       {simple && (item?.proposed_cost != null || item?.sourcing) && <p className="field-hint wrap-anywhere">
@@ -832,12 +835,12 @@ export function NonStockForm({ api, pkbId, job, item, action, onClose, onSaved }
     {action === 'adjust_budget' && <NonStockMoney label="Batas anggaran pembelian" value={budget} change={setBudget} />}
     {action === 'order' && <>
       <FormField label="Dipesan ke" hint="Nama toko atau penjual (opsional).">{(props) => <Input {...props} name="seller" maxLength={160} />}</FormField>
-      <FormField label="Perkiraan datang">{(props) => <Input {...props} name="eta" type="date" min={today} defaultValue={item?.eta ?? undefined} />}</FormField>
+      <FormField label="Perkiraan datang">{(props) => <DatePicker {...props} name="eta" min={today} defaultValue={item?.eta ?? undefined} optional />}</FormField>
       <p className="field-hint">Setelah disimpan, PKB berstatus Menunggu sparepart sampai barang dicatat datang.</p>
     </>}
     {action === 'buy' && <>
       <FormField label="Nama penjual" required>{(props) => <Input {...props} name="seller" maxLength={160} required defaultValue={item?.seller ?? undefined} />}</FormField>
-      <FormField label="Tanggal pembelian" required>{(props) => <Input {...props} name="date" type="date" defaultValue={today} max={today} required />}</FormField>
+      <FormField label="Tanggal pembelian" required>{(props) => <DatePicker {...props} name="date" defaultValue={today} max={today} />}</FormField>
       <FormField label="Nomor nota">{(props) => <Input {...props} name="reference" maxLength={100} />}</FormField>
       <NonStockMoney label="Harga beli per satuan" value={cost} change={setCost} />
       {simple && job.status === 'in_progress' && <label className="flex min-h-11 min-w-0 items-center gap-2">
@@ -906,7 +909,6 @@ export function DecisionForm({ api, pkbId, pending, onClose, onSaved }: Operatio
     .map((line) => ({ job, quote, line })))
   const [approved, setApproved] = useState<Record<string, boolean>>(() => Object.fromEntries(entries.map(({ line }) => [line.id, true])))
   const [channel, setChannel] = useState('')
-  const [now] = useState(() => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 19))
   const [keys] = useState(() => new Map(entries.map(({ line }) => [line.id, crypto.randomUUID()])))
   const saved = useRef(new Set<string>())
   const accepted = entries.filter(({ line }) => approved[line.id])
@@ -917,8 +919,10 @@ export function DecisionForm({ api, pkbId, pending, onClose, onSaved }: Operatio
     save={async (values, _key, signal) => {
       const at = field(values, 'confirmedAt')
       if (!channel || !at) throw new Error('Isi kanal dan waktu konfirmasi.')
-      const confirmed = new Date(at + '+07:00')
       const sentLatest = Math.max(...pending.map(({ quote }) => Date.parse(quote.sent_at)))
+      let confirmed = new Date(at + '+07:00')
+      // Pemilih waktu berpresisi menit: menit yang sama dengan pengiriman penawaran dianggap tepat setelahnya.
+      if (confirmed.getTime() < sentLatest && sentLatest - confirmed.getTime() < 60_000) confirmed = new Date(sentLatest)
       if (!Number.isFinite(confirmed.getTime()) || confirmed.getTime() < sentLatest || confirmed.getTime() > Date.now()) {
         throw new Error('Waktu konfirmasi harus setelah penawaran disampaikan dan tidak melebihi waktu sekarang.')
       }
@@ -964,7 +968,7 @@ export function DecisionForm({ api, pkbId, pending, onClose, onSaved }: Operatio
       : 'Ada item ditolak: penawaran dikembalikan ke Owner untuk revisi harga atau diskon, lalu dikirim ulang ke pelanggan sebagai versi berikutnya.'}</p>
     <ChannelField value={channel} onChange={setChannel} label="Kanal konfirmasi" />
     <FormField label="Waktu konfirmasi (WIB)" required>{(props) =>
-      <Input {...props} name="confirmedAt" type="datetime-local" step={1} defaultValue={now} required />}</FormField>
+      <DateTimePicker {...props} name="confirmedAt" timeZone={workshopTimeZone} />}</FormField>
     <FormField label="Rujukan bukti" hint="Opsional. Misalnya rujukan pesan WhatsApp atau catatan telepon.">{(props) =>
       <Input {...props} name="evidence" maxLength={1000} />}</FormField>
   </OperationForm>

@@ -12,7 +12,6 @@ export function PageHeader({ title, description, action, alignActionWithTitle }:
   return (
     <header className={alignActionWithTitle ? 'page-heading page-heading--title-action' : 'page-heading'}>
       <div className="min-w-0">
-        <p className="eyebrow">Diant Jaya Motor</p>
         <h1>{title}</h1>
         {!alignActionWithTitle && summary}
       </div>

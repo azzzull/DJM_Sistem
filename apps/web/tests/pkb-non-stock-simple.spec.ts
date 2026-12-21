@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { NonStockItem } from '../src/features/pkb/pkbEstimationApi'
+import { pickDate } from './date-picker'
 import { accounts, login, logout, stubSupabase } from './supabase-mock'
 
 test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true' || process.env.DJM_E2E_PHASE_A !== 'true'
@@ -74,7 +75,7 @@ test('Alur non-stok inden: Admin mengajukan, Owner ACC harga jual tanpa anggaran
   await add.getByRole('textbox', { name: 'Jumlah', exact: true }).fill('2')
   await add.getByLabel('Harga beli per satuan').pressSequentially('15000')
   await add.getByLabel('Usulan harga jual per satuan').pressSequentially('22000')
-  await add.getByLabel('Perkiraan datang').fill('2026-12-30')
+  await pickDate(page, add.getByRole('button', { name: 'Perkiraan datang' }), '2026-12-30')
   await expect(add.getByText('Rp. 7.000')).toBeVisible()
   if (process.env.DJM_SHOT) await add.screenshot({ path: process.env.DJM_SHOT + '/nonstock-add.png' })
   await expect(add.getByLabel(/anggaran/i)).toHaveCount(0)

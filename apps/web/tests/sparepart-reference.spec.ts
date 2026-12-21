@@ -86,14 +86,10 @@ for (const mode of ['Tambah', 'Edit'] as const) {
         expect(arrow.width).toBeGreaterThanOrEqual(touch ? 44 : 24)
         expect(arrow.height).toBeGreaterThanOrEqual(touch ? 44 : 24)
       }
-      if (touch) {
-        expect(up.x + up.width).toBeCloseTo(down.x, 0)
-        expect(down.y).toBeCloseTo(up.y, 0)
-      } else {
-        expect(up.y + up.height).toBeCloseTo(down.y, 0)
-        expect(down.x).toBeCloseTo(up.x, 0)
-      }
-      expect(down.x + down.width).toBeCloseTo(stockBox.x + stockBox.width - 1, 0)
+      // Stepper: tombol Kurangi di sisi awal, Tambah di sisi akhir, sejajar dalam satu baris.
+      expect(down.y).toBeCloseTo(up.y, 0)
+      expect(down.x + down.width).toBeLessThan(stockBox.x + stockBox.width / 2)
+      expect(up.x).toBeGreaterThan(stockBox.x + stockBox.width / 2)
       expect(brandBox.y, `baris merek di lebar ${width}`).toBeGreaterThan(stockBox.y + stockBox.height)
       for (const [first, second] of [[methodBox, stockBox], [brandBox, rackBox]] as const) {
         expect(second.width, `lebar kolom di ${width}`).toBeCloseTo(first.width, 0)

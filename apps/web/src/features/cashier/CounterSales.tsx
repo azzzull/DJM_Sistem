@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Pagination, ResponsiveDataList } from '../../shared/ui/management'
 import type { DataColumn } from '../../shared/ui/management'
 import { Button, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
+import { StockQuantityInput } from '../inventory-stock/StockQuantityInput'
 import { DiscountFields, useDiscountDraft } from '../pkb/DiscountEditor'
 import type { EditorLine } from '../pkb/DiscountEditor'
 import { centsValue, toCents } from '../pkb/discountMath'
@@ -136,8 +137,9 @@ export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; on
               <p className="field-hint">{line.part.sku} · {money(line.part.price)} / {line.part.unit} · stok {quantityText(line.part.stock, line.part.unit)}</p></div>
             <div className="cashier-line-controls">
               <FormField label={`Jumlah ${(line.part.display_name ?? line.part.name)}`} labelHidden>
-                {(props) => <Input {...props} inputMode="decimal" value={line.qty} aria-invalid={qty === null ? true : undefined}
-                  onChange={(event) => { const value = event.target.value; changed(); setLines((current) => current.map((item, at) => at === index ? { ...item, qty: value } : item)) }} />}
+                {(props) => <StockQuantityInput {...props} label={`Jumlah ${(line.part.display_name ?? line.part.name)}`} value={line.qty} positive
+                  aria-invalid={qty === null ? true : undefined}
+                  onValueChange={(value) => { changed(); setLines((current) => current.map((item, at) => at === index ? { ...item, qty: value } : item)) }} />}
               </FormField>
               <span className="font-semibold">{qty === null ? '—' : formatRupiahCents(lineCents(line.part.price, qty))}</span>
               <Button variant="ghost" className="icon-button" aria-label={`Hapus ${(line.part.display_name ?? line.part.name)}`}

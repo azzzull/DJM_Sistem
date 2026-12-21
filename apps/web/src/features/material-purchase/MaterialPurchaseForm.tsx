@@ -9,9 +9,10 @@ import { PageBackLink } from '../../shared/ui/PageBackLink'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { RupiahInput } from '../../shared/ui/RupiahInput'
 import { Button, Card, FormField, Input } from '../../shared/ui/primitives'
+import { DatePicker } from '../../shared/ui/DatePicker'
 import { useCurrentStaff } from '../auth/AuthProvider'
 import { useInventory } from '../inventory-master/inventoryApi'
-import { stockMillis } from '../inventory-stock/StockQuantityInput'
+import { StockQuantityInput, stockMillis } from '../inventory-stock/StockQuantityInput'
 import { quantityText } from '../pkb/PkbEstimationForms'
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
@@ -181,8 +182,8 @@ function PurchaseEditor({ api, parts, purchase }: { api: MaterialPurchaseApi; pa
       <Card className="grid min-w-0 gap-4 p-4 sm:p-5">
         <h2 className="belanja-title">Detail nota</h2>
         <div className="grid min-w-0 gap-4 min-[550px]:grid-cols-2">
-          <FormField label="Tanggal belanja" required>{(props) => <Input {...props} type="date" value={date} max={jakartaDate()}
-            onChange={(event) => { setError(''); setDate(event.target.value) }} />}</FormField>
+          <FormField label="Tanggal belanja" required>{(props) => <DatePicker {...props} value={date} max={jakartaDate()}
+            onChange={(next) => { setError(''); setDate(next) }} />}</FormField>
           <FormField label="Toko / supplier" hint="Opsional.">{(props) => <Input {...props} value={supplier} maxLength={160} autoComplete="off"
             onChange={(event) => { setError(''); setSupplier(event.target.value) }} />}</FormField>
         </div>
@@ -218,8 +219,8 @@ function LineMoney({ line }: { line: Line }) {
 function QtyPrice({ line, unit, name, onChange }: { line: Line; unit: string; name: string; onChange: (change: Partial<Base>) => void }) {
   const qty = qtyMillis(line.qty)
   return <div className="belanja-line-controls">
-    <FormField label={`Jumlah (${unit || 'satuan'})`}>{(props) => <Input {...props} inputMode="decimal" value={line.qty}
-      aria-label={`Jumlah ${name}`} aria-invalid={qty === null ? true : undefined} onChange={(event) => onChange({ qty: event.target.value })} />}</FormField>
+    <FormField label={`Jumlah (${unit || 'satuan'})`}>{(props) => <StockQuantityInput {...props} label={`Jumlah ${name}`} value={line.qty} positive
+      aria-label={`Jumlah ${name}`} aria-invalid={line.qty && qty === null ? true : undefined} onValueChange={(value) => onChange({ qty: value })} />}</FormField>
     <FormField label="Harga beli / satuan">{(props) => <RupiahInput {...props} aria-label={`Harga beli ${name}`} value={line.price}
       onValueChange={(price) => onChange({ price })} />}</FormField>
   </div>

@@ -5,6 +5,7 @@ import { procurementPath, sparepartMasterPath } from '../../app/navigation'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Button, ButtonLink, Card, FormField, Input } from '../../shared/ui/primitives'
+import { DatePicker } from '../../shared/ui/DatePicker'
 import { RupiahInput } from '../../shared/ui/RupiahInput'
 import { SelectField } from '../../shared/ui/SelectField'
 import { CatalogPicker } from '../../shared/ui/Combobox'
@@ -423,9 +424,9 @@ export function PurchaseForm({ api, item, onSaved }: FormProps) {
         {occasional && <FormField label="Nama penjual aktual" required>{(field) => <Input {...field} required value={seller}
           maxLength={160} onChange={(event) => setSeller(event.target.value)} />}</FormField>}
         <FormField label="Tanggal pembelian" required>{(field) =>
-          <Input {...field} type="date" value={date} required
+          <DatePicker {...field} value={date}
             min={item.decided_at ? dateParts.format(new Date(item.decided_at)) : undefined}
-            max={dateParts.format(new Date())} onChange={(event) => setDate(event.target.value)} />}</FormField>
+            max={dateParts.format(new Date())} onChange={setDate} />}</FormField>
         <FormField label="Nomor nota atau invoice">{(field) =>
           <Input {...field} value={reference} maxLength={200} onChange={(event) => setReference(event.target.value)} />}</FormField>
         <FormField label="Lampiran bukti" hint="PDF, JPEG, atau PNG maksimal 2 MB. Isi nomor bukti jika tanpa lampiran.">{(field) =>

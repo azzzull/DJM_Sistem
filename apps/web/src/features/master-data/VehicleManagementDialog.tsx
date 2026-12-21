@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Button, FormField, Input } from '../../shared/ui/primitives'
+import { DatePicker } from '../../shared/ui/DatePicker'
 import { SelectField } from '../../shared/ui/SelectField'
 import { useVehicleReads } from '../pkb/CustomerVehicleFields'
 import { useCommand } from '../pkb/useCommand'
@@ -145,8 +146,8 @@ export function VehicleManagementDialog({ action, vehicle, registry, owner, onDi
               onChange={(event) => setIdentity({ ...identity, [field]: event.target.value, verified: false })} />}
           </FormField>)}
           <FormField label="Tanggal efektif" hint="Tanggal hari ini digunakan jika kosong.">
-            {(props) => <Input {...props} type="date" value={identity.effectiveOn} disabled={command.pending}
-              onChange={(event) => setIdentity({ ...identity, effectiveOn: event.target.value })} />}
+            {(props) => <DatePicker {...props} value={identity.effectiveOn} disabled={command.pending} optional placeholder="Hari ini"
+              onChange={(effectiveOn) => setIdentity({ ...identity, effectiveOn })} />}
           </FormField>
           {existingEngineChanged && <FormField label="Jenis perubahan nomor mesin" required>
             {(props) => <SelectField {...props} options={engineChanges} value={identity.engineChange} disabled={command.pending}

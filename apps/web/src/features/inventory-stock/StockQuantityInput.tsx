@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import type { ComponentProps } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { Button, Input } from '../../shared/ui/primitives'
 
 const plainAmount = new Intl.NumberFormat('id-ID', { useGrouping: false })
@@ -14,7 +14,7 @@ const wholeStockNumber = new RegExp(`^${wholeStockPattern}$`)
 const stockDraft = new RegExp(`^${wholeStockPattern}([.,][0-9]{0,3})?$`)
 
 export function StockQuantityInput({ label, value, onValueChange, whole = false, positive = false, ...props }:
-  Pick<ComponentProps<'input'>, 'id' | 'name' | 'required' | 'aria-describedby' | 'aria-invalid'> & {
+  Pick<ComponentProps<'input'>, 'id' | 'name' | 'required' | 'aria-describedby' | 'aria-invalid' | 'aria-label' | 'readOnly'> & {
     label: string; value: string; onValueChange: (value: string) => void; whole?: boolean; positive?: boolean
   }) {
   const input = useRef<HTMLInputElement>(null)
@@ -35,8 +35,8 @@ export function StockQuantityInput({ label, value, onValueChange, whole = false,
     }
   }
 
-  return <div role="group" aria-label={`Kontrol ${control}`} className="relative min-w-0">
-    <Input {...props} ref={input} className="block min-h-[3.125rem] pe-11 tabular-nums pointer-coarse:pe-24" value={value}
+  return <div role="group" aria-label={`Kontrol ${control}`} className="qty-stepper">
+    <Input {...props} ref={input} className="qty-stepper-input" value={value}
       inputMode={whole ? 'numeric' : 'decimal'} pattern={whole ? wholeStockPattern : positive ? positiveStockPattern : stockPattern}
       onChange={(event) => {
         const next = event.currentTarget.value
@@ -49,16 +49,14 @@ export function StockQuantityInput({ label, value, onValueChange, whole = false,
         event.preventDefault()
         step(event.key === 'ArrowUp')
       }} />
-    <div className="absolute inset-y-px end-px grid w-8 grid-rows-2 border-s border-line pointer-coarse:w-[5.625rem] pointer-coarse:grid-cols-2 pointer-coarse:grid-rows-1">
-      <Button variant="text" className="min-h-0 rounded-none rounded-se-lg border-0 border-b border-line p-0 focus-visible:z-10 pointer-coarse:rounded-se-none pointer-coarse:border-e pointer-coarse:border-b-0"
-        aria-label={`Tambah ${control}`} aria-controls={props.id} disabled={!canIncrease} onClick={() => step(true)}>
-        <ChevronUp size={14} aria-hidden="true" />
-      </Button>
-      <Button variant="text" className="min-h-0 rounded-none rounded-ee-lg border-0 p-0 focus-visible:z-10 pointer-coarse:rounded-se-lg"
-        aria-label={`Kurangi ${control}`} aria-controls={props.id} disabled={amount === 0n} onClick={() => step(false)}>
-        <ChevronDown size={14} aria-hidden="true" />
-      </Button>
-    </div>
+    <Button variant="text" className="qty-stepper-button qty-stepper-minus"
+      aria-label={`Kurangi ${control}`} aria-controls={props.id} disabled={props.readOnly || amount === 0n} onClick={() => step(false)}>
+      <Minus size={16} aria-hidden="true" />
+    </Button>
+    <Button variant="text" className="qty-stepper-button qty-stepper-plus"
+      aria-label={`Tambah ${control}`} aria-controls={props.id} disabled={props.readOnly || !canIncrease} onClick={() => step(true)}>
+      <Plus size={16} aria-hidden="true" />
+    </Button>
   </div>
 }
 
