@@ -15,19 +15,21 @@ const detail = { id: pkbId, order_number: 'PKB-ABCD2345', status: 'received', ch
   plate: 'B 2300 QA', vehicle: 'Kia Rio', handover_requested: false, odometer_km: 42000,
   complaint: 'Bunyi roda', note: null, entrusted_items: [], created_by_name: 'Admin Uji', mechanics: [] }
 
-type Job = { id: string; description: string; version: number; mechanics: typeof mechanics; approved: boolean }
+type Job = { id: string; description: string; version: number; mechanics: typeof mechanics; approved: boolean
+  status?: 'planned' | 'in_progress' | 'completed' }
 type InspectionEvent = { id: number; kind: 'begin_inspection' | 'edit_inspectors'; actor_name: string;
   occurred_at: string; before: typeof mechanics; after: typeof mechanics }
 type Custody = { version: number; status: string; reason: unknown; actual_at: unknown; expected_at: unknown;
   actor_name: string; recorded_at: string }
 
-function workshop() {
+function workshop(assigned = false) {
   let status = 'received'
   let inspection: { id: string; version: number; mechanics: typeof mechanics; events: InspectionEvent[] } | null = null
   const findings: object[] = []
   // Fixtures representing historical jobs with a valid estimate-line link and approval.
   const jobs: Job[] = ['Ganti kampas rem', 'Ganti oli'].map((description, index) => ({
-    id: `02300000-0000-4000-a000-00000000006${index + 1}`, description, version: 1, mechanics: [], approved: true,
+    id: `02300000-0000-4000-a000-00000000006${index + 1}`, description, version: 1,
+    mechanics: assigned ? [mechanics[index]!] : [], approved: true,
   }))
   const custody: Custody[] = []
   const writes: Record<string, unknown>[] = []
@@ -45,9 +47,10 @@ function workshop() {
       expect(args.p_pkb_id).toBe(pkbId)
       if (rpc === 'djm_get_service_order') return { status: 200, json: { ...detail, status } }
       if (rpc === 'djm_list_service_jobs') return { status: 200, json: { pkb_id: pkbId, can_write: true, has_more: false,
-        items: jobs.map((job) => ({ ...job, status: 'planned', description_editable: !job.approved,
+        items: jobs.map((job) => ({ ...job, status: job.status ?? 'planned', description_editable: !job.approved,
           start_block: job.approved ? job.mechanics.length ? null : 'mechanic_required' : 'approval_required',
-          created_at: date, started_at: null, completed_at: null, mechanics_ready: job.mechanics.length > 0 })),
+          created_at: date, started_at: job.status && job.status !== 'planned' ? date : null,
+          completed_at: job.status === 'completed' ? date : null, mechanics_ready: job.mechanics.length > 0 })),
       } }
       if (rpc === 'djm_get_service_job') {
         expect(args.p_job_id).toBeNull()
@@ -69,6 +72,16 @@ function workshop() {
       writes.push(args)
       const previous = results.get(args.p_request_key)
       if (previous) return { status: 200, json: previous }
+      if (rpc === 'djm_save_service_job' && (args.p_action === 'start' || args.p_action === 'complete')) {
+        const job = jobs.find(({ id }) => id === args.p_job_id)
+        if (!job) throw new Error('Job not found')
+        expect(args.p_expected_version).toBe(job.version)
+        job.version += 1
+        job.status = args.p_action === 'start' ? 'in_progress' : 'completed'
+        const json = { pkb_id: pkbId, job_id: job.id, version: job.version, status: job.status }
+        results.set(args.p_request_key, json)
+        return { status: 200, json }
+      }
       if (rpc === 'djm_save_service_job') {
         expect(args).toMatchObject({ p_action: 'create', p_assignment_id: null, p_job_id: null })
         const job = { id: `02300000-0000-4000-a000-00000000006${jobs.length + 1}`, description: String(args.p_description),
@@ -275,6 +288,34 @@ test('pemeriksaan mencatat beberapa mekanik serta koreksi, dan kendaraan dapat d
   const history = page.getByRole('dialog', { name: 'Riwayat Keberadaan Kendaraan' })
   await expect(history.getByText('Menunggu pemeriksaan')).toBeVisible()
   await expect(history.getByText(/Dicatat oleh Admin Uji/)).toHaveCount(2)
+})
+
+test('pekerjaan dimulai bertahap dari kartu masing-masing tanpa menunggu pekerjaan lain selesai', async ({ page, context }) => {
+  const fixture = workshop(true)
+  await stubSupabase(context, fixture)
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  const list = page.getByRole('list', { name: 'Daftar pekerjaan' })
+  const card = (name: string) => list.locator(':scope > li').filter({ hasText: name })
+  const next = page.getByRole('region', { name: 'Langkah Berikutnya' })
+  await expect(next.getByRole('button', { name: 'Mulai Pengerjaan' })).toHaveCount(0)
+  await expect(next.getByText('0 dari 2 pekerjaan selesai')).toBeVisible()
+
+  await card('Ganti kampas rem').getByRole('button', { name: 'Mulai Pengerjaan' }).click()
+  await page.getByRole('dialog', { name: 'Mulai Pengerjaan' }).getByRole('button', { name: 'Mulai' }).click()
+  await expect(card('Ganti kampas rem').getByRole('button', { name: 'Selesaikan Pekerjaan' })).toBeVisible()
+  await expect(next.getByText(/Sedang dikerjakan: Ganti kampas rem\./)).toBeVisible()
+  // Pekerjaan kedua tetap bisa dimulai walau pekerjaan pertama belum selesai.
+  await card('Ganti oli').getByRole('button', { name: 'Mulai Pengerjaan' }).click()
+  await page.getByRole('dialog', { name: 'Mulai Pengerjaan' }).getByRole('button', { name: 'Mulai' }).click()
+  await expect(card('Ganti oli').getByRole('button', { name: 'Selesaikan Pekerjaan' })).toBeVisible()
+  await expect(next.getByText(/Sedang dikerjakan: Ganti kampas rem, Ganti oli\./)).toBeVisible()
+  expect(fixture.writes.filter(({ p_action }) => p_action === 'start').map(({ p_job_id }) => p_job_id))
+    .toEqual(['02300000-0000-4000-a000-000000000061', '02300000-0000-4000-a000-000000000062'])
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    if (process.env.DJM_SHOT) await page.screenshot({ path: `${process.env.DJM_SHOT}/jobs-${width}.png`, fullPage: true })
+  }
 })
 
 test('retry memakai UUID yang sama dan penugasan kedaluwarsa meminta pembacaan ulang', async ({ page, context }) => {

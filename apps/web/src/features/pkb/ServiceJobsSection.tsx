@@ -357,7 +357,13 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const phaseJobs = planned.map(({ job, stage }) => ({ status: job.status, stage }))
   const phase = pkbPhase(status, phaseJobs)
   const openQuote = hasOpenQuote(phaseJobs)
-  const firstStep = planned.find(({ step }) => step)
+  // Langkah per pekerjaan (mekanik, mulai, selesai) ada di kartu masing-masing agar pekerjaan bisa dikerjakan
+  // bertahap atau bersamaan. Kotak Langkah Berikutnya hanya memuat langkah tingkat PKB (penawaran dan keputusan).
+  const jobSteps: readonly JobStep[] = ['assign', 'start', 'complete']
+  const firstStep = planned.find(({ step }) => step && !jobSteps.includes(step))
+  const cardSteps = planned.filter(({ step }) => step && jobSteps.includes(step))
+  const doneCount = planned.filter(({ job }) => job.status === 'completed').length
+  const working = planned.filter(({ job }) => job.status === 'in_progress').map(({ job }) => job.description)
   const next: NextStep | null = (() => {
     if (!canWrite) return null
     if (!hasItems) {
@@ -375,7 +381,8 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       jobId: firstStep.job.id, onClick: () => runStep(firstStep.job, firstStep.step!) }
     return null
   })()
-  const waiting = !next && jobs.length > 0 ? jobs.map((job) => plan(job).stage).find((stage) => stage !== 'completed') : undefined
+  const waiting = !next && !cardSteps.length && jobs.length > 0
+    ? jobs.map((job) => plan(job).stage).find((stage) => stage !== 'completed') : undefined
   const allDone = !next && jobs.length > 0 && !waiting
 
   const pkbMenu: ActionMenuItem[] = []
@@ -401,7 +408,8 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const menuItems = pkbMenu.filter(({ key }) => key.startsWith('revise-') ? !seen.has('revise') && !!seen.add('revise') : true)
 
   function renderJob(job: ServiceJob) {
-    const { stage } = plan(job)
+    const { stage, step } = plan(job)
+    const inline = step && jobSteps.includes(step) ? step : null
     const mutable = canWrite && job.status !== 'completed'
     const mechanics = job.mechanics.map(({ name, active }) => active ? name : `${name} (nonaktif)`).join(', ')
     return <div className="grid min-w-0 gap-2">
@@ -412,8 +420,10 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       <p className="subheading wrap-anywhere">{mechanics ? `Mekanik ${mechanics} · ` : ''}Dicatat {jobTime(job.createdAt)}
         {job.startedAt && ` · Mulai ${jobTime(job.startedAt)}`}
         {job.completedAt && ` · Selesai ${jobTime(job.completedAt)}`}</p>
-      {mutable && job.descriptionEditable && <div>
-        <Button variant="light" onClick={() => open({ action: 'edit_job', job })}>Edit</Button>
+      {(inline || (mutable && job.descriptionEditable)) && <div className="flex min-w-0 flex-wrap gap-2">
+        {inline && <Button className="min-h-11 min-w-0 grow sm:grow-0" variant={cardSteps[0]?.job.id === job.id ? 'primary' : 'light'}
+          onClick={() => runStep(job, inline)}>{stepLabels[inline]}</Button>}
+        {mutable && job.descriptionEditable && <Button variant="light" onClick={() => open({ action: 'edit_job', job })}>Edit</Button>}
       </div>}
     </div>
   }
@@ -441,7 +451,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
           <p className="field-hint">Estimasi dan persetujuan per item belum tersedia di DJM. Pengerjaan menunggu persetujuan pelanggan.</p>}
         <ul className="grid min-w-0 gap-2" aria-label="Daftar pekerjaan" role="list">
           {jobs.map((job) => <li key={job.id} className="min-w-0">
-            <Card className={`min-w-0 p-3 ${next?.jobId === job.id ? 'border-brand' : ''}`}>{renderJob(job)}</Card>
+            <Card className={`min-w-0 p-3 ${next?.jobId === job.id || job.status === 'in_progress' ? 'border-brand' : ''}`}>{renderJob(job)}</Card>
           </li>)}
         </ul>
       </> : <EmptyState icon={ClipboardList} title="Belum ada pekerjaan."
@@ -491,6 +501,10 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       <p ref={noticeRef} tabIndex={-1} role="status" className={notice || flow.notice ? 'field-hint wrap-anywhere' : 'sr-only'}>
         {notice || flow.notice}
       </p>
+      {canWrite && cardSteps.length > 0 && <div className="grid min-w-0 gap-1">
+        {jobs.length > 1 && <p className="font-semibold">{doneCount} dari {jobs.length} pekerjaan selesai</p>}
+        {working.length > 0 && <p className="wrap-anywhere">Sedang dikerjakan: {working.join(', ')}.</p>}
+      </div>}
       {next ? <>
         <p className="wrap-anywhere text-muted">{next.hint}</p>
         <div className="flex flex-wrap items-center gap-2">
@@ -500,6 +514,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       </> : <>
         <p className="wrap-anywhere text-muted">
           {!canWrite ? 'Anda hanya bisa melihat PKB ini.'
+            : cardSteps.length > 0 ? 'Mulai dan selesaikan tiap pekerjaan dari daftar pekerjaan, satu per satu atau bersamaan.'
             : allDone ? 'Semua pekerjaan sudah selesai.'
               : waiting ? stageHints[waiting] || 'Menunggu langkah berikutnya.'
                 : pendingInspection ? 'Pemeriksa sudah tercatat. Lanjutkan dengan menyimpan hasil pengecekan.'
