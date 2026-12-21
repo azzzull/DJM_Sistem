@@ -16,6 +16,7 @@ import { procurementForPart } from '../procurement/procurementPrefill'
 import { useRead } from '../pkb/useRead'
 import { opnameConfirmation, StockOpnameDialog } from './StockOpnameDialog'
 import { stockAmount, stockMillis } from './StockQuantityInput'
+import { sparepartTitle } from '../inventory-master/sparepartProducts'
 
 type Catalog = NonNullable<Sparepart['catalog']>
 type StockItem = Sparepart & { catalog: Catalog }
@@ -75,7 +76,7 @@ function StockDirectory({ path, items }: { path: string; items: StockItem[] }) {
 
   const columns: DataColumn<StockItem>[] = [
     { key: 'item', label: 'Sparepart / SKU', rowHeader: true, width: '27%', render: (item) => <>
-      <Link className="management-row-link whitespace-normal wrap-anywhere" to={`${path}/${item.id}`}>{item.name}</Link>
+      <Link className="management-row-link whitespace-normal wrap-anywhere" to={`${path}/${item.id}`}>{sparepartTitle(item)}</Link>
       <div className="subheading text-sm wrap-anywhere">{item.sku}</div>
       {sparepartVariantEnabled && <div className="subheading text-xs wrap-anywhere">{variantLabel(item)}</div>}
     </> },

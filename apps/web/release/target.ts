@@ -53,6 +53,8 @@ const definitions = {
   VITE_DJM_NOTIFICATIONS_API: ['__DJM_NOTIFICATIONS_API_ENABLED__', true],
   // Pengadaan disederhanakan (non-stok beli langsung/inden, Menunggu sparepart, tanpa penugasan petugas) memerlukan migration 054 (terverifikasi di target 21 Des 2026).
   VITE_DJM_PROCUREMENT_SIMPLE_API: ['__DJM_PROCUREMENT_SIMPLE_API_ENABLED__', true],
+  // Master Sparepart Barang → Varian (seri, satuan/kategori per Barang, nama lengkap di dokumen) memerlukan migration 055.
+  VITE_DJM_SPAREPART_PRODUCTS_API: ['__DJM_SPAREPART_PRODUCTS_API_ENABLED__', false],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))
@@ -127,6 +129,9 @@ export function resolveFlags(env: Record<string, string | undefined>, strict: bo
   }
   if (flags.VITE_DJM_NOTIFICATIONS_API && (!flags.VITE_DJM_CASHIER_API || !flags.VITE_DJM_OWNER_INBOX_API)) {
     errors.push('VITE_DJM_NOTIFICATIONS_API memerlukan VITE_DJM_CASHIER_API=true dan VITE_DJM_OWNER_INBOX_API=true')
+  }
+  if (flags.VITE_DJM_SPAREPART_PRODUCTS_API && (!flags.VITE_DJM_SPAREPART_VARIANT_BATCH_API || !flags.VITE_DJM_VEHICLE_CONFIGURATION_API || !flags.VITE_DJM_CASHIER_API)) {
+    errors.push('VITE_DJM_SPAREPART_PRODUCTS_API memerlukan VITE_DJM_SPAREPART_VARIANT_BATCH_API=true, VITE_DJM_VEHICLE_CONFIGURATION_API=true, dan VITE_DJM_CASHIER_API=true')
   }
   if (flags.VITE_DJM_PROCUREMENT_SIMPLE_API && (!flags.VITE_DJM_NOTIFICATIONS_API || !flags.VITE_DJM_PKB_STATUS_SYNC_API)) {
     errors.push('VITE_DJM_PROCUREMENT_SIMPLE_API memerlukan VITE_DJM_NOTIFICATIONS_API=true dan VITE_DJM_PKB_STATUS_SYNC_API=true')

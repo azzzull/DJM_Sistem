@@ -14,7 +14,9 @@ export const paymentMethods: { value: PaymentMethod; label: string }[] = [
 export const methodLabel = (method: PaymentMethod) => paymentMethods.find((item) => item.value === method)!.label
 
 export type SaleStatus = 'pending' | 'approved' | 'rejected' | 'paid'
-export type SalePart = { id: string; sku: string; name: string; brand: string | null; part_number: string | null; unit: string; price: string; stock: string }
+export type SalePart = { id: string; sku: string; name: string; brand: string | null; part_number: string | null; unit: string; price: string; stock: string
+  /** 055: nama lengkap "Barang - Merek Seri - Spek". */
+  display_name?: string }
 export type SaleLine = { line_no: number; sparepart_id: string; sku: string; label: string; unit: string; qty: string; price: string; amount: string; discount: string; stock: string }
 export type CounterSale = {
   id: string; status: SaleStatus; sale_number: string | null; buyer_name: string | null; buyer_phone: string | null; note: string | null
@@ -58,7 +60,8 @@ function pkbStatus(value: unknown) { return choice(value, Object.keys(pkbStatusL
 function salePart(value: unknown): SalePart {
   const row = record(value)
   return { id: uuid(row.id), sku: string(row.sku), name: string(row.name), brand: nullable(row.brand, string),
-    part_number: nullable(row.part_number, string), unit: string(row.unit), price: money(row.price), stock: money(row.stock) }
+    part_number: nullable(row.part_number, string), unit: string(row.unit), price: money(row.price), stock: money(row.stock),
+    ...(row.display_name !== undefined && { display_name: string(row.display_name) }) }
 }
 function saleLine(value: unknown): SaleLine {
   const row = record(value)

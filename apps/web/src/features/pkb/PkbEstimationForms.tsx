@@ -31,6 +31,7 @@ import type { EstimateApi, EstimateContext, EstimateJob, Issue, NonStockAction, 
 import type { PkbDetail } from './pkbApi'
 import { useCommand } from './useCommand'
 import { useRead } from './useRead'
+import { sparepartProductsEnabled, sparepartTitle } from '../inventory-master/sparepartProducts'
 
 const channelOptions = Object.entries(approvalChannels).map(([value, label]) => ({ value, label }))
 const none = 'none'
@@ -220,7 +221,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
     ...parts.flatMap(({ partId }, index) => {
       const amount = lineTotals[index]
       const part = activeParts.find(({ id }) => id === partId)
-      return amount === null || amount === undefined || !part ? [] : [{ id: `${job.id}|part|${partId}`, label: part.name, detail: job.description, amount }]
+      return amount === null || amount === undefined || !part ? [] : [{ id: `${job.id}|part|${partId}`, label: sparepartTitle(part), detail: job.description, amount }]
     }),
     ...quotedNonStock.map((item) => ({ id: `${job.id}|non_stock|${item.id}`, label: item.label, detail: job.description,
       amount: (estimateCents(item.selling_price!) * stockMillis(item.qty) + 500n) / 1000n })),
@@ -289,7 +290,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
 
   const shownServices = services.filter((item) => item.active && (!term || `${item.name} ${item.code} ${item.category ?? ''}`.toLocaleLowerCase('id-ID').includes(term)))
   const shownParts = matching.filter((item) => !parts.some((row) => row.partId === item.id) &&
-    (!term || [item.sku, item.name, item.brand, item.part_number].join(' ').toLocaleLowerCase('id-ID').includes(term)))
+    (!term || [item.sku, item.name, item.brand, item.series, item.specification, item.part_number].join(' ').toLocaleLowerCase('id-ID').includes(term)))
   const serviceName = services.find(({ id }) => id === service)?.name
   const tariffText = price.result.status === 'ready' && price.result.data.tariff !== null ? estimateMoney(price.result.data.tariff) : null
 
@@ -307,7 +308,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
         const unit = partPrices.get(row.partId)
         return <div key={row.key} className="grid min-w-0 gap-1 border-b border-dashed border-line pb-2">
           <div className="qb-quote-row">
-            <span className="min-w-0 wrap-anywhere">{current ? `${current.name}` : 'Pilih sparepart'}<br />
+            <span className="min-w-0 wrap-anywhere">{current ? sparepartTitle(current) : 'Pilih sparepart'}<br />
               <span className="qb-hint">{current ? `${current.sku} · ` : ''}{unit ? estimateMoney(unit) + ' / ' + (current?.unit ?? '') : 'Harga perlu ditetapkan Owner.'}</span></span>
             <button type="button" className="qb-icon-remove" aria-label={'Hapus sparepart ' + (index + 1)}
               onClick={() => setParts((entries) => entries.filter(({ key }) => key !== row.key))}><Trash2 size={14} aria-hidden="true" /></button>
@@ -434,11 +435,11 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
             const f = fitments.get(item.id)
             const unit = partPrices.get(item.id)
             return <li key={item.id} className="qb-cat-row">
-              <div><strong>{item.name}</strong><p className="qb-hint">{[item.sku, item.brand, item.catalog ? `stok ${item.catalog.available} ${item.unit}` : null].filter(Boolean).join(' · ')}</p>
+              <div><strong>{sparepartTitle(item)}</strong><p className="qb-hint">{[item.sku, !sparepartProductsEnabled && item.brand, item.catalog ? `stok ${item.catalog.available} ${item.unit}` : null].filter(Boolean).join(' · ')}</p>
                 {f?.label && <p className="qb-hint">{f.label}</p>}</div>
               <div className="qb-cat-end">
                 <span className="qb-money">{unit ? estimateMoney(unit) : 'Belum ada harga'}</span>
-                <Button disabled={!unit || parts.length >= maxParts} aria-label={'Tambah ' + item.name}
+                <Button disabled={!unit || parts.length >= maxParts} aria-label={'Tambah ' + sparepartTitle(item)}
                   onClick={() => setParts((entries) => [...entries, { key: crypto.randomUUID(), partId: item.id, quantity: '1' }])}>Tambah</Button>
               </div>
             </li>
@@ -840,7 +841,7 @@ function QuoteAlternatives({ api, sku, configuration }: { api: ConfigurationApi;
   return <div className="grid min-w-0 gap-1">
     <p className="field-hint">Alternatif terverifikasi</p>
     <ul className="grid min-w-0 gap-1">{read.result.data.map((item) =>
-      <li key={item.id} className="text-sm wrap-anywhere">{item.sku} · {item.name} · {variantLabel(item)}</li>)}</ul>
+      <li key={item.id} className="text-sm wrap-anywhere">{item.sku} · {sparepartProductsEnabled ? sparepartTitle(item) : `${item.name} · ${variantLabel(item)}`}</li>)}</ul>
   </div>
 }
 

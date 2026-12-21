@@ -177,7 +177,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (options.inventory && /^\/rest\/v1\/rpc\/djm_(list_inventory_(spareparts|suppliers|racks|rack_master)|(get|save)_inventory_rack|(get|register|approve|reject)_inventory_sparepart|register_inventory_sparepart_with_brand|(register|save)_sparepart_variant|register_sparepart_(variants|configurations)|save_sparepart_configuration_edit|create_sparepart_(draft|reference)|list_sparepart_brands|list_universal_spareparts|set_sparepart_(prices|procurement_method)|(get|save)_sparepart_edit|save_inventory_supplier|get_inventory_stock|record_inventory_opname)$/.test(url.pathname)) {
+    if (options.inventory && /^\/rest\/v1\/rpc\/djm_(list_inventory_(spareparts|suppliers|racks|rack_master)|(get|save)_inventory_rack|(get|register|approve|reject)_inventory_sparepart|register_inventory_sparepart_with_brand|(register|save)_sparepart_variant|register_sparepart_(variants|configurations)|save_sparepart_configuration_edit|create_sparepart_(draft|reference)|list_sparepart_brands|list_universal_spareparts|(list|save)_sparepart_products?|register_product_variants|save_product_variant|set_sparepart_(prices|procurement_method)|(get|save)_sparepart_edit|save_inventory_supplier|get_inventory_stock|record_inventory_opname)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Inventory RPC called without authorized staff')

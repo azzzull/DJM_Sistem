@@ -21,7 +21,9 @@ import { ConfigurationFitmentFields, configurationFitmentsFromForm } from './Con
 import { field, InventoryDialog, InventoryDirectory, InventoryFields, InventoryRead } from './InventoryUi'
 import { RackForm } from './RackForm'
 import { SparepartCompatibility } from './SparepartCompatibility'
-import { groupSpareparts, sparepartGroupSearch, SparepartGroups, stockWarning } from './SparepartGroups'
+import { groupByProduct, groupSpareparts, sparepartGroupSearch, SparepartGroups, stockWarning } from './SparepartGroups'
+import { sparepartDisplayName, sparepartProductsEnabled, variantBrandLine } from './sparepartProducts'
+import type { ProductFields, SparepartProduct } from './sparepartProducts'
 import { partStatuses, procurementMethods, rackLabel, rackMasterEnabled, sparepartBatchLimit, sparepartEditEnabled, sparepartReferencesEnabled, sparepartRejectEnabled, sparepartVariantBatchEnabled, sparepartWorkflowEnabled, useInventory } from './inventoryApi'
 import type { InventoryApi, PartRegistration, PriceFields, RegisteredVariant, Sparepart, SparepartDetail, SparepartEdit, SparepartReferenceKind } from './inventoryApi'
 import { fitmentLabel, fitmentName, fitmentSummary, sparepartVariantEnabled, variantLabel } from './sparepartVariant'
@@ -75,7 +77,11 @@ function PartStockBadge({ item }: { item: Sparepart }) {
 
 export function SparepartDirectoryPage({ path }: { path: string }) {
   const { api, isOwner } = useInventory()
-  const read = useRead(api.listParts)
+  const reader = useCallback((signal: AbortSignal) => Promise.all([api.listParts(signal),
+    sparepartProductsEnabled ? api.listProducts(signal) : Promise.resolve([] as SparepartProduct[])]), [api])
+  const read = useRead(reader)
+  const navigate = useNavigate()
+  const [editingProduct, setEditingProduct] = useState<SparepartProduct | 'new' | null>(null)
   const [params] = useSearchParams()
   const kind = sparepartVariantEnabled ? params.get('jenis') : null
   const showAll = sparepartVariantEnabled && params.get('tampilan') === 'semua'
@@ -85,16 +91,23 @@ export function SparepartDirectoryPage({ path }: { path: string }) {
   const [creating, setCreating] = useState<string | null>(null)
   const [registered, setRegistered] = useState<RegisteredVariant[]>([])
   const groups = useMemo(() => sparepartVariantEnabled && read.result.status === 'ready'
-    ? groupSpareparts(read.result.data) : [], [read.result])
+    ? sparepartProductsEnabled ? groupByProduct(read.result.data[1], read.result.data[0]) : groupSpareparts(read.result.data[0])
+    : [], [read.result])
   const group = groups.find(({ key }) => key === kind)
+  const product = group?.product
   const grouped = sparepartVariantEnabled && view === ''
   const skuHref = (item: Sparepart) => `${path}/${item.id}${view}`
   const canAdd = (sparepartWorkflowEnabled || !isOwner) && (!kind || Boolean(group))
-  const addAction = canAdd && <Button onClick={() => setCreating(view)}><Plus size={17} aria-hidden="true" />
-    {group ? 'Tambah Varian' : sparepartWorkflowEnabled ? 'Tambah Sparepart' : 'Buat Draft Sparepart'}</Button>
+  const addAction = canAdd && (sparepartProductsEnabled && !group
+    ? <Button onClick={() => setEditingProduct('new')}><Plus size={17} aria-hidden="true" />Tambah Barang</Button>
+    : <div className="flex min-w-0 flex-wrap gap-2">
+      {product && isOwner && <Button variant="ghost" aria-haspopup="dialog" onClick={() => setEditingProduct(product)}>Ubah Barang</Button>}
+      <Button onClick={() => setCreating(view)}><Plus size={17} aria-hidden="true" />
+        {group ? 'Tambah Varian' : sparepartWorkflowEnabled ? 'Tambah Sparepart' : 'Buat Draft Sparepart'}</Button>
+    </div>)
   const firstCategory = group?.parts[0]?.category ?? null
-  const source = group && { name: group.name, fromGroup: true,
-    category: group.parts.every((part) => part.category === firstCategory) ? firstCategory : null }
+  const source = group && { name: group.name, fromGroup: true, product,
+    category: product ? product.category : group.parts.every((part) => part.category === firstCategory) ? firstCategory : null }
 
   useEffect(() => {
     if (view === previousView.current) return
@@ -102,7 +115,21 @@ export function SparepartDirectoryPage({ path }: { path: string }) {
     header.current?.focus()
   }, [view])
 
-  const columns: DataColumn<Sparepart>[] = [
+  const productColumns: DataColumn<Sparepart>[] = [
+    { key: 'item', label: 'Varian', rowHeader: true, width: '34%', render: (item) => <div className="variant-cell">
+      <Link to={skuHref(item)} className="management-row-link variant-cell-title whitespace-normal wrap-anywhere">
+        {variantBrandLine(item) || 'Merek belum dicatat'}</Link>
+      <span className="subheading text-xs wrap-anywhere">{[item.specification, item.part_number && `No. part ${item.part_number}`, item.sku]
+        .filter(Boolean).join(' · ')}</span>
+    </div> },
+    { key: 'stock', label: 'Stok', width: '16%', render: (item) => <div className="grid justify-items-start gap-1 wrap-anywhere">
+      <span>{stockLabel(item)}</span><PartStockBadge item={item} />
+    </div> },
+    { key: 'rack', label: 'Rak', width: '14%', render: (item) => <span className="wrap-anywhere">{partRackLabel(item) ?? '—'}</span> },
+    { key: 'price', label: 'Harga jual', render: (item) => <span className="wrap-anywhere">{priceLabel(item)}</span> },
+    { key: 'status', label: 'Status', render: partBadge },
+  ]
+  const columns: DataColumn<Sparepart>[] = product ? productColumns : [
     { key: 'item', label: group ? 'SKU / Varian' : 'Nama / SKU', rowHeader: true, width: sparepartWorkflowEnabled ? '25%' : '37%', render: (item) => <>
       <Link to={skuHref(item)} className="management-row-link whitespace-normal wrap-anywhere">{group ? item.sku : item.name}</Link>
       {!group && <div className="subheading text-xs wrap-anywhere">
@@ -125,7 +152,9 @@ export function SparepartDirectoryPage({ path }: { path: string }) {
   return <>
     <div ref={header} tabIndex={-1} className="min-w-0 wrap-anywhere">
       <DetailHeader title={group?.name ?? (showAll && !kind ? 'Semua SKU' : 'Master Sparepart')}
-        description={group ? `${group.parts.length} varian` : undefined}
+        description={product ? [product.category ?? 'Kategori belum diisi', `Satuan ${product.unit}`, `${group.parts.length} varian`].join(' · ')
+          : group ? `${group.parts.length} varian` : sparepartProductsEnabled && !view
+          ? 'Setiap barang memuat varian merek, seri, dan spesifikasi. Nama lengkap varian dipakai di penawaran, invoice, dan nota.' : undefined}
         backTo={view ? path : masterPath} backLabel={view ? 'Kembali ke Master Sparepart' : 'Kembali ke Master Data'}
         action={grouped ? <div className="flex min-w-0 flex-wrap gap-2">
           <ButtonLink to={path + sparepartGroupSearch(null, true)} variant="ghost">Lihat semua SKU</ButtonLink>
@@ -133,24 +162,34 @@ export function SparepartDirectoryPage({ path }: { path: string }) {
         </div> : addAction} />
     </div>
     <VariantRegistrationResult path={path} view={view} registered={registered} isOwner={isOwner} onDismiss={() => setRegistered([])} />
-    <InventoryRead read={read} label="Daftar sparepart">{(items) => grouped
-      ? <SparepartGroups groups={groups} path={path} />
-      : kind && !group ? <Card className="management-panel"><EmptyState title="Jenis sparepart tidak ditemukan" /></Card>
+    <InventoryRead read={read} label="Daftar sparepart">{([items]) => grouped
+      ? <SparepartGroups groups={groups} path={path} products={sparepartProductsEnabled} />
+      : kind && !group ? <Card className="management-panel"><EmptyState title={sparepartProductsEnabled ? 'Barang tidak ditemukan' : 'Jenis sparepart tidak ditemukan'} /></Card>
+      : product && !group.parts.length ? <Card className="management-panel"><EmptyState title="Belum ada varian"
+        description="Tambahkan varian untuk setiap merek, seri, atau spesifikasi yang berbeda."
+        action={canAdd && <Button onClick={() => setCreating(view)}><Plus size={17} aria-hidden="true" />Tambah Varian</Button>} /></Card>
       : <InventoryDirectory key={view} items={group?.parts ?? items} label={group ? 'Varian' : 'Sparepart'} path={path}
       columns={columns} options={statuses} statusOf={(item) => item.master_status}
       searchPlaceholder={sparepartVariantEnabled ? 'Nama, SKU, merek, nomor part, atau kendaraan' : undefined}
-      itemHref={skuHref} cardTitle={group ? (item) => item.sku : undefined}
+      itemHref={skuHref} cardTitle={product ? (item) => variantBrandLine(item) || item.sku : group ? (item) => item.sku : undefined}
       searchValues={partSearchValues}
       cardSummary={(item) => <>
+        {product && <span className="basis-full wrap-anywhere">{[item.specification, item.sku].filter(Boolean).join(' · ')}</span>}
         {!group && <span>{item.sku}</span>}<span>{priceLabel(item)}</span>{partBadge(item)}
         {item.catalog && <div className="basis-full grid gap-0.5">
           <div className="flex min-w-0 flex-wrap items-center gap-1">
             <span>Stok {stockLabel(item)} · Rak {partRackLabel(item) ?? '—'}</span><PartStockBadge item={item} />
           </div>
-          {sparepartVariantEnabled && <span>{variantLabel(item)}</span>}
-          {(sparepartVariantEnabled || item.catalog.models.length > 0) && <span>{modelsLabel(item)}</span>}
+          {sparepartVariantEnabled && !product && <span>{variantLabel(item)}</span>}
+          {!product && (sparepartVariantEnabled || item.catalog.models.length > 0) && <span>{modelsLabel(item)}</span>}
         </div>}
       </>} />}</InventoryRead>
+    {editingProduct && <ProductDialog api={api} product={editingProduct === 'new' ? null : editingProduct}
+      onClose={() => setEditingProduct(null)} onSaved={(saved) => {
+        setEditingProduct(null)
+        read.retry()
+        navigate(path + sparepartGroupSearch(saved.id))
+      }} />}
     {creating === view && canAdd && <AddSparepartDialog api={api} isOwner={isOwner} path={path} view={view} source={source}
       onClose={() => setCreating(null)} onRegistered={(items) => {
         setRegistered(items)
@@ -162,6 +201,30 @@ export function SparepartDirectoryPage({ path }: { path: string }) {
 
 type Option = { id: string; name: string }
 
+/** 055: Barang menetapkan nama, kategori, dan satuan untuk semua variannya. */
+function ProductDialog({ api, product, onClose, onSaved }: {
+  api: InventoryApi; product: SparepartProduct | null; onClose: () => void; onSaved: (product: SparepartProduct) => void
+}) {
+  const [key] = useState(() => crypto.randomUUID())
+  return <InventoryDialog<SparepartProduct> title={product ? 'Ubah Barang' : 'Tambah Barang'} submit={product ? 'Simpan' : 'Simpan Barang'}
+    description={product ? 'Perubahan berlaku untuk semua varian. Penawaran dan nota yang sudah terbit tidak berubah.'
+      : 'Isi data umum barang. Merek, seri, dan spesifikasi diisi per varian setelah barang tersimpan.'}
+    onClose={onClose} onSaved={onSaved} onSave={(values, signal) => {
+      const fields: ProductFields = { name: field(values, 'name'), unit: field(values, 'unit') || (product?.unit ?? ''), category: field(values, 'category') }
+      return api.saveProduct(key, product, fields, signal)
+    }}>
+    <FormField label="Nama barang" required hint="Nama umum tanpa merek, misalnya Oli Mesin 1L atau Kampas Rem Depan.">{(props) =>
+      <Input {...props} name="name" required maxLength={200} defaultValue={product?.name} autoComplete="off" />}</FormField>
+    <div className="grid min-w-0 gap-4 min-[550px]:grid-cols-2">
+      <FormField label="Kategori" hint={workshopPartsEnabled ? 'Untuk oli dalam botol atau kemasan, isi Oli Kemasan.' : undefined}>{(props) =>
+        <Input {...props} name="category" maxLength={80} defaultValue={product?.category ?? ''} />}</FormField>
+      <FormField label="Satuan" required hint={product?.unitLocked
+        ? 'Terkunci karena varian sudah punya stok atau transaksi. Hanya huruf besar/kecil yang dapat diubah.' : 'Contoh: pcs, botol, set, liter.'}>{(props) =>
+        <Input {...props} name="unit" required maxLength={24} defaultValue={product?.unit ?? ''} />}</FormField>
+    </div>
+  </InventoryDialog>
+}
+
 function VariantRegistrationResult({ path, view = '', registered, isOwner, onDismiss }: {
   path: string; view?: string; registered: RegisteredVariant[]; isOwner: boolean; onDismiss: () => void
 }) {
@@ -172,9 +235,9 @@ function VariantRegistrationResult({ path, view = '', registered, isOwner, onDis
     description={isOwner ? undefined : 'Menunggu persetujuan Owner.'}
     footer={<Button ref={close} onClick={onDismiss}>Tutup</Button>}>
     <ul className="grid min-w-0 gap-1" aria-label="SKU baru" role="list">
-      {registered.map(({ id, sku, partNumber, specification }) => <li key={id} className="wrap-anywhere">
+      {registered.map(({ id, sku, partNumber, specification, displayName }) => <li key={id} className="wrap-anywhere">
         <Link to={`${path}/${id}${view}`} onClick={onDismiss} className="inline-flex min-h-11 items-center text-action underline">{sku}</Link>
-        {(partNumber || specification) && ` · ${partNumber || specification}`}
+        {(displayName || partNumber || specification) && ` · ${displayName || partNumber || specification}`}
       </li>)}
     </ul>
   </DialogShell>
@@ -300,11 +363,19 @@ function registrationFields(values: FormData, prefix: string, isOwner: boolean):
     configurationFitments: configurationFitmentsFromForm(values, prefix),
     pricing: isOwner ? priceFields(values, prefix) : null, opening: field(values, prefix + 'opening').replace(',', '.') || null,
     verified: values.has(prefix + 'verified'),
+    ...(sparepartProductsEnabled && { series: field(values, prefix + 'series') }),
   }
 }
 
-function VariantRegistrationFields({ api, isOwner, prefix, references, added, onCreated, initialCategory, packagedOil }: {
+function SeriesField({ initial = '', prefix = '' }: { initial?: string; prefix?: string }) {
+  return <FormField label="Seri / tipe" hint="Opsional. Nama seri produk dari merek, misalnya Helix HX7 atau 8100 X-clean.">{(props) =>
+    <Input {...props} name={prefix + 'series'} defaultValue={initial} maxLength={80} autoComplete="off" />}</FormField>
+}
+
+function VariantRegistrationFields({ api, isOwner, prefix, references, added, onCreated, initialCategory, packagedOil, fixedUnit }: {
   api: InventoryApi; isOwner: boolean; prefix: string; initialCategory?: string | null; packagedOil?: boolean
+  /** 055: satuan ditetapkan Barang; form menampilkan identitas varian (merek, seri, spesifikasi) lebih dulu. */
+  fixedUnit?: string
   references: {
     suppliers: ReturnType<typeof useRead<Awaited<ReturnType<InventoryApi['listSuppliers']>>>>
     models: ReturnType<typeof useRead<Awaited<ReturnType<InventoryApi['listVehicles']>>>>
@@ -324,6 +395,40 @@ function VariantRegistrationFields({ api, isOwner, prefix, references, added, on
   const referenceApi = sparepartReferencesEnabled && isOwner ? api : undefined
   const withAdded = (kind: SparepartReferenceKind, items: Option[]) =>
     [...items, ...added[kind].filter(({ id }) => !items.some((item) => item.id === id))]
+  const brandSelect = <InventoryRead read={references.brands} label="Merek sparepart">{(items) =>
+    <SparepartReferenceSelect kind="brand" api={referenceApi} value={brand} onChange={setBrand} options={withAdded('brand', items)}
+      prefix={prefix} required={sparepartVariantBatchEnabled} onCreated={onCreated} />
+  }</InventoryRead>
+  const rackSelect = <InventoryRead read={references.racks} label="Rak utama">{(items) =>
+    <SparepartReferenceSelect kind="rack" api={rackMasterEnabled ? api : referenceApi} value={rack} onChange={setRack}
+      options={withAdded('rack', items.map(({ id, code, name }) => ({ id, name: rackLabel(code, name) })))}
+      prefix={prefix} onCreated={onCreated} />
+  }</InventoryRead>
+  const supplierPicker = <>
+    <InventoryRead read={references.suppliers} label="Supplier referensi">{(items) => <ReferencePicker label="Supplier referensi"
+      empty="Belum ada supplier aktif." options={items.filter(({ active }) => active)}
+      selected={suppliers} onChange={setSuppliers} />}</InventoryRead>
+    {suppliers.map(({ id }) => <input key={id} type="hidden" name={prefix + 'supplierIds'} value={id} />)}
+  </>
+  if (fixedUnit !== undefined) return <>
+    <input type="hidden" name={prefix + 'unit'} value={fixedUnit} />
+    <div className="grid min-w-0 gap-4 min-[550px]:grid-cols-2">{brandSelect}<SeriesField prefix={prefix} /></div>
+    <VariantFields prefix={prefix} required packagedOil={packagedOil} />
+    <div className="grid min-w-0 gap-4 min-[550px]:grid-cols-2">
+      <FormField label="Metode pengadaan" required>{(props) => <SelectField {...props} name={prefix + 'method'} value={method} onValueChange={setMethod}
+        options={methods} required />}</FormField>
+      {rackSelect}
+      {isOwner && <FormField label={`Stok awal terverifikasi (${fixedUnit})`} hint="Opsional. Isi jika stok fisik sudah dihitung.">
+        {(props) => <StockQuantityInput {...props} label="Stok awal terverifikasi" name={prefix + 'opening'} positive whole={packagedOil}
+          value={opening} onValueChange={setOpening} />}
+      </FormField>}
+    </div>
+    {opening && <Verification name={prefix + 'verified'}>Saya telah menghitung stok fisik awal</Verification>}
+    {isOwner && <PriceInputs optionalCost prefix={prefix} />}
+    {supplierPicker}
+    <InventoryRead read={references.configurations} label="Konfigurasi kendaraan">{(items) =>
+      <ConfigurationFitmentFields configurations={items} prefix={prefix} />}</InventoryRead>
+  </>
   return <>
     <div className="grid min-w-0 gap-4 min-[550px]:grid-cols-2">
       {sparepartWorkflowEnabled && !sparepartVariantBatchEnabled && <FormField label="SKU">
@@ -380,13 +485,14 @@ function VariantRegistrationFields({ api, isOwner, prefix, references, added, on
 
 function AddSparepartDialog({ api, isOwner, path, view = '', source, onClose, onRegistered }: {
   api: InventoryApi; isOwner: boolean; path: string; view?: string
-  source?: Pick<Sparepart, 'name' | 'category'> & { fromGroup?: boolean }
+  source?: Pick<Sparepart, 'name' | 'category'> & { fromGroup?: boolean; product?: Pick<SparepartProduct, 'id' | 'name' | 'unit' | 'category'> }
   onClose: () => void; onRegistered: (items: RegisteredVariant[]) => void
 }) {
   const navigate = useNavigate()
   const [key] = useState(() => crypto.randomUUID())
   const [rows, setRows] = useState(() => [crypto.randomUUID()])
-  const [categoryValue, setCategoryValue] = useState(source?.category ?? '')
+  const product = sparepartProductsEnabled ? source?.product : undefined
+  const [categoryValue, setCategoryValue] = useState(product?.category ?? source?.category ?? '')
   const packagedOil = isPackagedOil(categoryValue)
   const focusRow = useRef<string | null>(null)
   const [added, setAdded] = useState<Record<SparepartReferenceKind, Option[]>>({ brand: [], rack: [] })
@@ -397,12 +503,14 @@ function AddSparepartDialog({ api, isOwner, path, view = '', source, onClose, on
   const racks = useRead(sparepartWorkflowEnabled ? api.listRacks : null)
   const brands = useRead(sparepartVariantEnabled || (sparepartReferencesEnabled && isOwner) ? api.listPartBrands : null)
   const references = { suppliers, models, configurations, racks, brands }
-  const groupName = source?.fromGroup ? source.name : undefined
+  const groupName = source?.fromGroup || product ? source?.name : undefined
   const title = groupName ? 'Tambah Varian' : source ? 'Tambah Varian dari Barang Ini'
     : sparepartWorkflowEnabled ? 'Tambah Sparepart' : 'Buat Draft Sparepart'
   const submit = groupName ? isOwner ? 'Simpan Varian' : 'Ajukan Varian'
     : sparepartWorkflowEnabled ? isOwner ? 'Simpan' : 'Ajukan Sparepart' : 'Simpan Draft'
-  const description = !sparepartWorkflowEnabled ? 'Draft tersimpan tanpa harga resmi dan belum dapat digunakan dalam penawaran.'
+  const description = product ? [`${product.name} · ${product.category ?? 'Tanpa kategori'} · Satuan ${product.unit}.`,
+    isOwner ? 'Isi satu kartu untuk setiap merek, seri, atau spesifikasi.' : 'Usulan masuk ke daftar Menunggu Persetujuan Owner.'].join(' ')
+    : !sparepartWorkflowEnabled ? 'Draft tersimpan tanpa harga resmi dan belum dapat digunakan dalam penawaran.'
     : isOwner ? undefined : 'Usulan masuk ke daftar Menunggu Persetujuan Owner.'
   const onCreated = (kind: SparepartReferenceKind, item: Option) =>
     setAdded((current) => ({ ...current, [kind]: [...current[kind].filter(({ id }) => id !== item.id), item] }))
@@ -414,6 +522,7 @@ function AddSparepartDialog({ api, isOwner, path, view = '', source, onClose, on
     onClose={onClose} description={description} ready={ready} focusError={sparepartVariantBatchEnabled} onSave={(values, signal) => {
       const name = groupName ?? field(values, 'name')
       const category = field(values, 'category')
+      if (product) return api.registerProductVariants(key, product.id, rows.map((row) => registrationFields(values, prefixFor(row), isOwner)), signal)
       if (sparepartVariantBatchEnabled) {
         return api.registerVariants(key, name, category, rows.map((row) => registrationFields(values, prefixFor(row), isOwner)), signal)
       }
@@ -423,15 +532,15 @@ function AddSparepartDialog({ api, isOwner, path, view = '', source, onClose, on
         ? api.registerPart(key, fields, entry.rack, entry.brand, entry.pricing, entry.opening, entry.verified, signal)
         : api.createDraft(key, fields, signal)
     }} onSaved={(result) => typeof result === 'string' ? navigate(`${path}/${result}${view}`) : onRegistered(result)}>
-    <div className={sparepartVariantBatchEnabled ? 'grid min-w-0 gap-4 min-[550px]:grid-cols-2' : undefined}>
+    {!product && <div className={sparepartVariantBatchEnabled ? 'grid min-w-0 gap-4 min-[550px]:grid-cols-2' : undefined}>
       <FormField label="Nama sparepart" required={!groupName} hint={packagedOil ? 'Isi nama seri produk. Ukuran diisi pada setiap varian.' : undefined}>{(props) => (
         <Input {...props} name="name" defaultValue={source?.name} readOnly={Boolean(groupName)} required={!groupName} maxLength={200} />
       )}</FormField>
       {sparepartVariantBatchEnabled && <CategoryField initial={source?.category} onChange={workshopPartsEnabled ? setCategoryValue : undefined} />}
-    </div>
-    {sparepartVariantBatchEnabled ? <>
-      <p className="field-hint">Tambahkan satu kartu untuk setiap produk fisik yang berbeda. Untuk barang yang sama, pilih
-        {vehicleConfigurationEnabled ? ' konfigurasi yang sesuai ' : ' semua model '}pada satu kartu.</p>
+    </div>}
+    {sparepartVariantBatchEnabled || product ? <>
+      {!product && <p className="field-hint">Tambahkan satu kartu untuk setiap produk fisik yang berbeda. Untuk barang yang sama, pilih
+        {vehicleConfigurationEnabled ? ' konfigurasi yang sesuai ' : ' semua model '}pada satu kartu.</p>}
       {rows.map((row, index) => <fieldset key={row} tabIndex={-1} ref={(node) => {
         if (node && focusRow.current === row) {
           focusRow.current = null
@@ -440,7 +549,7 @@ function AddSparepartDialog({ api, isOwner, path, view = '', source, onClose, on
       }} className="grid min-w-0 gap-4 rounded-lg border border-line p-3">
         <legend className="px-1 font-semibold">Varian {index + 1}</legend>
         <VariantRegistrationFields api={api} isOwner={isOwner} prefix={prefixFor(row)} references={references}
-          added={added} onCreated={onCreated} packagedOil={packagedOil} />
+          added={added} onCreated={onCreated} packagedOil={packagedOil} fixedUnit={product?.unit} />
         {rows.length > 1 && <Button variant="ghost" className="justify-self-start" onClick={() => {
           focusRow.current = rows[index - 1] ?? rows[index + 1] ?? null
           setRows((current) => current.filter((entry) => entry !== row))
@@ -617,6 +726,7 @@ function SparepartEditDialog({ api, id, proposal, onClose, onSaved }: {
         reactivateRejected: item.master_status === 'rejected' && values.has('reactivateRejected'),
         suppliers: values.getAll('supplierIds').map(String), models,
         specification: field(values, 'specification'), fitments: fitmentsFromForm(values, models),
+        ...(sparepartProductsEnabled && { series: field(values, 'series') }),
         configurationFitments: configurationFitmentsFromForm(values),
         stock: !stock.counted ? null : values.has('openingVerified') ? { ...stock, opening: true }
           : { ...stock, opening: false, reason: field(values, 'stockReason') },
@@ -664,13 +774,21 @@ function SparepartEditFields({ item, proposal, referenceApi, supplierOptions, mo
       ['SKU', item.sku], ['Stok fisik', `${stockAmount(stockMillis(item.physical))} ${item.unit}`],
       ['Stok tersedia', stockLabel(item)],
     ]} />
-    <FormField label="Nama sparepart" required>{(props) => <Input {...props} name="name" required maxLength={200} defaultValue={item.name} />}</FormField>
+    {sparepartProductsEnabled ? <>
+      <input type="hidden" name="name" value={item.name} />
+      <input type="hidden" name="category" value={item.category ?? ''} />
+      <input type="hidden" name="unit" value={item.unit} />
+      <InventoryFields values={[['Barang', item.name], ['Kategori', item.category ?? '—'], ['Satuan', item.unit]]} />
+      <p className="field-hint">Nama barang, kategori, dan satuan berlaku untuk semua varian. Ubah lewat tombol Ubah Barang di halaman barang.</p>
+    </> : <FormField label="Nama sparepart" required>{(props) => <Input {...props} name="name" required maxLength={200} defaultValue={item.name} />}</FormField>}
     <div className="grid min-w-0 gap-4 min-[550px]:grid-cols-2">
-      <CategoryField initial={item.category} onChange={setCategory} />
-      <FormField label="Satuan" required hint={unitHint}>
-        {(props) => <Input {...props} name="unit" required maxLength={50} value={unit} readOnly={item.unitLockReason !== null}
-          onChange={(event) => setUnit(event.target.value)} />}
-      </FormField>
+      {!sparepartProductsEnabled && <>
+        <CategoryField initial={item.category} onChange={setCategory} />
+        <FormField label="Satuan" required hint={unitHint}>
+          {(props) => <Input {...props} name="unit" required maxLength={50} value={unit} readOnly={item.unitLockReason !== null}
+            onChange={(event) => setUnit(event.target.value)} />}
+        </FormField>
+      </>}
       <FormField label="Metode pengadaan" hint={(activatesOnPricing || reactivating) && method === 'none'
         ? 'Wajib diisi untuk mengaktifkan barang.' : undefined}>
         {(props) => <SelectField {...props} options={item.procurement_method ? methods
@@ -691,6 +809,7 @@ function SparepartEditFields({ item, proposal, referenceApi, supplierOptions, mo
     </>}
     <div className="grid min-w-0 gap-4 min-[550px]:grid-cols-2">
       <SparepartReferenceSelect kind="brand" api={referenceApi} value={brand} onChange={setBrand} options={item.brands} />
+      {sparepartProductsEnabled && <SeriesField initial={item.series ?? ''} />}
       <SparepartReferenceSelect kind="rack" api={referenceApi} value={rack} onChange={setRack} options={racks} />
     </div>
     {sparepartVariantEnabled && <VariantFields partNumber={item.part_number ?? ''} specification={item.specification ?? ''} packagedOil={packagedOil} />}
@@ -749,8 +868,10 @@ export function SparepartDetailPage({ path, supplierPath, id }: { path: string; 
   const saved = (message: string) => { setNotice(message); dismiss(); read.retry() }
 
   return <>
-    <DetailHeader title={item?.name ?? 'Detail Sparepart'} description={item?.sku} backTo={path + view}
-      backLabel={params.get('jenis') ? 'Kembali ke Jenis Sparepart' : 'Kembali ke Sparepart'}
+    <DetailHeader title={item ? sparepartProductsEnabled ? sparepartDisplayName(item) : item.name : 'Detail Sparepart'} description={item?.sku}
+      backTo={sparepartProductsEnabled && item?.product_id && !params.get('tampilan') ? path + sparepartGroupSearch(item.product_id) : path + view}
+      backLabel={sparepartProductsEnabled && item?.product_id && !params.get('tampilan') ? `Kembali ke ${item.name}`
+        : params.get('jenis') ? 'Kembali ke Jenis Sparepart' : 'Kembali ke Sparepart'}
       action={canEdit ? <div className="flex min-w-0 flex-wrap gap-2">
         {canDecide ? <>
           <Button onClick={() => setEditor('approvePending')}>Setujui &amp; Aktifkan</Button>
@@ -758,7 +879,7 @@ export function SparepartDetailPage({ path, supplierPath, id }: { path: string; 
         </> : <Button onClick={() => setEditor('edit')}>Edit Sparepart</Button>}
         {canOpname && <Button variant="ghost" aria-haspopup="dialog" onClick={() => setEditor('opname')}>Stok Opname</Button>}
         {sparepartVariantBatchEnabled && <Button variant="ghost" aria-haspopup="dialog" onClick={() => setEditor('addVariant')}>
-          Tambah Varian dari Barang Ini
+          {sparepartProductsEnabled ? 'Tambah Varian Lain' : 'Tambah Varian dari Barang Ini'}
         </Button>}
       </div>
         : item?.reviewToken && <Button onClick={() => setEditor('approve')}>Tinjau Usulan</Button>} />
@@ -771,7 +892,15 @@ export function SparepartDetailPage({ path, supplierPath, id }: { path: string; 
         <DetailSection title="Identitas sparepart" action={canDecide
           ? <Button variant="ghost" onClick={() => setEditor('edit')}>Edit Sparepart</Button>
           : isOwner && !canEdit && <Button variant="ghost" onClick={() => setEditor('method')}>Ubah Metode Pengadaan</Button>}>
-          <InventoryFields values={[
+          <InventoryFields values={sparepartProductsEnabled ? [
+            ['Barang', current.product_id ? <Link className="text-action underline" to={path + sparepartGroupSearch(current.product_id)}>{current.name}</Link> : current.name],
+            ['Status', partBadge(current)],
+            ['Merek', current.brand ?? 'Belum dicatat'], ['Seri / tipe', current.series ?? '—'],
+            ['Spesifikasi', current.specification ?? '—'], ['Nomor part / OEM', current.part_number ?? 'Belum dicatat'],
+            ['Kategori', current.category ?? '—'], ['Satuan', current.unit], ['Metode pengadaan', methodLabel(current)],
+            ...(current.catalog ? [['Stok tersedia', stockLabel(current)], ['Rak utama', partRackLabel(current)]] as [string, string | null][] : []),
+            ['Nama di dokumen', sparepartDisplayName(current)],
+          ] : [
             ['Status', partBadge(current)], ['Metode pengadaan', methodLabel(current)],
             ['Nomor part / OEM', current.part_number ?? (sparepartVariantEnabled ? 'Belum dicatat' : null)],
             ['Merek sparepart', current.brand ?? (sparepartVariantEnabled ? 'Belum dicatat' : null)],
@@ -818,7 +947,9 @@ export function SparepartDetailPage({ path, supplierPath, id }: { path: string; 
           token={current.reviewToken} onClose={dismiss} onSaved={() => saved('Pengajuan sparepart ditolak.')} />}
         {editor === 'opname' && canOpname && <StockOpnameDialog api={api} id={current.id}
           onClose={dismiss} onSaved={(movement) => saved(opnameConfirmation(movement))} />}
-        {editor === 'addVariant' && canEdit && <AddSparepartDialog api={api} isOwner={isOwner} path={path} source={current}
+        {editor === 'addVariant' && canEdit && <AddSparepartDialog api={api} isOwner={isOwner} path={path}
+          source={sparepartProductsEnabled && current.product_id ? { name: current.name, category: current.category,
+            product: { id: current.product_id, name: current.name, unit: current.unit, category: current.category } } : current}
           onClose={dismiss} onRegistered={(items) => { setRegistered(items); dismiss() }} />}
         {((editor === 'edit' && canEdit) || (editor === 'approvePending' && canDecide)) && (
           <SparepartEditDialog key={current.id} api={api} id={current.id} onClose={dismiss}

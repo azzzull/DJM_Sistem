@@ -12,12 +12,28 @@
   .module-card-top { display: flex; align-items: center; gap: 0.5rem; margin-block-end: 0.45rem; }
   .module-card-top .status-badge, .module-arrow { margin-inline-start: auto; }
   .module-arrow { flex: none; color: var(--color-action); }
+  .product-card { gap: 0.35rem; }
+  .product-card-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 1rem;
+    margin-block-start: 0.5rem;
+    padding-block-start: 0.75rem;
+    border-block-start: 1px solid var(--color-line);
+  }
+  .product-card-stats dt { color: var(--color-muted); font-size: 0.75rem; }
+  .product-card-stats dd { font-weight: 650; overflow-wrap: anywhere; }
+  .product-card-price { grid-column: 1 / -1; }
+  .product-card-brands { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; color: var(--color-muted); font-size: 0.8125rem; }
+  .variant-cell { display: grid; gap: 0.15rem; min-inline-size: 0; }
+  .variant-cell-title { font-weight: 700; }
   .sparepart-group-warning {
     position: absolute;
     z-index: 1;
     inset-block-start: 0.5rem;
     inset-inline-end: 2.75rem;
   }
+  .product-card + .sparepart-group-warning { inset-block-start: 1.25rem; }
   .sparepart-stock-marker {
     display: grid;
     place-items: center;

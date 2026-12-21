@@ -2,6 +2,13 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 055 · Barang sparepart, seri varian, dan nama dokumen
+
+- **Kandidat, belum diterapkan ke target mana pun.** File `migrations/20261221005500_055_sparepart_products_variant_labels.review.sql`, SHA-256 `2ADF768B1833A1829669D6C82907514F3655A15B66686F44239329C96732933D`. Bergantung pada 039 dan 048–051 (precheck menolak bila belum ada, atau bila satu nama barang memiliki satuan yang berbeda selain huruf besar/kecil). Penerapan menunggu izin pengguna.
+- **Isi.** Tabel `djm.sparepart_products` (RLS aktif, tanpa grant ke `anon`/`authenticated`); kolom `product_id` (NOT NULL setelah backfill), `series`, `display_name` pada `djm.spareparts`; fungsi `djm.sparepart_name_key`, `djm.sparepart_display_name`, `djm.sparepart_product_json`; trigger `resolve_sparepart_product`, `sync_sparepart_product`, `sparepart_line_label` (pada `estimate_lines` dan `counter_sale_lines`); `djm.inventory_sparepart_record` dan `djm_search_sale_spareparts` diganti dengan signature sama; RPC baru `djm_list_sparepart_products`, `djm_save_sparepart_product`, `djm_register_product_variants`, `djm_save_product_variant` untuk `authenticated`.
+- **Uji lokal PostgreSQL 16 PASS.** Database baru 001–054, fixture `tests/80_sparepart_products_seed_local.sql` (SHA-256 `3686F189BBF93D3C223534C332C3B6EC49EAA5E6181325DD7A06DD209DF2C0B4`), 055, lalu `tests/80_sparepart_products_local.sql` (SHA-256 `B76CE9DF1A9C774DF34BB6F3D988541EE09E00AA93E53235DC2F2B851BD2D695`): 17 OK dan 7 penolakan yang diharapkan (Admin mengubah Barang, versi basi, nama ganda, satuan terkunci, seri terlalu panjang, Admin mengedit varian, Barang tidak ada).
+- **Data produksi (baca-saja, 21 Des 2026).** 8 SKU: Fanbelt ×3, Filter Oli ×2, Oli Mesin 1L ×2 (satuan `Botol`/`botol`, digabung menjadi satu Barang), Shock Breaker Depan ×1.
+
 ## Migration 054 · Pengadaan disederhanakan dan Menunggu sparepart
 
 - **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 054, menyalakan flag, dan rilis ke master pada 21 Desember 2026. File `migrations/20261221005400_054_procurement_simplified_waiting_parts.review.sql`, SHA-256 `0A38E55FAC6486D23AD772FE126E6ADB93E8BB4C375CE726A03EAD24C0D38E4F`, dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-21 05:22:13Z (12.22 WIB). Tidak ada entri ledger untuk 20261221005400; ledger 050–054 perlu direkonsiliasi sebelum memakai `supabase db push`. Bergantung pada 045–053.

@@ -4,6 +4,8 @@ import { supabase } from '../auth/supabase'
 import { listVehicleCatalog } from '../vehicle-catalog/catalogApi'
 import { parseLinkedConfiguration, vehicleConfigurationEnabled } from '../vehicle-catalog/configurationApi'
 import type { ConfigurationFitment, LinkedConfiguration } from '../vehicle-catalog/configurationApi'
+import { sparepartProductsEnabled } from './sparepartProducts'
+import type { ProductFields, SparepartProduct } from './sparepartProducts'
 import { sparepartVariantEnabled } from './sparepartVariant'
 import type { Fitment, ModelFitment, Variant } from './sparepartVariant'
 
@@ -39,14 +41,17 @@ type PartFields = {
 export type PriceFields = { cost: string | null; price: string; free: boolean }
 export type PartRegistration = Omit<PartFields, 'name' | 'category'> & {
   brand: string | null; rack: string | null; pricing: PriceFields | null; opening: string | null; verified: boolean
+  series?: string
 }
-export type RegisteredVariant = { id: string; sku: string; partNumber: string; specification?: string }
+export type RegisteredVariant = { id: string; sku: string; partNumber: string; specification?: string; displayName?: string }
 export type Supplier = SupplierReference & { phone: string | null; address: string | null; row_version: number }
 export type Rack = { id: string; code: string; name: string | null; notes: string | null; active: boolean; partCount: number; editToken: string | null }
 export type RackPart = Identity & Variant & { sku: string; unit: string; available: number; models: VehicleModel[] | null }
 type RackDetail = Rack & { spareparts: RackPart[] }
 export type Sparepart = Identity & Variant & {
   sku: string; unit: string; category: string | null; minimumStock: number | null
+  /** Migration 055: Barang induk, seri varian, dan nama lengkap untuk dokumen. */
+  product_id?: string; series?: string | null; display_name?: string
   master_status: PartStatus; procurement_method: ProcurementMethod | null; selling_price: number | null; price_status: PriceStatus
   catalog: { available: number; rack: string | null; rackName: string | null; models: VehicleModel[]; configurations?: LinkedConfiguration[] } | null
 }
@@ -70,7 +75,7 @@ export type StockDetail = Identity & Variant & {
 }
 type SparepartEditFields = Omit<PartFields, 'method'> & {
   method: string | null; rackId: string | null; brandId: string | null; minimum: string
-  pricing: PriceFields; reason: string; reactivateRejected: boolean
+  pricing: PriceFields; reason: string; reactivateRejected: boolean; series?: string
   stock: ({ counted: string; revision: string } & ({ opening: true } | { opening: false; reason: string })) | null
 }
 
@@ -170,6 +175,27 @@ function part(value: unknown): Sparepart {
     unit: text(row.unit), category: optional(row.category, text), minimumStock: optional(row.minimum_stock ?? null, amount),
     master_status: status, procurement_method: method, price_status: priceStatus, selling_price: optional(row.selling_price, amount),
     catalog: sparepartWorkflowEnabled ? catalogFields(row) : null,
+    ...(row.product_id !== undefined && { product_id: uuid(row.product_id), series: optional(row.series ?? null, text),
+      display_name: text(row.display_name) }),
+  }
+}
+
+function product(value: unknown): SparepartProduct {
+  const row = record(value)
+  const count = amount(row.variant_count)
+  if (!Number.isSafeInteger(count) || count < 0) invalid()
+  return { id: uuid(row.id), name: text(row.name), unit: text(row.unit), category: optional(row.category, text),
+    version: version(row.version), variantCount: count, unitLocked: boolean(row.unit_locked) }
+}
+
+function variantRow(entry: PartRegistration) {
+  return {
+    brand_id: entry.brand, part_number: entry.partNumber, specification: entry.specification || null,
+    unit: entry.unit, procurement_method: entry.method, rack_id: entry.rack,
+    supplier_ids: entry.suppliers, model_ids: entry.models, fitments: entry.fitments ?? [],
+    ...(vehicleConfigurationEnabled && { configuration_fitments: entry.configurationFitments ?? [] }),
+    ...(entry.pricing && { unit_cost: entry.pricing.cost, selling_price: entry.pricing.price,
+      confirm_free: entry.pricing.free, opening_stock: entry.opening, opening_verified: entry.verified }),
   }
 }
 
@@ -226,6 +252,19 @@ function createInventoryApi(token: string, isOwner: boolean) {
     }
   }
 
+  function registeredVariants(result: Record<string, unknown>, variants: PartRegistration[]) {
+    const items = list(result.items, record)
+    if (items.length !== variants.length) invalid()
+    const registered: RegisteredVariant[] = items.map((item, index) => {
+      const entry = variants[index]
+      if (!entry || item.brand_id !== entry.brand) invalid()
+      return { id: receipt(item, isOwner ? 'active' : 'pending'), sku: text(item.sku), partNumber: entry.partNumber,
+        specification: entry.specification, ...(item.display_name !== undefined && { displayName: text(item.display_name) }) }
+    })
+    if (new Set(registered.map(({ id }) => id)).size !== items.length
+      || new Set(registered.map(({ sku }) => sku)).size !== items.length) invalid()
+    return registered
+  }
   const supplierList = 'djm_list_inventory_suppliers'
   function detail(row: Record<string, unknown>, id: string): SparepartDetail {
     const item = part(row)
@@ -324,7 +363,10 @@ function createInventoryApi(token: string, isOwner: boolean) {
         p_opening_verified: fields.stock?.opening === true,
         p_reactivate_rejected: fields.reactivateRejected,
       }
-      const result = record(await (vehicleConfigurationEnabled
+      const result = record(await (sparepartProductsEnabled
+        ? rpc('djm_save_product_variant', { ...identity, p_values: values, p_fitments: fields.configurationFitments ?? [],
+          p_series: fields.series?.trim() || null }, signal)
+        : vehicleConfigurationEnabled
         ? rpc('djm_save_sparepart_configuration_edit', { ...identity, p_values: values, p_fitments: fields.configurationFitments ?? [] }, signal)
         : rpc(sparepartVariantEnabled ? 'djm_save_sparepart_variant' : 'djm_save_sparepart_edit', { ...identity, ...values }, signal)))
       if (result.id !== item.id || result.sku !== item.sku) invalid()
@@ -367,26 +409,30 @@ function createInventoryApi(token: string, isOwner: boolean) {
     async registerVariants(key: string, name: string, category: string, variants: PartRegistration[], signal: AbortSignal) {
       const result = record(await rpc(vehicleConfigurationEnabled ? 'djm_register_sparepart_configurations' : 'djm_register_sparepart_variants', {
         p_request_key: key, p_name: name, p_category: category || null,
-        p_variants: variants.map((entry) => ({
-          brand_id: entry.brand, part_number: entry.partNumber, specification: entry.specification || null,
-          unit: entry.unit, procurement_method: entry.method, rack_id: entry.rack,
-          supplier_ids: entry.suppliers, model_ids: entry.models, fitments: entry.fitments ?? [],
-          ...(vehicleConfigurationEnabled && { configuration_fitments: entry.configurationFitments ?? [] }),
-          ...(entry.pricing && { unit_cost: entry.pricing.cost, selling_price: entry.pricing.price,
-            confirm_free: entry.pricing.free, opening_stock: entry.opening, opening_verified: entry.verified }),
-        })),
+        p_variants: variants.map(variantRow),
       }, signal))
-      const items = list(result.items, record)
-      if (items.length !== variants.length) invalid()
-      const registered: RegisteredVariant[] = items.map((item, index) => {
-        const entry = variants[index]
-        if (!entry || item.brand_id !== entry.brand) invalid()
-        return { id: receipt(item, isOwner ? 'active' : 'pending'), sku: text(item.sku), partNumber: entry.partNumber,
-          specification: entry.specification }
-      })
-      if (new Set(registered.map(({ id }) => id)).size !== items.length
-        || new Set(registered.map(({ sku }) => sku)).size !== items.length) invalid()
-      return registered
+      return registeredVariants(result, variants)
+    },
+    async listProducts(signal: AbortSignal) {
+      return list(await rpc('djm_list_sparepart_products', {}, signal), product)
+    },
+    async saveProduct(key: string, current: SparepartProduct | null, fields: ProductFields, signal: AbortSignal) {
+      const saved = product(await rpc('djm_save_sparepart_product', { p_request_key: key, p_product_id: current?.id ?? null,
+        p_version: current?.version ?? null, p_name: fields.name, p_unit: fields.unit, p_category: fields.category || null }, signal)
+        .catch((failure: unknown) => {
+          if (failure && typeof failure === 'object' && 'code' in failure && failure.code === '23505') {
+            throw Object.assign(new Error('duplicate_product'), { code: 'duplicate_product' })
+          }
+          throw failure
+        }))
+      if (current && saved.id !== current.id) invalid()
+      return saved
+    },
+    async registerProductVariants(key: string, productId: string, variants: PartRegistration[], signal: AbortSignal) {
+      const result = record(await rpc('djm_register_product_variants', { p_request_key: key, p_product_id: productId,
+        p_variants: variants.map((entry) => ({ ...variantRow(entry), series: entry.series?.trim() || null })) }, signal))
+      if (result.product_id !== productId) invalid()
+      return registeredVariants(result, variants)
     },
     async approvePart(key: string, id: string, token: string, pricing: PriceFields, signal: AbortSignal) {
       if (receipt(await rpc('djm_approve_inventory_sparepart', {
@@ -468,6 +514,8 @@ function inventoryWriteMessage(error: unknown) {
     case 'DJ082': return 'Gunakan SKU baru untuk identitas oli kemasan yang berbeda setelah SKU dipakai.'
     case 'PGRST202': return 'API Master Data belum tersedia pada server ini.'
     case '23514': return 'Status barang atau referensi berubah. Periksa kembali data yang dipilih.'
+    case 'DJ090': return 'Satuan barang terkunci karena salah satu varian sudah punya stok atau transaksi.'
+    case 'duplicate_product': return 'Barang dengan nama ini sudah ada. Buka barang tersebut lalu tambahkan varian.'
     case 'duplicate_variant': return 'Varian dengan merek, nomor part dan spesifikasi ini sudah terdaftar. Cari SKU yang sudah ada.'
     case '23505': return 'Kode sudah digunakan. Periksa kembali data yang tersimpan.'
     case '40001':

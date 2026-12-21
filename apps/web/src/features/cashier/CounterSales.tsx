@@ -103,8 +103,8 @@ export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; on
     if (!lines.length) { setError('Tambahkan minimal satu sparepart.'); return }
     for (const line of lines) {
       const qty = milli(line.qty)
-      if (qty === null) { setError(`Jumlah ${line.part.name} tidak valid.`); return }
-      if (qty > (milli(line.part.stock) ?? 0n)) { setError(`Stok ${line.part.name} hanya ${quantityText(line.part.stock, line.part.unit)}.`); return }
+      if (qty === null) { setError(`Jumlah ${(line.part.display_name ?? line.part.name)} tidak valid.`); return }
+      if (qty > (milli(line.part.stock) ?? 0n)) { setError(`Stok ${(line.part.display_name ?? line.part.name)} hanya ${quantityText(line.part.stock, line.part.unit)}.`); return }
     }
     const phone = buyer.phone.replace(/[\s.-]/g, '')
     if (phone && !/^\+?\d{6,15}$/.test(phone)) { setError('Nomor telepon tidak valid (6–15 digit).'); return }
@@ -123,7 +123,7 @@ export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; on
       <div className="form-field">
         <label className="field-label" htmlFor={searchId}>Cari sparepart</label>
         <SearchableCombobox id={searchId} query={query} onQuery={setQuery} onSelect={add} placeholder="Nama, SKU, atau nomor part"
-          options={parts.map((part) => ({ id: part.id, label: `${part.name}${part.brand ? ` · ${part.brand}` : ''} · ${money(part.price)} · stok ${quantityText(part.stock, part.unit)}` }))} />
+          options={parts.map((part) => ({ id: part.id, label: `${part.display_name ?? `${part.name}${part.brand ? ` · ${part.brand}` : ''}`} · ${money(part.price)} · stok ${quantityText(part.stock, part.unit)}` }))} />
         {term.length >= 2 && search.result.status === 'loading' && <p className="field-hint" role="status">Mencari…</p>}
         {term.length >= 2 && search.result.status === 'ready' && !parts.length && <p className="field-hint" role="status">Sparepart tidak ditemukan atau belum memiliki harga jual.</p>}
         {search.result.status === 'error' && <p className="field-error" role="alert">{search.result.description}</p>}
@@ -132,15 +132,15 @@ export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; on
         {lines.map((line, index) => {
           const qty = milli(line.qty)
           return <li key={line.part.id}>
-            <div className="min-w-0"><strong className="wrap-anywhere">{line.part.name}</strong>
+            <div className="min-w-0"><strong className="wrap-anywhere">{(line.part.display_name ?? line.part.name)}</strong>
               <p className="field-hint">{line.part.sku} · {money(line.part.price)} / {line.part.unit} · stok {quantityText(line.part.stock, line.part.unit)}</p></div>
             <div className="cashier-line-controls">
-              <FormField label={`Jumlah ${line.part.name}`} labelHidden>
+              <FormField label={`Jumlah ${(line.part.display_name ?? line.part.name)}`} labelHidden>
                 {(props) => <Input {...props} inputMode="decimal" value={line.qty} aria-invalid={qty === null ? true : undefined}
                   onChange={(event) => { const value = event.target.value; changed(); setLines((current) => current.map((item, at) => at === index ? { ...item, qty: value } : item)) }} />}
               </FormField>
               <span className="font-semibold">{qty === null ? '—' : formatRupiahCents(lineCents(line.part.price, qty))}</span>
-              <Button variant="ghost" className="icon-button" aria-label={`Hapus ${line.part.name}`}
+              <Button variant="ghost" className="icon-button" aria-label={`Hapus ${(line.part.display_name ?? line.part.name)}`}
                 onClick={() => { changed(); setLines((current) => current.filter((_, at) => at !== index)) }}><Trash2 size={17} aria-hidden="true" /></Button>
             </div>
           </li>

@@ -10,6 +10,7 @@ import { alternativeLabel } from '../inventory-master/SparepartCompatibility'
 import { useRead } from '../pkb/useRead'
 import { configurationFitmentLabel, configurationLabel, fitsConfiguration, useConfigurations, vehicleConfigurationEnabled } from '../vehicle-catalog/configurationApi'
 import type { PkbVehicle, RequestedItem } from './procurementApi'
+import { sparepartProductsEnabled, sparepartTitle } from '../inventory-master/sparepartProducts'
 
 const stock = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 })
 
@@ -22,7 +23,7 @@ function partLabel(part: Sparepart, configurationId: string) {
   const fitment = vehicleConfigurationEnabled
     ? part.catalog?.configurations?.filter(({ id }) => id === configurationId).map(configurationFitmentLabel).join(', ')
     : fitmentSummary(part.catalog?.models)
-  return [part.name, variantLabel(part), part.sku, 'Stok tersedia ' + available, fitment].filter(Boolean).join(' · ')
+  return [...(sparepartProductsEnabled ? [sparepartTitle(part), part.part_number] : [part.name, variantLabel(part)]), part.sku, 'Stok tersedia ' + available, fitment].filter(Boolean).join(' · ')
 }
 
 export function ProcurementPartPicker({ index, parts, selected, original, vehicle, configurationId, onChange }: {
@@ -39,7 +40,7 @@ export function ProcurementPartPicker({ index, parts, selected, original, vehicl
     [api, selectedId, configurationId])
   const alternatives = useRead(api && selected && configurationId && fits(selected) ? alternateReader : null)
   const choices = parts.filter(fits).map((part) => ({ id: part.id, label: partLabel(part, configurationId), search: [
-    part.name, part.brand, part.part_number, part.sku, part.specification,
+    part.name, part.brand, part.series, part.part_number, part.sku, part.specification,
     ...(vehicleConfigurationEnabled
       ? part.catalog?.configurations?.filter((entry) => entry.verified && entry.catalog_active).map((entry) => configurationLabel(entry)) ?? []
       : part.catalog?.models.filter((model) => model.active && model.verified).map(fitmentName) ?? []),

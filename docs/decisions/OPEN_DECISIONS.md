@@ -19,5 +19,6 @@
 
 - **Invoice dan penawaran Owner (diputuskan pengguna 21 Des 2026).** Invoice dicetak dari tagihan aktual yang sudah di-ACC dengan nomor turunan `INV/<nomor PKB>/<versi>`; tidak ada nomor urut invoice di database. Penawaran yang disusun Owner langsung disetujui beserta diskonnya, tanpa tahap ACC terpisah.
 - **Pengadaan disederhanakan (diputuskan pengguna 21 Des 2026).** ACC barang non-stok tetap terpisah tetapi cukup harga jual; Admin mengisi harga beli dan usulan harga jual; barang beli langsung bisa langsung dibeli setelah ACC dan disetujui pelanggan, barang inden dicatat dipesan dan PKB berstatus Menunggu sparepart sampai barang datang. Penugasan petugas beli/terima dihapus dari alur. Hanya Owner yang ACC. Migration 054, diterapkan 21 Des 2026.
+- **Master Sparepart Barang → Varian (diputuskan pengguna 21 Des 2026).** Sparepart disusun sebagai Barang (mis. Oli Mesin 1L) yang memiliki varian merek, seri/tipe, dan spesifikasi. Nama di penawaran, invoice, dan nota: `Barang - Merek Seri - Spek` (contoh `Oli Mesin 1L - Shell Helix - 10W-30`); bagian kosong dilewati. Satuan dan kategori ditetapkan pada Barang dan berlaku untuk semua varian. Kandidat migration 055.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.

@@ -171,6 +171,7 @@ test('kartu jenis menandai SKU menipis dan membuka setiap SKU dengan saldo sendi
 
 test.describe('peringatan stok di perangkat sentuh', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 640 } })
+  test.skip(process.env.DJM_E2E_SPAREPART_PRODUCTS === 'true', 'Kartu Barang (055) diuji di sparepart-products.spec.ts.')
 
   test('ketuk tanda seru menampilkan jumlah tanpa membuka kartu jenis', async ({ page, context }) => {
     const low = { ...partA, name: 'Filter Oli', available_stock: 2, minimum_stock: 3 }
