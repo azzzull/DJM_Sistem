@@ -67,6 +67,7 @@ for (const path of ['/servis', '/servis/baru', '/lainnya/master-data/pelanggan',
     await expectAboveKeyboard(fields.last())
     await fields.last().blur()
     await keyboard(page, 0)
+    await expect(nav).toBeVisible()
     expect(await nav.boundingBox()).toEqual(resting)
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })

@@ -2,6 +2,12 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## UI · Bottom nav dan isian form mengikuti keyboard HP · 24 Desember 2026
+
+- **Masalah.** Penanganan keyboard hanya ada di Buat PKB; di halaman lain bottom nav dapat tertahan di tengah layar setelah keyboard muncul.
+- **Perubahan (frontend saja).** Di layar <=700 px semua halaman bergulir di dalam shell (`#root` fixed), bottom nav disembunyikan selama keyboard terbuka dan kembali ke bawah setelahnya, dan sisa geseran dokumen dikembalikan. Isian aktif beserta labelnya digulir ke atas keyboard lewat `shared/ui/keyboard.ts` (halaman, dialog, popover); kolom pencarian disisakan ruang untuk pilihannya. Bar tombol tidak menempel selama mengetik. Isian stepper penawaran minimal 16 px agar iPhone tidak memperbesar halaman.
+- **Uji.** Lint, typecheck, unit test lulus. Tes baru `keyboard.spec.ts` (7 halaman + dialog) lulus dan gagal pada kode lama; tes keyboard PKB di `shell.spec.ts` diperbarui karena form kini dua langkah. Suite E2E penuh dibandingkan dengan kode sebelumnya, dengan semua flag dan flag bawaan: tidak ada regresi (kegagalan lama tetap ada; `vehicle-catalog.spec.ts:87` flaky di kedua versi). Keyboard hanya disimulasikan; belum diuji di iPhone/Android nyata.
+
 ## PKB · Barang non-stok otomatis masuk total estimasi penawaran · 24 Desember 2026
 
 - **Masalah.** Barang non-stok yang harga jualnya sudah di-ACC Owner tidak masuk total estimasi kecuali dicentang manual di tab Non-stok. Selain itu, satu item tanpa harga (misalnya jasa tanpa tarif) membuat seluruh pekerjaan dihitung nol di total.

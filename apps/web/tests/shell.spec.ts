@@ -284,8 +284,23 @@ test('Admin melihat halaman akses terbatas dan 404 yang dapat dinavigasi', async
 })
 
 test('keyboard simulasi PKB mengisolasi scroll form dan memulihkan posisi bottom nav', async ({ page }) => {
+  const customerId = '7f64c85c-d92e-4a93-9b41-5cdc849ad001'
+  const vehicle = { vehicle_id: '7f64c85c-d92e-4a93-9b41-5cdc849ad002', brand: 'Kia', model: 'Rio', plate: 'B 1601 QA' }
+  await stubSupabase(page.context(), {
+    vehicles: () => ({ status: 200, json: [vehicle] }),
+    customer: (rpc) => ({ status: 200, json: rpc === 'djm_search_customers'
+      ? { items: [{ id: customerId, name: 'Pelanggan QA', phone: null }] }
+      : { id: customerId, name: 'Pelanggan QA', phone: null, whatsapp_phone: null, address: null, note: null, is_active: true, row_version: 1 } }),
+    vehicleRegistry: () => ({ status: 200, json: { ...vehicle, is_active: true, year: null, owner_name: 'Pelanggan QA', chassis_number: null,
+      chassis_verified: false, engine_number: null, row_version: 1, brand_id: null, model_id: null, color: null, owner_since: null,
+      last_odometer_km: null, plate_history: { items: [], total: 0 }, engine_history: { items: [], total: 0 }, latest_oil_change: null, next_oil_reminder: null } }),
+  })
   await page.setViewportSize({ width: 390, height: 780 })
   await login(page, accounts.admin, '/servis/baru')
+  await page.getByRole('combobox', { name: 'Cari pelanggan' }).fill('Pelanggan QA')
+  await page.getByRole('option', { name: /Pelanggan QA/ }).click()
+  await page.getByRole('radio', { name: /B 1601 QA/ }).check()
+  await page.getByRole('button', { name: 'Lanjut ke Data Masuk' }).click()
   await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /interactive-widget=resizes-visual/)
   const shell = page.locator('.shell')
   const nav = page.locator('.bottom-nav')
