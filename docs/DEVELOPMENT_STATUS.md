@@ -2,6 +2,12 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## PKB · Barang non-stok otomatis masuk total estimasi penawaran · 24 Desember 2026
+
+- **Masalah.** Barang non-stok yang harga jualnya sudah di-ACC Owner tidak masuk total estimasi kecuali dicentang manual di tab Non-stok. Selain itu, satu item tanpa harga (misalnya jasa tanpa tarif) membuat seluruh pekerjaan dihitung nol di total.
+- **Perubahan (frontend saja, tanpa migration).** Barang berstatus di-ACC langsung masuk penawaran dan total; dapat dikeluarkan dari pratinjau atau tab Non-stok. Barang yang masih menunggu ACC tampil di pratinjau sebagai "belum dihitung". Total menjumlahkan semua item berharga dan memberi tahu bila ada item tanpa harga. Penawaran yang sudah terbit tidak berubah: kartu barang mengarahkan ke Revisi Penawaran PKB.
+- **Uji.** Lint, typecheck, 69 unit test lulus. E2E semua flag menyala untuk spec penawaran, non-stok, pengecekan, dan tagihan aktual: 18 lulus termasuk satu tes baru di `pkb-non-stock-simple.spec.ts` (total, keluarkan/masukkan, jasa tanpa tarif, payload, overflow 320/390/1280). Dua gagal, sama dengan kode sebelumnya: `pkb-quote-multi.spec.ts:76` dan `pkb-stock-issue.spec.ts:53`.
+
 ## UI · Stepper jumlah, pemilih tanggal seragam, radio ringkas, dan judul halaman · 21 Desember 2026
 
 - **Stepper jumlah (− / +) bersama.** `StockQuantityInput` kini satu kontrol: tombol Kurangi di kiri, angka di tengah, Tambah di kanan (target sentuh 46 px di perangkat sentuh, panah atas/bawah keyboard tetap jalan). Dipakai di Belanja Material, Nota Penjualan Langsung (Kasir), barang non-stok PKB, komponen Catat Pengecekan, Pengadaan, Master Sparepart, stok opname, dan jumlah terpakai. Validasi (bilangan bulat untuk oli kemasan, maksimal 3 desimal) tidak berubah.

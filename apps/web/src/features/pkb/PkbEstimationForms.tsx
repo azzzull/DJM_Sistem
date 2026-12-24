@@ -143,10 +143,10 @@ function planQty(value: string) { return value.includes('.') ? value.replace(/0+
 type QuoteCollector = (values: FormData) => QuoteDraft
 
 /** Bagian penawaran untuk satu pekerjaan. Dipakai di dalam form penawaran PKB yang memuat beberapa pekerjaan sekaligus. */
-function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSaved, onTotal, active, tab, query, slot, included }: {
+function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSaved, onLines, active, tab, query, slot, included }: {
   api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; catalog: QuoteCatalog
   register: (jobId: string, collector: QuoteCollector | null) => void; onSaved: (message: string) => void
-  onTotal?: (jobId: string, total: bigint | null, lines: EditorLine[]) => void
+  onLines: (jobId: string, lines: EditorLine[]) => void
   active: boolean; tab: 'service' | 'part' | 'nonstock'; query: string; slot: HTMLElement | null; included: boolean
 }) {
   const term = query.trim().toLocaleLowerCase('id-ID')
@@ -160,7 +160,10 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
   const [configuration, setConfiguration] = useState(latest?.configuration_id ?? none)
   const [configurationConfirmed, setConfigurationConfirmed] = useState(false)
     const [showUnknown, setShowUnknown] = useState(false)
-  const [nonStockIds, setNonStockIds] = useState(() => latest?.lines.filter((line) => line.kind === 'non_stock').map((line) => line.reference_id) ?? [])
+  // Barang non-stok yang harganya sudah di-ACC Owner otomatis masuk penawaran; petugas hanya mencatat yang dikeluarkan.
+  const [excludedNonStock, setExcludedNonStock] = useState<string[]>([])
+  const toggleNonStock = (id: string, on: boolean) =>
+    setExcludedNonStock((current) => on ? current.filter((entry) => entry !== id) : [...current, id])
   const [parts, setParts] = useState<PartRow[]>(() => latest?.lines.filter((item) => item.kind === 'part').map((item) => ({
     key: item.id, partId: item.reference_id, quantity: item.qty,
   })) ?? plan?.parts.flatMap((part) => part.sparepartId && catalog[1].some(({ id, master_status: status }) =>
@@ -198,7 +201,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
   const nsKey = useMemo(() => crypto.randomUUID(), [nsLabel, nsUnit, nsQty, nsPrice, nsSourcing, nsCost, nsEta]) // eslint-disable-line react-hooks/exhaustive-deps
   const nsCommand = useCommand()
   const waitingNonStock = phaseAEnabled ? (job.non_stock_items ?? []).filter((item) => item.state === 'proposed') : []
-  const quotedNonStock = nonStock.filter((item) => nonStockIds.includes(item.id) || item.state === 'purchased' || item.state === 'installed')
+  const quotedNonStock = nonStock.filter((item) => !excludedNonStock.includes(item.id) || item.state === 'purchased' || item.state === 'installed')
   const officialTariff = price.result.status === 'ready' ? price.result.data.tariff : null
   const owner = useCurrentStaff()?.role === 'owner'
   const [customOn, setCustomOn] = useState(false)
@@ -225,10 +228,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
     return unitPrice === null || unitPrice === undefined || !quantity || stockMillis(quantity) <= 0n
       ? null : (estimateCents(unitPrice) * stockMillis(quantity) + 500n) / 1000n
   })
-  const nonStockTotal = quotedNonStock.reduce((sum, item) => sum + (estimateCents(item.selling_price!) * stockMillis(item.qty) + 500n) / 1000n, 0n)
-  const total = ((service === none && parts.length + quotedNonStock.length > 0) || tariff !== null) && lineTotals.every((value) => value !== null)
-    ? lineTotals.reduce((sum, value) => sum + (value ?? 0n), (tariff === null ? 0n : estimateCents(tariff)) + nonStockTotal) : null
-  // Baris untuk diskon Owner di form; kunci `jobId|jenis|ref` dipetakan ke id baris setelah penawaran terbit.
+  // Baris berharga untuk total estimasi dan diskon Owner; kunci `jobId|jenis|ref` dipetakan ke id baris setelah penawaran terbit.
   const serviceLabel = catalog[0].find(({ id }) => id === service)?.name ?? 'Jasa'
   const editorLines: EditorLine[] = [
     ...(service !== none && tariff !== null ? [{ id: `${job.id}|labor|${service}`, label: serviceLabel, detail: job.description, amount: estimateCents(tariff) }] : []),
@@ -243,7 +243,10 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
   const linesKey = editorLines.map(({ id, amount }) => `${id}=${amount}`).join(',')
   const linesRef = useRef(editorLines)
   linesRef.current = editorLines
-  useEffect(() => { onTotal?.(job.id, total, linesRef.current) }, [onTotal, job.id, total, linesKey])
+  useEffect(() => { onLines(job.id, linesRef.current) }, [onLines, job.id, linesKey])
+  // Item tanpa harga tidak boleh menghilangkan item lain dari total; cukup diberi tahu.
+  const subtotal = editorLines.reduce((sum, { amount }) => sum + amount, 0n)
+  const unpriced = (service !== none && tariff === null && price.result.status !== 'loading') || lineTotals.some((value) => value === null)
   const strictFitment = registeredConfigurationEnabled || Boolean(configApi)
   const fitments = new Map(activeParts.map((part) => [part.id, partFitment(part, scope)]))
   const matching = strictFitment ? activeParts.filter(({ id }) => {
@@ -346,9 +349,14 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
       {quotedNonStock.map((item) => <div key={item.id} className="qb-quote-row">
         <span className="min-w-0 wrap-anywhere">{item.label}<br /><span className="qb-hint">Non-stok · {quantityText(item.qty, item.unit)} × {estimateMoney(item.selling_price!)}</span></span>
         <span className="qb-money">{formatRupiahCents((estimateCents(item.selling_price!) * stockMillis(item.qty) + 500n) / 1000n)}</span>
+        {item.state === 'authorized' && <button type="button" className="qb-icon-remove" aria-label={'Keluarkan ' + item.label}
+          onClick={() => toggleNonStock(item.id, false)}><Trash2 size={14} aria-hidden="true" /></button>}
       </div>)}
+      {waitingNonStock.map((item) => <p key={item.id} className="qb-hint wrap-anywhere">
+        {item.label} · {quantityText(item.qty, item.unit)} · menunggu ACC harga Owner, belum dihitung</p>)}
       {service === none && parts.length === 0 && quotedNonStock.length === 0 && <p className="qb-hint">Belum ada item. Pilih dari daftar di sebelah kiri.</p>}
-      {total !== null && <p className="flex justify-between gap-3 text-sm font-semibold"><span>Subtotal</span><span>{formatRupiahCents(total)}</span></p>}
+      {editorLines.length > 0 && <p className="flex justify-between gap-3 text-sm font-semibold"><span>Subtotal</span><span>{formatRupiahCents(subtotal)}</span></p>}
+      {unpriced && <p className="qb-hint">Ada item tanpa harga atau jumlah, belum dihitung.</p>}
     </fieldset>
   </div>
 
@@ -518,8 +526,8 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
                 if (nsSourcing === 'order' && nsEta) data.eta = nsEta
               }
               void nsCommand.execute((signal) => api.nonStock(context.pkb_id, job.id, undefined, nsKey, 'add', data, signal),
-                () => onSaved(procurementSimpleEnabled && owner ? 'Barang non-stok ditambahkan dan langsung disetujui. Centang barang itu di penawaran.'
-                  : 'Barang non-stok diajukan ke Owner. Masuk penawaran setelah harga jual di-ACC.'),
+                () => onSaved(procurementSimpleEnabled && owner ? 'Barang non-stok ditambahkan dan langsung disetujui. Barang otomatis masuk saat penawaran disusun.'
+                  : 'Barang non-stok diajukan ke Owner. Otomatis masuk saat penawaran disusun setelah harga jual di-ACC.'),
                 (failure) => setNsError(estimationError(failure)))
             }}>{nsCommand.pending ? 'Menyimpan…' : procurementSimpleEnabled && owner ? 'Simpan Barang' : ownerInboxEnabled ? 'Usulkan ke Owner' : 'Simpan Barang'}</Button>
             <Button variant="ghost" disabled={nsCommand.pending} onClick={() => setNsOpen(false)}>Batal</Button>
@@ -538,16 +546,19 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
         <legend className="px-1 font-semibold">Barang Non-Stok</legend>
         {nonStock.map((item) => <label key={item.id} className="flex min-h-11 min-w-0 items-center gap-2">
           <input type="checkbox" className="size-5 shrink-0 accent-action" checked={quotedNonStock.includes(item)}
-            disabled={item.state === 'purchased' || item.state === 'installed'} onChange={(event) => {
-              const checked = event.target.checked
-              setNonStockIds((current) => checked ? [...current, item.id] : current.filter((id) => id !== item.id))
-            }} />
+            disabled={item.state === 'purchased' || item.state === 'installed'} onChange={(event) => toggleNonStock(item.id, event.target.checked)} />
           <span className="wrap-anywhere">{item.label} · {quantityText(item.qty, item.unit)} × {estimateMoney(item.selling_price!)}</span>
         </label>)}
       </fieldset>}
       </>}
     </div>
   </>
+}
+
+/** Ada barang non-stok yang sudah di-ACC Owner tetapi belum tercantum di versi penawaran terbaru. */
+function hasUnquotedNonStock(job: EstimateJob) {
+  return phaseAEnabled && (job.non_stock_items ?? []).some((item) => item.state === 'authorized' && item.selling_price !== null &&
+    !job.quotes[0]?.lines.some((line) => line.kind === 'non_stock' && line.reference_id === item.id))
 }
 
 export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose, onSaved }: OperationProps & {
@@ -568,7 +579,6 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
   const list = eligible.some(({ id }) => id === job.id) ? eligible : [job, ...eligible]
   const [included, setIncluded] = useState(() => new Set(list.filter((entry) => entry.id === job.id || entry.quotes.length === 0).map(({ id }) => id)))
   const [channel, setChannel] = useState('')
-  const [totals, setTotals] = useState<Record<string, bigint | null>>({})
   const [activeId, setActiveId] = useState(job.id)
   const [tab, setTab] = useState<'service' | 'part' | 'nonstock'>('service')
   const [query, setQuery] = useState('')
@@ -584,8 +594,7 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
   }
   const toggle = (id: string, on: boolean) => setIncluded((current) => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next })
   const [jobLines, setJobLines] = useState<Record<string, EditorLine[]>>({})
-  const onTotal = useCallback((jobId: string, total: bigint | null, lines: EditorLine[]) => {
-    setTotals((current) => current[jobId] === total ? current : { ...current, [jobId]: total })
+  const onLines = useCallback((jobId: string, lines: EditorLine[]) => {
     setJobLines((current) => ({ ...current, [jobId]: lines }))
   }, [])
   const collectors = useRef(new Map<string, QuoteCollector>())
@@ -594,7 +603,8 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
   // Owner menyusun penawaran sendiri: diskon diisi di sini dan penawaran langsung disetujui tanpa tahap ACC Owner.
   const ownerDirect = useCurrentStaff()?.role === 'owner' && quoteOwnerReviewEnabled
   const discountLines = list.flatMap((entry) => included.has(entry.id) && !saved.current.has(entry.id) ? jobLines[entry.id] ?? [] : [])
-  const discount = useDiscountDraft(discountLines.reduce((sum, line) => sum + line.amount, 0n), discountLines)
+  const estimateTotal = discountLines.reduce((sum, line) => sum + line.amount, 0n)
+  const discount = useDiscountDraft(estimateTotal, discountLines)
   const issued = useRef(new Map<string, string>())
   const reviewKey = useRef(crypto.randomUUID())
   const message = useRef('')
@@ -644,14 +654,14 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
                 <input type="checkbox" className="size-5 shrink-0 accent-action" checked={on} aria-label={'Ikutkan ' + entry.description}
                   onChange={(event) => toggle(entry.id, event.target.checked)} />
                 <strong className="min-w-0 wrap-anywhere">{entry.description}</strong>
-                {entry.quotes.length > 0 && <span className="qb-hint">· sudah ada v{entry.quotes[0]!.version}, dicentang = revisi</span>}
+                {entry.quotes.length > 0 && <span className="qb-hint">· sudah ada v{entry.quotes[0]!.version}, dicentang = revisi{hasUnquotedNonStock(entry) && ' · ada barang non-stok baru yang belum masuk'}</span>}
               </label>
               <div ref={slotRef(entry.id)} />
             </div>
           })}
           <p className="qb-quote-total" role="status">
             <strong>Total estimasi</strong>
-            <span className="qb-money">{formatRupiahCents(list.reduce((sum, entry) => included.has(entry.id) && !saved.current.has(entry.id) ? sum + (totals[entry.id] ?? 0n) : sum, 0n))}</span>
+            <span className="qb-money">{formatRupiahCents(estimateTotal)}</span>
           </p>
         </article>
         {catalogData && ownerDirect && discountLines.length > 0 && <section className="qs-owner" aria-label="Diskon Owner">
@@ -734,7 +744,7 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
         <input type="search" className="field-control qb-search-input" aria-label="Cari" placeholder={tab === 'service' ? 'Cari jasa…' : 'Cari nama, merek, SKU…'}
           value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
       {list.map((entry) => <QuoteJobSection key={entry.id} api={api} context={context} job={entry} pkbNumber={pkbNumber} catalog={catalogData}
-        register={register} onSaved={onSaved} onTotal={onTotal} active={entry.id === activeId} tab={tab} query={query}
+        register={register} onSaved={onSaved} onLines={onLines} active={entry.id === activeId} tab={tab} query={query}
         slot={slots[entry.id] ?? null} included={included.has(entry.id) && !saved.current.has(entry.id)} />)}
     </section>}
   </OperationForm>

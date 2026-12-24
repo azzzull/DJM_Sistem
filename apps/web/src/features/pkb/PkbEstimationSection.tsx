@@ -139,7 +139,8 @@ function NonStockItems({ job, items, editable, owner, onAction }: {
         return <li key={item.id} className="grid min-w-0 gap-2 rounded-lg border border-line p-2">
           <p className="font-semibold wrap-anywhere">{item.label} · {quantityText(item.qty, item.unit)}</p>
           <p className="field-hint">{item.state === 'authorized' && ordered ? 'Dipesan · menunggu barang datang' : nonStockStates[item.state]}
-            {item.state === 'authorized' && !approved && (line ? ' · Menunggu ACC pelanggan' : ' · Siap ditambahkan ke penawaran')}
+            {item.state === 'authorized' && !approved && (line ? ' · Menunggu ACC pelanggan' : job.quotes[0]
+              ? ` · Belum masuk penawaran v${job.quotes[0].version}, pilih Revisi Penawaran PKB` : ' · Otomatis masuk saat penawaran disusun')}
             {procurementSimpleEnabled && item.sourcing && ` · ${item.sourcing === 'order' ? 'Pesan / inden' : 'Beli langsung'}`}
             {item.eta && item.state === 'authorized' && ` · perkiraan datang ${item.eta.split('-').reverse().join('/')}`}</p>
           {item.proposed_cost != null && item.state === 'proposed' && <p className="field-hint">Harga beli {estimateMoney(item.proposed_cost)} / {item.unit}</p>}

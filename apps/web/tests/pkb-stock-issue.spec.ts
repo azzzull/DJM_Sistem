@@ -404,7 +404,7 @@ test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({
   await acc.getByLabel('Harga jual per satuan').pressSequentially('22000')
   if (!simpleProcurement) await acc.getByLabel('Batas anggaran pembelian').pressSequentially('30000')
   await acc.getByRole('button', { name: 'Simpan', exact: true }).click()
-  await expect(region.getByText(/Siap ditambahkan ke penawaran/)).toBeVisible()
+  await expect(region.getByText(/Otomatis masuk saat penawaran disusun/)).toBeVisible()
   await expect(region.getByRole('button', { name: 'Catat Pembelian Non-Stok' })).toHaveCount(0)
   await logout(page)
   await login(page, accounts.admin, `/servis/${pkbId}`)
