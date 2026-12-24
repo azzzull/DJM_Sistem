@@ -15,7 +15,8 @@ import { DialogShell } from '../shared/ui/DialogShell'
 import { EmptyState, OfflineNotice } from '../shared/ui/feedback'
 import { AppUpdateNotice } from './AppUpdateNotice'
 import { Button } from '../shared/ui/primitives'
-import { masterPath, pkbPath, primaryNav, procurementPath, roleLabels, sections } from './navigation'
+import { focusedTypingField, keyboardThreshold, revealField } from '../shared/ui/keyboard'
+import { masterPath, primaryNav, procurementPath, roleLabels, sections } from './navigation'
 import type { Role, Section } from './navigation'
 
 const logo = '/djm-logo-official-reference.jpg'
@@ -191,7 +192,6 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
   useInboxPolling(ownerInboxEnabled && role === 'owner')
   useNotificationPolling()
   const { pathname } = useLocation()
-  const isPkb = pathname.replace(/\/+$/, '') === pkbPath
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop)
   const staffName = useCurrentStaff()?.full_name || roleLabels[role]
   const [overlay, setOverlay] = useState<{ path: string; type: 'notifications' | 'account'; anchor?: HTMLElement } | null>(null)
@@ -229,32 +229,32 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
     let layoutWidth = window.innerWidth
     let restingHeight = window.innerHeight
 
+    // Berlaku di semua halaman: nav disembunyikan selama keyboard terbuka dan area form menyusut ke atas keyboard.
     function syncKeyboardViewport() {
       if (!region) return
-      const revealField = shouldRevealField
+      const reveal = shouldRevealField
       shouldRevealField = false
-      const field = document.activeElement
-      const editing = mobile.matches && (!viewport || viewport.scale === 1) && main.current?.contains(field) &&
-        field?.matches('input:not([type="checkbox"], [type="radio"], [readonly]), textarea:not([readonly]), [contenteditable="true"]')
+      const field = mobile.matches && (!viewport || viewport.scale === 1) ? focusedTypingField() : null
       const { innerHeight, innerWidth } = window
-      const visibleBottom = editing && viewport ? viewport.offsetTop + viewport.height : innerHeight
+      const visibleBottom = field && viewport ? viewport.offsetTop + viewport.height : innerHeight
       const inset = Math.max(0, innerHeight - visibleBottom)
       if (inset > 1) region.style.setProperty('--keyboard-inset', `${inset}px`)
       else region.style.removeProperty('--keyboard-inset')
 
       // Compare with the last full height for browsers that resize both viewports.
-      restingHeight = editing && layoutWidth === innerWidth ? Math.max(restingHeight, innerHeight) : innerHeight
+      restingHeight = field && layoutWidth === innerWidth ? Math.max(restingHeight, innerHeight) : innerHeight
       layoutWidth = innerWidth
-      const keyboardOpen = isPkb && editing && restingHeight - (viewport?.height ?? innerHeight) >= 80
-      region.toggleAttribute('data-keyboard-open', Boolean(keyboardOpen))
+      const keyboardOpen = field !== null && restingHeight - (viewport?.height ?? innerHeight) >= keyboardThreshold
+      region.toggleAttribute('data-keyboard-open', keyboardOpen)
 
+      if (!keyboardOpen) {
+        // iOS dapat meninggalkan dokumen tergeser setelah keyboard ditutup, sehingga nav tertahan di atas.
+        if (mobile.matches && (!viewport || viewport.scale === 1) && (window.scrollY > 0 || (viewport?.offsetTop ?? 0) > 0)) window.scrollTo(0, 0)
+        return
+      }
+      const popover = field.closest<HTMLElement>('[popover]')
       // DialogShell already fits and scrolls its body against the visual viewport.
-      if (!revealField || !editing || !field || (isPkb && !keyboardOpen) || field.closest('dialog')) return
-      const scroller = field.closest<HTMLElement>('[popover]') ?? region
-      const bottom = Math.min(scroller.getBoundingClientRect().bottom, visibleBottom)
-      const padding = parseFloat(getComputedStyle(scroller).scrollPaddingBlockEnd) || 0
-      const clipped = field.getBoundingClientRect().bottom - bottom + padding
-      if (clipped > 0) scroller.scrollBy({ top: Math.ceil(clipped), behavior: 'instant' })
+      if (reveal && (popover || region.contains(field) && !field.closest('dialog'))) revealField(field, popover ?? region)
     }
 
     function scheduleSync(reveal: boolean) {
@@ -263,32 +263,32 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
       frame = requestAnimationFrame(syncKeyboardViewport)
     }
     const onResize = () => scheduleSync(true)
-    const onViewportScroll = () => scheduleSync(!isPkb)
-    const onBlur = () => scheduleSync(false)
+    // Geseran viewport tidak menggulir ulang, supaya pengguna bebas menjauh dari isian aktif.
+    const onQuietChange = () => scheduleSync(false)
 
     window.addEventListener('resize', onResize)
     viewport?.addEventListener('resize', onResize)
-    viewport?.addEventListener('scroll', onViewportScroll)
-    region.addEventListener('focusin', onResize)
-    region.addEventListener('focusout', onBlur)
-    onBlur()
+    viewport?.addEventListener('scroll', onQuietChange)
+    document.addEventListener('focusin', onResize)
+    document.addEventListener('focusout', onQuietChange)
+    onQuietChange()
     return () => {
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', onResize)
       viewport?.removeEventListener('resize', onResize)
-      viewport?.removeEventListener('scroll', onViewportScroll)
-      region.removeEventListener('focusin', onResize)
-      region.removeEventListener('focusout', onBlur)
+      viewport?.removeEventListener('scroll', onQuietChange)
+      document.removeEventListener('focusin', onResize)
+      document.removeEventListener('focusout', onQuietChange)
       region.style.removeProperty('--keyboard-inset')
       region.removeAttribute('data-keyboard-open')
     }
-  }, [isPkb])
+  }, [])
 
   return (
     <>
       <a className="skip-link" href="#konten">Lewati ke konten</a>
       <Sidebar role={role} section={section} desktop={desktop} notify={notify} account={account} name={staffName} />
-      <div className={isPkb ? 'shell shell--pkb' : 'shell'} ref={scrollRegion}>
+      <div className="shell" ref={scrollRegion}>
         {!desktop && <Topbar role={role} section={section} notify={notify} account={account} />}
         <main className="content" id="konten" tabIndex={-1} ref={main}>
           <OfflineNotice />

@@ -232,10 +232,12 @@
       block-size: 100dvh;
     }
 
-    /* PKB scrolls inside the form area instead of the browser document. */
-    :root:has(#root > .shell--pkb) { overscroll-behavior-y: none; }
-    #root:has(> .shell--pkb) { position: fixed; inset: 0; block-size: auto; }
-    .shell--pkb[data-keyboard-open] + .bottom-nav { display: none; }
+    /* Pages scroll inside the shell, never the browser document, so the keyboard cannot displace the nav. */
+    :root:has(#root > .shell) { overscroll-behavior-y: none; }
+    #root:has(> .shell) { position: fixed; inset: 0; block-size: auto; }
+    .shell[data-keyboard-open] + .bottom-nav { display: none; }
+    /* Sticky actions would cover the field in the short area above the keyboard. */
+    .shell[data-keyboard-open] .action-bar { position: static; }
 
     .sidebar { display: none; }
     .shell {

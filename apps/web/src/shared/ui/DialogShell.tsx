@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { X } from 'lucide-react'
 import { DialogPortal } from './dialog-portal'
+import { focusedTypingField, keyboardThreshold, revealField } from './keyboard'
 import { Button } from './primitives'
 
 type DialogShellProps = {
@@ -33,21 +34,23 @@ export function DialogShell({
     if (!open || !dialog) return
 
     const viewport = window.visualViewport
+    let layoutWidth = window.innerWidth
+    let restingHeight = window.innerHeight
     function syncViewport(event?: Event) {
       if (!dialog || !viewport) return
       // Follow the on-screen keyboard without resizing the dialog during pinch zoom.
       dialog.style.setProperty('--dialog-height', viewport.scale === 1 ? `${viewport.height}px` : '')
       dialog.style.setProperty('--dialog-top', viewport.scale === 1 ? `${viewport.offsetTop}px` : '')
-      if (event?.type === 'resize' && hasScrollableBody && viewport.scale === 1) {
-        const body = dialog.querySelector('.dialog-scroll-body')
-        const field = document.activeElement
-        if (field instanceof HTMLElement && body?.contains(field)) {
-          const visible = body.getBoundingClientRect()
-          const bounds = field.getBoundingClientRect()
-          if (bounds.top < visible.top || bounds.bottom > visible.bottom) {
-            field.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-          }
-        }
+      if (viewport.scale !== 1) return
+      if (layoutWidth !== window.innerWidth) restingHeight = window.innerHeight
+      restingHeight = Math.max(restingHeight, window.innerHeight)
+      layoutWidth = window.innerWidth
+      const keyboardOpen = restingHeight - viewport.height >= keyboardThreshold
+      if (event?.type === 'resize' || (event?.type === 'focusin' && keyboardOpen)) {
+        const scroller = dialog.querySelector<HTMLElement>(hasScrollableBody ? '.dialog-scroll-body' : '.dialog-panel')
+        const field = focusedTypingField()
+        // Popover di dalam dialog digulir oleh AppShell.
+        if (field && scroller?.contains(field) && !field.closest('[popover]')) revealField(field, scroller)
       }
     }
 
@@ -57,9 +60,11 @@ export function DialogShell({
     initialFocusRef?.current?.focus()
     viewport?.addEventListener('resize', syncViewport)
     viewport?.addEventListener('scroll', syncViewport)
+    dialog.addEventListener('focusin', syncViewport)
     return () => {
       viewport?.removeEventListener('resize', syncViewport)
       viewport?.removeEventListener('scroll', syncViewport)
+      dialog.removeEventListener('focusin', syncViewport)
       dialog.close()
     }
   }, [open, hasScrollableBody, initialFocusRef])

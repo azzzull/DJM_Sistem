@@ -396,12 +396,15 @@ test('safe area simulasi memisahkan bottom nav dan form saat viewport memendek',
   const bottom = page.locator('.bottom-nav')
   const lastTab = bottom.getByRole('link', { name: 'Lainnya' })
   await expect(bottom).toHaveCSS('padding-bottom', '34px')
-  const tab = (await lastTab.boundingBox())!
+  // Keyboard yang memendekkan layout: nav hilang dan isian tetap terlihat.
+  await expect(bottom).toBeHidden()
   await expect.poll(async () => {
     const field = (await input.boundingBox())!
-    const navigation = (await bottom.boundingBox())!
-    return field.y + field.height - navigation.y
-  }).toBeLessThanOrEqual(0)
+    return field.y + field.height
+  }).toBeLessThanOrEqual(360)
+  await input.blur()
+  await expect(bottom).toBeVisible()
+  const tab = (await lastTab.boundingBox())!
   expect(tab.y + tab.height).toBeLessThanOrEqual(360 - 34)
   await assertNoOverflow(page)
 })
