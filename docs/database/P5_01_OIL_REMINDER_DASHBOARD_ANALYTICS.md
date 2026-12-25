@@ -1,6 +1,6 @@
 # P5-01 · Pengingat Ganti Oli, kartu Beranda, dan analitik Owner
 
-**Status: disetujui pengguna dan dikerjakan di branch (25 Desember 2026).** Migration 059 sudah diuji lokal, belum diterapkan ke produksi. Sumber: PRD bagian 8 dan FR-16, Arsitektur bagian 7, `OPEN_DECISIONS.md`.
+**Status: disetujui pengguna dan dikerjakan (25 Desember 2026).** Migration 059 diterapkan ke produksi pada hari yang sama. Sumber: PRD bagian 8 dan FR-16, Arsitektur bagian 7, `OPEN_DECISIONS.md`.
 
 ## Kondisi yang ditemukan
 
