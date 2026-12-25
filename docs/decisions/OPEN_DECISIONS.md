@@ -3,7 +3,7 @@
 - Apakah semua kwitansi termasuk tanpa diskon wajib approval owner (owner mengatakan "teorinya seperti itu").
 - ~~Apakah nota cash/penjualan tunai perlu approval Owner~~ → **diputuskan 21 Des 2026**: selalu ACC Owner, stok berkurang saat ACC (kandidat 051).
 - Aturan DP/pembayaran parsial **diputuskan 21 Des 2026**: nota langsung lunas sekali; servis boleh uang muka sejak PKB dibuat; kwitansi terbit saat lunas (kandidat 051). Retur, cancel setelah stok keluar, dan revisi tagihan setelah ada pembayaran **masih terbuka**.
-- Cron/notification otomatis versus query on-open untuk reminder oli; admin tetap follow-up WhatsApp manual.
+- Reminder oli memakai query on-open (disetujui pengguna 25 Des 2026, P5-01); admin tetap follow-up WhatsApp manual. Notifikasi/push harian masih terbuka karena memerlukan `pg_cron`.
 - Format PDF resmi PKB, kwitansi servis, nota tunai, dan tanda terima kendaraan.
 - Role pengguna **hanya Owner/Admin**. Mekanik adalah master data, tidak login; **sudah final**.
 - Kebutuhan customer search API + vehicle dedup, transfer kepemilikan + plate update belum diimplementasikan.

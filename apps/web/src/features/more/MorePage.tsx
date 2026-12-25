@@ -5,6 +5,7 @@ import type { Role } from '../../app/navigation'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card, StatusBadge } from '../../shared/ui/primitives'
 import { materialPurchaseEnabled, materialPurchasePath } from '../material-purchase/materialPurchaseApi'
+import { oilReminderEnabled, oilReminderPath } from '../oil-reminder/oilReminder'
 import { procurementEnabled } from '../procurement/procurementConfig'
 
 const supportingModules = [
@@ -46,6 +47,12 @@ export function MorePage({ role }: { role: Role }) {
             <li key={label}><Link className="menu-row menu-link" to={procurementPath}>
               <span className="menu-icon"><Truck size={21} aria-hidden="true" /></span>
               <div className="min-w-0"><strong>Pengadaan</strong><small>Ajukan, beli, dan terima sparepart</small></div>
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link></li>
+          ) : oilReminderEnabled && Icon === Bell ? (
+            <li key={label}><Link className="menu-row menu-link" to={oilReminderPath}>
+              <span className="menu-icon"><Bell size={21} aria-hidden="true" /></span>
+              <div className="min-w-0"><strong>{label}</strong><small>{description}</small></div>
               <ArrowRight size={17} aria-hidden="true" />
             </Link></li>
           ) : (

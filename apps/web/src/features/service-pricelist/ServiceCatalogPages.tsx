@@ -9,6 +9,8 @@ import { DataToolbar, DetailHeader, DetailSection, Pagination, ResponsiveDataLis
 import type { DataColumn } from '../../shared/ui/management'
 import { Button, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
 import { SelectField } from '../../shared/ui/SelectField'
+import { oilReminderEnabled } from '../oil-reminder/oilReminder'
+import { OilServiceSection } from '../oil-reminder/OilServiceSection'
 import { useRead } from '../pkb/useRead'
 import { configurationLabel, useConfigurations } from '../vehicle-catalog/configurationApi'
 import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
@@ -179,6 +181,7 @@ export function ServiceCatalogDetailPage({ id }: { id: string }) {
           </div>}
         </dl>
       </DetailSection>
+      {oilReminderEnabled && <OilServiceSection serviceId={current.id} isOwner={isOwner} />}
       {current.active && <ServicePriceLookup api={api} item={current} />}
       {editing && isOwner && current.editVersion && <ServiceForm api={api} item={current} onClose={() => setEditing(false)}
         onSaved={() => { setEditing(false); setNotice('Perubahan jasa tersimpan.'); read.retry() }} />}

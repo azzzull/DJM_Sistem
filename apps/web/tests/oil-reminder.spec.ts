@@ -1,0 +1,220 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { accounts, login, stubSupabase } from './supabase-mock'
+
+test.skip(process.env.DJM_E2E_OIL_REMINDER !== 'true', 'Aktifkan fixture 059 (Pengingat Oli, Beranda, Laporan).')
+
+const ok = (json: object | number | null) => ({ status: 200, json })
+const id = (number: number) => '05900000-0000-4000-a000-' + String(number).padStart(12, '0')
+const base = { version: 3, customer_id: id(90), phone: '0812-3456-7890', wa_number: '6281234567890', last_actual_date: '2026-05-20', source: 'djm',
+  maintenance_due_at: '2026-11-20', next_followup_at: '2026-11-20', last_contacted_at: null, view: 'due', overdue: true }
+const due = { ...base, schedule_id: id(1), vehicle_id: id(11), plate: 'B 1234 OLI', vehicle: 'Hyundai Grand Avega GL', customer_name: 'Budi Santoso' }
+const noPhone = { ...base, schedule_id: id(2), vehicle_id: id(12), plate: null, vehicle: 'Kia Carnival ' + 'W'.repeat(60), customer_name: 'Sari ' + 'S'.repeat(60),
+  phone: null, wa_number: null, source: 'external_self_reported' }
+const off = { ...due, schedule_id: id(3), view: 'inactive', next_followup_at: null, overdue: false }
+const history = { schedule: due, events: [
+  { id: id(21), actual_date: '2026-05-20', source: 'djm', status: 'confirmed', notes: null, pkb_id: id(31), pkb_number: 'PKB-OLI', recorded_by: 'Admin Uji', created_at: '2026-05-20T03:00:00Z' },
+  { id: id(22), actual_date: '2025-10-01', source: 'external_self_reported', status: 'voided', notes: 'Salah catat', pkb_id: null, pkb_number: null, recorded_by: null, created_at: '2025-10-01T03:00:00Z' }],
+followups: [{ id: id(23), outcome: 'not_ready', method: 'phone', contacted_at: '2026-06-01T03:00:00Z', next_followup_at: '2026-07-01', note: 'Masih jarang dipakai', customer: 'Budi Santoso', actor: 'Admin Uji' }] }
+const totals = { sales: '1250000.00', cash: '900000.00', service_sales: '1000000.00', counter_sales: '250000.00', service_documents: 4, counter_documents: 2,
+  purchases: '300000.00', pkb_in: 6, pkb_done: 4 }
+const activity = { id: id(41), title: 'Tagihan menunggu ACC', subject: 'B 1234 OLI · PKB-OLI', link: `/servis/${id(31)}`, at: '2026-12-25T02:00:00Z' }
+const summary = { date: '2026-12-25', oil_due: 2, oil_items: [{ vehicle_id: id(11), plate: 'B 1234 OLI', vehicle: 'Avega', customer_name: 'Budi Santoso',
+  maintenance_due_at: '2026-11-20', next_followup_at: '2026-11-20', view: 'due' }], activities: [activity] }
+
+function report(args: Record<string, unknown>) {
+  const from = Date.parse(`${args.p_from}T00:00:00Z`)
+  const length = (Date.parse(`${args.p_to}T00:00:00Z`) - from) / 86_400_000 + 1
+  return { from: args.p_from, to: args.p_to, previous_from: '2026-10-01', previous_to: '2026-10-31', current: totals, previous: { ...totals, sales: '1000000.00', cash: '0' },
+    days: Array.from({ length }, (_, index) => ({ date: new Date(from + index * 86_400_000).toISOString().slice(0, 10),
+      sales: `${(index % 5) * 125000}.00`, cash: index === 1 ? '-50000.00' : `${(index % 4) * 98500}.00` })),
+    services: [{ name: 'Ganti Oli', count: 3 }, { name: 'Servis ' + 'X'.repeat(60), count: 1 }], parts: [{ name: 'Oli Mesin 5W-30', unit: 'liter', qty: '12.5' }] }
+}
+
+async function sideways(page: Page) {
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => [...document.querySelectorAll('main *, dialog[open] *')].filter((element) => {
+      const { width, left, right } = element.getBoundingClientRect()
+      return width > 1 && !element.closest('.sr-only, .management-table-frame') && (left < -1 || right > innerWidth + 1)
+    }).map((element) => element.className || element.tagName)), `lebar ${width}`).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+}
+
+test('Admin membuka pengingat dari Lainnya, WhatsApp berisi pesan, dan mencatat respons', async ({ page, context }) => {
+  const calls: [string, Record<string, unknown>][] = []
+  let stale = true
+  await stubSupabase(context, { oil(rpc, args) {
+    calls.push([rpc, args])
+    if (rpc === 'djm_get_dashboard_summary') return ok({ ...summary, role: 'admin', low_stock: 1 })
+    if (rpc === 'djm_get_oil_history') return ok(history)
+    if (rpc === 'djm_record_oil_followup' && stale) {
+      stale = false
+      return { status: 409, json: { code: '40001', message: 'Pengingat sudah diperbarui pengguna lain. Muat ulang data.', details: 'oil_stale' } }
+    }
+    if (rpc !== 'djm_list_oil_reminders') return ok({})
+    return ok({ counts: { due: 2, upcoming: 0, snoozed: 0, inactive: 1 }, items: args.p_view === 'due' ? [due, noPhone] : args.p_view === 'inactive' ? [off] : [] })
+  } })
+  await login(page, accounts.admin, '/lainnya')
+  await page.getByRole('link', { name: /Pengingat Ganti Oli/ }).click()
+  await expect(page).toHaveURL('/pengingat-oli')
+  const cards = page.getByRole('list', { name: 'Perlu dihubungi' }).getByRole('listitem')
+  await expect(cards).toHaveCount(2)
+  const link = page.getByRole('link', { name: 'Hubungi pemilik B 1234 OLI via WhatsApp' })
+  await expect(link).toHaveAttribute('href', /^https:\/\/wa\.me\/6281234567890\?text=.*Diant%20Jaya%20Motor/)
+  await expect(cards.nth(1)).toContainText('Lengkapi kontak di Master Pelanggan')
+  await expect(cards.nth(1).getByRole('link')).toHaveCount(0)
+  await sideways(page)
+
+  const last = (rpc: string) => calls.filter(([name]) => name === rpc).at(-1)?.[1]
+  await page.getByRole('button', { name: 'Catat respons B 1234 OLI' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Catat respons' })
+  await sideways(page)
+  await dialog.getByRole('button', { name: 'Simpan' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('sudah diperbarui pengguna lain')
+  await dialog.getByRole('button', { name: 'Simpan' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Respons B 1234 OLI tersimpan.' })).toBeVisible()
+  expect(last('djm_record_oil_followup')).toMatchObject({ p_schedule_id: id(1), p_expected_version: 3, p_outcome: 'no_response', p_contact_method: 'whatsapp' })
+  expect(last('djm_record_oil_followup')!.p_next_followup).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+
+  await page.getByRole('button', { name: 'Catat respons B 1234 OLI' }).click()
+  await dialog.getByLabel('Respons pelanggan').click()
+  await page.getByRole('option', { name: 'Sudah ganti di bengkel lain' }).click()
+  await dialog.getByRole('button', { name: 'Simpan' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Pilih tanggal ganti oli.')
+  await dialog.getByLabel('Tanggal ganti oli').click()
+  await page.getByRole('button', { name: 'Hari ini', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Simpan' }).click()
+  await expect(dialog).toHaveCount(0)
+  expect(last('djm_record_external_oil_change')).toMatchObject({ p_vehicle_id: id(11), p_contact_method: 'whatsapp' })
+
+  await page.getByRole('button', { name: 'Riwayat B 1234 OLI' }).click()
+  await expect(page.getByRole('dialog', { name: 'Riwayat B 1234 OLI' })).toContainText('Masih jarang dipakai')
+  await sideways(page)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: /^Nonaktif/ }).click()
+  await page.getByRole('button', { name: 'Aktifkan pengingat B 1234 OLI' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Aktifkan', exact: true }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'tersimpan' })).toBeVisible()
+  expect(last('djm_record_oil_followup')).toMatchObject({ p_outcome: 'reactivated', p_next_followup: null })
+})
+
+test('pengingat gagal dimuat dapat dicoba lagi', async ({ page, context }) => {
+  let broken = true
+  await stubSupabase(context, { oil: () => broken ? { status: 503, json: { message: 'x' } } : ok({ counts: { due: 0, upcoming: 0, snoozed: 0, inactive: 0 }, items: [] }) })
+  await login(page, accounts.admin, '/pengingat-oli')
+  await expect(page.getByRole('alert')).toContainText('Pengingat gagal dimuat')
+  broken = false
+  await page.getByRole('button', { name: 'Muat ulang' }).click()
+  await expect(page.getByText('Tidak ada pelanggan yang perlu dihubungi')).toBeVisible()
+})
+
+for (const role of ['owner', 'admin'] as const) {
+  test(`kartu Beranda ${role} terisi dan membuka daftarnya`, async ({ page, context }) => {
+    await stubSupabase(context, {
+      pkb: (rpc) => ok(rpc === 'djm_list_recent_pkb' ? [] : role === 'owner' ? { role, active: 3 } : { role, checked_in_today: 1, in_progress: 2, awaiting_customer_approval: 0 }),
+      oil: () => ok({ ...summary, role, ...(role === 'owner' ? { cash_today: '12500000.00', sales_today: '0', approvals: 5 } : { low_stock: 4 }) }),
+    })
+    await login(page, accounts[role])
+    const card = (title: string) => page.locator('a.metric').filter({ hasText: title })
+    const expected = role === 'owner'
+      ? [['Uang masuk hari ini', 'Rp. 12.500.000', '/laporan'], ['Menunggu persetujuan', '5', '/persetujuan'], ['Servis aktif', '3', '/servis'], ['Pengingat oli', '2', '/pengingat-oli']]
+      : [['Mobil masuk', '1', '/servis'], ['Sedang servis', '2', '/servis'], ['Perlu persetujuan', '0', '/servis'], ['Stok menipis', '4', '/stok?stok=menipis'], ['Pengingat oli', '2', '/pengingat-oli']]
+    for (const [title, value, href] of expected) {
+      await expect(card(title!).locator('.metric-value')).toHaveText(value!)
+      await expect(card(title!)).toHaveAttribute('href', href!)
+    }
+    await expect(page.locator('.metric')).toHaveCount(expected.length)
+    await expect(page.getByRole('list', { name: 'Pengingat terdekat' })).toContainText('Budi Santoso')
+    await expect(page.getByRole('link', { name: /Tagihan menunggu ACC/ })).toHaveAttribute('href', activity.link)
+    await sideways(page)
+  })
+}
+
+test('Owner membaca laporan, memilih hari dengan keyboard, dan mengganti periode', async ({ page, context }) => {
+  const ranges: Record<string, unknown>[] = []
+  await stubSupabase(context, { oil: (rpc, args) => { if (rpc !== 'djm_get_owner_report') return ok(null); ranges.push(args); return ok(report(args)) } })
+  await login(page, accounts.owner, '/laporan')
+  await page.getByLabel('Periode laporan').click()
+  await page.getByRole('option', { name: '30 hari terakhir' }).click()
+  await expect(page.locator('.chart-slot')).toHaveCount(30)
+  const sales = page.locator('.report-totals > div').filter({ hasText: 'Penjualan' })
+  await expect(sales).toContainText('Rp. 1.250.000')
+  await expect(sales).toContainText('Naik 25% dari periode sebelumnya')
+  const chart = page.getByRole('slider', { name: 'Penjualan per hari' })
+  await chart.press('Home')
+  await chart.press('ArrowRight')
+  await expect(page.locator('.chart-readout')).toContainText('Rp. 125.000')
+  await page.getByRole('button', { name: 'Uang masuk', exact: true }).click()
+  await expect(page.locator('.chart-readout')).toContainText('-Rp. 50.000')
+  await page.getByText('Lihat tabel harian').click()
+  await expect(page.getByRole('row')).toHaveCount(31)
+  await sideways(page)
+  await page.getByLabel('Periode laporan').click()
+  await page.getByRole('option', { name: 'Hari ini' }).click()
+  await expect(page.getByRole('slider')).toHaveCount(0)
+  await expect.poll(() => ranges.at(-1)!.p_from === ranges.at(-1)!.p_to).toBe(true)
+})
+
+test('Admin tidak dapat membuka laporan', async ({ page, context }) => {
+  let asked = false
+  await stubSupabase(context, { oil: () => { asked = true; return ok(null) } })
+  await login(page, accounts.admin, '/laporan')
+  await expect(page.getByText('Halaman ini khusus Owner')).toBeVisible()
+  expect(asked).toBe(false)
+})
+
+test('ringkasan Beranda gagal dimuat lalu pulih, tanpa menyembunyikan servis', async ({ page, context }) => {
+  let broken = true
+  await stubSupabase(context, { pkb: (rpc) => ok(rpc === 'djm_list_recent_pkb' ? [] : { role: 'admin', checked_in_today: 1, in_progress: 2, awaiting_customer_approval: 0 }),
+    oil: () => broken ? { status: 503, json: { message: 'x' } } : ok({ ...summary, role: 'admin', low_stock: 4 }) })
+  await login(page, accounts.admin)
+  await expect(page.locator('.metric').filter({ hasText: 'Stok menipis' })).toContainText('Gagal dimuat')
+  await expect(page.locator('.metric').filter({ hasText: 'Sedang servis' }).locator('.metric-value')).toHaveText('2')
+  broken = false
+  await page.getByRole('button', { name: 'Muat ulang' }).click()
+  await expect(page.locator('.metric').filter({ hasText: 'Stok menipis' }).locator('.metric-value')).toHaveText('4')
+})
+
+test('kartu Stok menipis membuka daftar yang tersaring', async ({ page, context }) => {
+  test.skip(process.env.DJM_E2E_INVENTORY_STOCK !== 'true', 'Aktifkan fixture stok.')
+  await stubSupabase(context, { inventory: () => ok([]), oil: () => ok(null) })
+  await login(page, accounts.admin, '/stok?stok=menipis')
+  await expect(page.getByText('Hanya stok menipis · 0 barang')).toBeVisible()
+  await page.getByRole('button', { name: 'Tampilkan semua' }).click()
+  await expect(page).toHaveURL('/stok')
+})
+
+test('Owner menandai jasa ganti oli dan mengoreksi catatan di Detail Kendaraan', async ({ page, context }) => {
+  const calls: [string, Record<string, unknown>][] = []
+  let marked: string[] = []
+  const service = { id: id(51), code: 'JAS-000001', name: 'Ganti Oli', category: null, active: true, general_tariff: '50000.00', model_count: 0, notes: null,
+    edit_version: null, model_tariffs: [], configuration_tariffs: [] }
+  const vehicle = { vehicle_id: id(11), plate: 'B 1234 OLI', brand: 'Hyundai', model: 'Avega', year: 2012, color: null, is_active: true, owner_id: id(90), owner_name: 'Budi',
+    brand_id: id(60), model_id: id(61), configuration: null, row_version: 1, chassis_number: null, chassis_verified: false, engine_number: null, owner_since: '2026-01-01',
+    last_odometer_km: null, latest_oil_change: null, next_oil_reminder: null, plate_history: { items: [], total: 0 }, engine_history: { items: [], total: 0 } }
+  await stubSupabase(context, { servicePricelist: () => ok(service), catalog: () => ok([]), vehicleRegistry: () => ok(vehicle), oil: (rpc, args) => {
+    calls.push([rpc, args])
+    if (rpc === 'djm_set_oil_service') marked = [id(51)]
+    return ok(rpc === 'djm_list_oil_service_ids' ? marked : rpc === 'djm_get_oil_history' ? history : {})
+  } })
+  await login(page, accounts.owner, `/lainnya/master-data/jasa-servis/${id(51)}`)
+  await page.getByRole('button', { name: 'Tandai sebagai Ganti Oli' }).click()
+  await expect(page.getByText('Dihitung sebagai ganti oli mesin')).toBeVisible()
+  expect(calls).toContainEqual(['djm_set_oil_service', { p_service_id: id(51), p_enabled: true }])
+
+  await page.goto(`/lainnya/master-data/kendaraan/${id(11)}`)
+  await page.getByRole('button', { name: 'Koreksi ganti oli 20 Mei 2026' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Koreksi catatan ganti oli' })
+  await dialog.getByRole('button', { name: 'Batalkan Catatan' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Isi alasan koreksi.')
+  await sideways(page)
+  await dialog.getByLabel('Alasan').fill('Salah kendaraan')
+  await dialog.getByRole('button', { name: 'Batalkan Catatan' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Catatan ganti oli dibatalkan.' })).toBeVisible()
+  expect(calls.findLast(([rpc]) => rpc === 'djm_correct_oil_event')![1]).toMatchObject({ p_event_id: id(21), p_actual_date: null, p_reason: 'Salah kendaraan' })
+  await page.getByRole('button', { name: 'Catat dari luar DJM' }).click()
+  await expect(page.getByRole('dialog', { name: 'Catat ganti oli di luar DJM' })).toBeVisible()
+  await sideways(page)
+})

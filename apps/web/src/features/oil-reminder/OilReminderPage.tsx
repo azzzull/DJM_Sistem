@@ -1,0 +1,152 @@
+import { useCallback, useState } from 'react'
+import { MessageCircle, Search } from 'lucide-react'
+import { useSearchParams } from 'react-router'
+import { formatPlainDate } from '../../shared/plainDate'
+import { DatePicker } from '../../shared/ui/DatePicker'
+import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
+import { DialogShell } from '../../shared/ui/DialogShell'
+import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
+import { Pagination } from '../../shared/ui/management'
+import { PageHeader } from '../../shared/ui/PageHeader'
+import { Button, ButtonLink, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
+import { SelectField } from '../../shared/ui/SelectField'
+import { jakartaDate } from '../material-purchase/materialPurchaseApi'
+import { vehiclePath } from '../master-data/VehicleDirectoryPage'
+import { useCommand } from '../pkb/useCommand'
+import { useRead } from '../pkb/useRead'
+import { OilHistoryView, useRequestKey } from './OilHistory'
+import { addDays, addMonths, methodText, outcomeText, reminderViews, viewText, whatsappLink } from './oilReminder'
+import type { ContactMethod, Reminder, ReminderView } from './oilReminder'
+import { oilReminderError, reminderPageSize, useOilReminder } from './oilReminderApi'
+import type { OilReminderApi } from './oilReminderApi'
+
+const emptyText: Record<ReminderView, string> = {
+  due: 'Tidak ada pelanggan yang perlu dihubungi', upcoming: 'Belum ada jadwal berikutnya', snoozed: 'Tidak ada pengingat yang ditunda',
+  inactive: 'Tidak ada pengingat nonaktif',
+}
+const methods = Object.entries(methodText).map(([value, label]) => ({ value, label }))
+const activeOutcomes = ['no_response', 'not_ready', 'changed_elsewhere', 'outside_date_unknown', 'opt_out'].map((value) => ({ value, label: outcomeText[value]! }))
+
+export default function OilReminderPage() {
+  const api = useOilReminder()
+  const [params, setParams] = useSearchParams()
+  const view = reminderViews.find((item) => item === params.get('daftar')) ?? 'due'
+  const [query, setQuery] = useState('')
+  const [offset, setOffset] = useState(0)
+  const [notice, setNotice] = useState('')
+  const [dialog, setDialog] = useState<{ kind: 'respond' | 'history'; item: Reminder } | null>(null)
+  const search = query.trim()
+  const read = useCallback((signal: AbortSignal) => api.list(view, search, offset, signal), [api, view, search, offset])
+  const { result, retry } = useRead(read, search ? 300 : 0)
+  const open = (kind: 'respond' | 'history', item: Reminder) => { setNotice(''); setDialog({ kind, item }) }
+  const counts = result.status === 'ready' ? result.data.counts : null
+  return <>
+    <PageHeader title="Pengingat Ganti Oli" description="Jadwal dihitung 6 bulan dari ganti oli terakhir." />
+    <div className="oil-tabs" role="group" aria-label="Daftar pengingat">
+      {reminderViews.map((item) => <button key={item} type="button" aria-pressed={view === item}
+        onClick={() => { setOffset(0); setNotice(''); setParams(item === 'due' ? {} : { daftar: item }, { replace: true }) }}>
+        {viewText[item]}{counts && <span>{counts[item]}</span>}</button>)}
+    </div>
+    <div className="toolbar"><div className="search-field">
+      <Search size={17} aria-hidden="true" />
+      <FormField label="Cari pengingat" labelHidden>{(props) => <Input {...props} type="search" maxLength={80} placeholder="Cari plat, kendaraan, atau pelanggan"
+        value={query} onChange={(event) => { setOffset(0); setQuery(event.target.value) }} />}</FormField>
+    </div></div>
+    <p role="status" className={notice ? 'belanja-notice' : 'sr-only'}>{notice}</p>
+    {result.status === 'error' ? <ErrorState title="Pengingat gagal dimuat" description={result.description} onRetry={retry} />
+      : result.status !== 'ready' ? <LoadingState label="Memuat pengingat…" />
+      : !result.data.items.length ? <Card><EmptyState title={search ? 'Pengingat tidak ditemukan' : emptyText[view]} /></Card>
+      : <>
+        <ul className="oil-list" aria-label={viewText[view]}>
+          {result.data.items.map((item) => <li key={item.id}><ReminderCard item={item} onOpen={open} /></li>)}
+        </ul>
+        {result.data.counts[view] > reminderPageSize && <Pagination count={result.data.items.length} limit={reminderPageSize} offset={offset}
+          total={result.data.counts[view]} maxOffset={result.data.counts[view] - 1} onChange={setOffset} />}
+      </>}
+    {dialog?.kind === 'respond' && <ResponseDialog api={api} item={dialog.item} onClose={() => setDialog(null)} onSaved={(message) => {
+      setDialog(null); setNotice(message); setOffset(0); retry()
+    }} />}
+    {dialog?.kind === 'history' && <HistoryDialog api={api} item={dialog.item} onClose={() => setDialog(null)} />}
+  </>
+}
+
+const carName = (item: Reminder) => item.plate || item.vehicle || 'Tanpa plat'
+
+function ReminderCard({ item, onOpen }: { item: Reminder; onOpen: (kind: 'respond' | 'history', item: Reminder) => void }) {
+  const link = item.view === 'inactive' ? null : whatsappLink(item)
+  const name = carName(item)
+  return <Card className="oil-card">
+    <div className="oil-card-head">
+      <div className="min-w-0"><strong className="wrap-anywhere">{name}</strong><p className="subheading wrap-anywhere">{[item.plate && item.vehicle, item.customer ?? 'Pemilik belum tercatat'].filter(Boolean).join(' · ')}</p></div>
+      {item.view === 'inactive' ? <StatusBadge>Nonaktif</StatusBadge> : item.overdue ? <StatusBadge tone="red">Lewat jatuh tempo</StatusBadge>
+        : item.view === 'due' && <StatusBadge tone="amber">Jatuh tempo</StatusBadge>}
+    </div>
+    <dl className="cashier-meta">
+      <div><dt>Ganti oli terakhir</dt><dd>{item.lastDate ? `${formatPlainDate(item.lastDate)} · ${item.source === 'djm' ? 'DJM' : 'Luar DJM'}` : '—'}</dd></div>
+      <div><dt>Jatuh tempo</dt><dd>{item.dueDate ? formatPlainDate(item.dueDate) : '—'}</dd></div>
+      {item.nextDate && item.nextDate !== item.dueDate && <div><dt>Kontak berikutnya</dt><dd>{formatPlainDate(item.nextDate)}</dd></div>}
+      {item.lastContactedAt && <div><dt>Terakhir dihubungi</dt><dd>{formatWorkshopTimestamp(item.lastContactedAt)}</dd></div>}
+    </dl>
+    {item.view !== 'inactive' && !link && <p className="field-hint">Nomor WhatsApp belum valid. Lengkapi kontak di Master Pelanggan.</p>}
+    <div className="oil-actions">
+      {link && <a className="button button--primary" href={link} target="_blank" rel="noopener noreferrer" aria-label={`Hubungi pemilik ${name} via WhatsApp`}>
+        <MessageCircle size={17} aria-hidden="true" />WhatsApp</a>}
+      <Button variant={link ? 'light' : 'primary'} aria-label={`${item.view === 'inactive' ? 'Aktifkan pengingat' : 'Catat respons'} ${name}`} onClick={() => onOpen('respond', item)}>
+        {item.view === 'inactive' ? 'Aktifkan Kembali' : 'Catat Respons'}</Button>
+      <Button variant="ghost" aria-label={`Riwayat ${name}`} onClick={() => onOpen('history', item)}>Riwayat</Button>
+    </div>
+  </Card>
+}
+
+function ResponseDialog({ api, item, onClose, onSaved }: { api: OilReminderApi; item: Reminder; onClose: () => void; onSaved: (message: string) => void }) {
+  const today = jakartaDate()
+  const inactive = item.view === 'inactive'
+  const [outcome, setOutcome] = useState(inactive ? 'reactivated' : 'no_response')
+  const [method, setMethod] = useState<ContactMethod>('whatsapp')
+  const [date, setDate] = useState(inactive ? '' : addMonths(today, 6))
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const command = useCommand()
+  const requestKey = useRequestKey()
+  const elsewhere = outcome === 'changed_elsewhere'
+  const dated = outcome !== 'opt_out' && outcome !== 'reactivated'
+  const save = () => {
+    if (dated && !date) { setError(elsewhere ? 'Pilih tanggal ganti oli.' : 'Pilih tanggal kontak berikutnya.'); return }
+    setError('')
+    void command.execute((signal) => elsewhere
+      ? api.recordExternal(requestKey(date, note.trim(), method), item.vehicleId, date, note.trim(), method, signal)
+      : api.followUp(item, outcome, method, dated ? date : null, note.trim(), signal),
+    () => onSaved(`Respons ${carName(item)} tersimpan.`), (failure) => setError(oilReminderError(failure)))
+  }
+  return <DialogShell open layout="popup" title={inactive ? 'Aktifkan kembali pengingat?' : 'Catat respons'}
+    description={inactive ? `${carName(item)}. Pastikan pelanggan setuju dihubungi lagi.` : [carName(item), item.customer].filter(Boolean).join(' · ')}
+    onDismiss={onClose} allowClose={() => !command.pending} footer={<>
+      <Button variant="ghost" disabled={command.pending} onClick={onClose}>Batal</Button>
+      <Button disabled={command.pending} onClick={save}>{command.pending ? 'Menyimpan…' : inactive ? 'Aktifkan' : 'Simpan'}</Button></>}>
+    <div className="grid gap-4">
+      {!inactive && <FormField label="Respons pelanggan">{(props) => <SelectField {...props} value={outcome} disabled={command.pending} options={activeOutcomes}
+        onValueChange={(value) => { setError(''); setOutcome(value); setDate(value === 'no_response' ? addMonths(today, 6) : '') }} />}</FormField>}
+      {dated && (elsewhere ? <FormField key="actual" label="Tanggal ganti oli" required hint="Jadwal berikutnya 6 bulan dari tanggal ini.">
+        {(props) => <DatePicker {...props} value={date} max={today} disabled={command.pending} onChange={(value) => { setError(''); setDate(value) }} />}</FormField>
+        : <FormField key="next" label="Hubungi lagi tanggal" required hint={outcome === 'no_response' ? 'Bawaan 6 bulan dari hari ini, dapat diubah.' : undefined}>
+          {(props) => <DatePicker {...props} value={date} min={addDays(today, 1)} max={addMonths(today, 36)} disabled={command.pending}
+            onChange={(value) => { setError(''); setDate(value) }} />}</FormField>)}
+      <FormField label="Dihubungi lewat">{(props) => <SelectField {...props} value={method} disabled={command.pending} options={methods}
+        onValueChange={(value) => setMethod(value as ContactMethod)} />}</FormField>
+      <FormField label="Catatan">{(props) => <textarea {...props} className="field-control" rows={2} maxLength={500} value={note} disabled={command.pending}
+        onChange={(event) => setNote(event.target.value)} />}</FormField>
+      {error && <p role="alert" className="field-error">{error}</p>}
+    </div>
+  </DialogShell>
+}
+
+function HistoryDialog({ api, item, onClose }: { api: OilReminderApi; item: Reminder; onClose: () => void }) {
+  const read = useCallback((signal: AbortSignal) => api.history(item.vehicleId, signal), [api, item.vehicleId])
+  const { result, retry } = useRead(read)
+  return <DialogShell open layout="popup" title={`Riwayat ${carName(item)}`} onDismiss={onClose}
+    footer={<ButtonLink variant="ghost" to={`${vehiclePath}/${item.vehicleId}`}>Buka Detail Kendaraan</ButtonLink>}>
+    {result.status === 'ready' ? <OilHistoryView history={result.data} />
+      : result.status === 'error' ? <ErrorState title="Riwayat gagal dimuat" description={result.description} onRetry={retry} />
+      : <LoadingState label="Memuat riwayat…" />}
+  </DialogShell>
+}

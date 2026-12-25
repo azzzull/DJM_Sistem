@@ -1,6 +1,6 @@
 # P5-01 · Pengingat Ganti Oli, kartu Beranda, dan analitik Owner
 
-**Status: rancangan, menunggu persetujuan pengguna (25 Desember 2026).** Belum ada kode, migration, atau perubahan database. Sumber: PRD bagian 8 dan FR-16, Arsitektur bagian 7, `OPEN_DECISIONS.md`.
+**Status: disetujui pengguna dan dikerjakan di branch (25 Desember 2026).** Migration 059 sudah diuji lokal, belum diterapkan ke produksi. Sumber: PRD bagian 8 dan FR-16, Arsitektur bagian 7, `OPEN_DECISIONS.md`.
 
 ## Kondisi yang ditemukan
 
@@ -49,7 +49,7 @@ Satu migration additive 059: penanda jasa, pencatatan otomatis saat pekerjaan se
 
 16 kriteria FR-16.11, batas hari WIB, akhir bulan/kabisat, idempotensi, dua pengguna bersamaan, penolakan anon dan Admin pada laporan, kecocokan angka kartu dengan halaman tujuannya, serta lebar 320-1440 px.
 
-## Perlu diputuskan
+## Keputusan (25 Desember 2026)
 
-1. Penanda jasa oli dan pencatatan otomatis saat pekerjaan selesai.
-2. Pekerjaan oli yang sudah selesai sebelum fitur ini: dibuatkan jadwal atau tidak.
+1. Penanda jasa oli dan pencatatan otomatis saat pekerjaan selesai: disetujui.
+2. Pekerjaan oli yang sudah selesai dibuatkan jadwal dari tanggal selesainya.

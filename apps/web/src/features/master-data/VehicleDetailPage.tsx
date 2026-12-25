@@ -4,6 +4,8 @@ import { useLocation } from 'react-router'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { DetailHeader, DetailSection, ResponsiveDataList } from '../../shared/ui/management'
 import { Button } from '../../shared/ui/primitives'
+import { oilReminderEnabled } from '../oil-reminder/oilReminder'
+import { VehicleOilSection } from '../oil-reminder/OilHistory'
 import { useRead } from '../pkb/useRead'
 import { useVehicleRegistry } from '../vehicles/vehicleApi'
 import type { IdentityHistory } from '../vehicles/vehicleApi'
@@ -91,6 +93,7 @@ export function VehicleDetailPage({ id }: { id: string }) {
         </dl>
         <p className="subheading mt-3">Riwayat dan penyelesaian kepemilikan menunggu P2-04.</p>
       </DetailSection>
+      {oilReminderEnabled && <VehicleOilSection vehicleId={id} active={vehicle.active} />}
       <HistorySection title="Riwayat nomor polisi" history={vehicle.plateHistory} />
       <HistorySection title="Riwayat nomor mesin" history={vehicle.engineHistory} />
       <DetailSection title="Riwayat servis"><p className="subheading">Riwayat servis menunggu integrasi PKB.</p></DetailSection>

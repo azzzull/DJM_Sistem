@@ -2,6 +2,17 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Pengingat Ganti Oli, kartu Beranda, dan Laporan Owner · 25 Desember 2026
+
+- **Status: selesai di branch, belum diterapkan.** Migration 059 belum dijalankan ke produksi dan flag `VITE_DJM_OIL_REMINDER_API` bernilai `false` di profil rilis. Selama flag mati, Beranda, Laporan, dan Lainnya tampil seperti sebelumnya. Rancangan: [P5-01](database/P5_01_OIL_REMINDER_DASHBOARD_ANALYTICS.md).
+- **Pengingat Ganti Oli (`/pengingat-oli`, Owner dan Admin).** Jasa bertanda "ganti oli mesin" pada pekerjaan PKB yang selesai mencatat ganti oli dan jadwal 6 bulan berikutnya. Daftar: Perlu dihubungi, Akan datang, Ditunda, Nonaktif. WhatsApp membuka pesan siap kirim; hasilnya dicatat staf lewat Catat Respons. Detail Kendaraan memuat riwayat, pencatatan dari luar DJM, serta koreksi/pembatalan. Detail Jasa memuat penanda (Owner).
+- **Beranda.** Setiap kartu membuka daftar sumber angkanya. Stok menipis membuka `/stok?stok=menipis`. Panel bawah berisi lima pengingat terdekat dan lima pengajuan (Owner) atau aktivitas (Admin) terbaru.
+- **Laporan (`/laporan`, Owner).** Penjualan, uang masuk, dan belanja sparepart terpisah, pembanding periode sebelumnya, grafik harian dengan tabel, sumber penjualan, PKB, jasa, dan sparepart. Tanpa laba/margin.
+- **RPC 059.** `djm_list_oil_service_ids`, `djm_set_oil_service`, `djm_record_external_oil_change`, `djm_correct_oil_event`, `djm_list_oil_reminders`, `djm_get_oil_history`, `djm_get_dashboard_summary`, `djm_get_owner_report`; `djm_record_oil_followup` diganti dengan signature sama.
+- **Uji.** SQL lokal 23 OK + 13 penolakan yang diharapkan (lihat MIGRATION_STATUS). Lint, typecheck, 73 unit test, dan build profil produksi lulus. `oil-reminder.spec.ts` 9/9, `mobile-width.spec.ts`, dan `keyboard.spec.ts` lulus; pengingat, dialog, kedua Beranda, dan laporan tanpa overflow di 320, 360, 375, 390, 430, 768, 1024, dan 1440 px. Suite E2E penuh dibandingkan dengan `ff82a43`: flag bawaan 11 gagal (lama 12) dan semua flag 106 gagal (lama 107), tanpa kegagalan baru.
+- **Belum ada.** Notifikasi/push harian pengingat (`pg_cron` belum terpasang). Belum diuji di HP nyata.
+- **Berikutnya.** Izin pengguna untuk menerapkan 059, lalu flag `true` dan rilis.
+
 ## UI · Halaman HP tidak bisa digeser ke samping · 25 Desember 2026
 
 - **Masalah.** Audit 320 dan 390 px (teks dan nominal diperpanjang otomatis di setiap layar yang dibuka suite E2E) menemukan Buat Penawaran melebar bila nama jasa atau barang sangat panjang, dan isian Rupiah di dialog melebihi lebarnya saat satuan panjang.

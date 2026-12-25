@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { sparepartMasterPath } from '../../app/navigation'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { EmptyState } from '../../shared/ui/feedback'
@@ -66,7 +66,13 @@ function filterValue(value: string | null) {
   return value ? `value:${value}` : 'none'
 }
 
-function StockDirectory({ path, items }: { path: string; items: StockItem[] }) {
+/** Aturan sama dengan kartu Beranda dan notifikasi 058: minimum diisi dan stok sudah di batasnya. */
+const isLow = ({ minimumStock, catalog }: StockItem) => minimumStock !== null && minimumStock > 0 && catalog.available <= minimumStock
+
+function StockDirectory({ path, items: allItems }: { path: string; items: StockItem[] }) {
+  const [params, setParams] = useSearchParams()
+  const onlyLow = params.get('stok') === 'menipis'
+  const items = onlyLow ? allItems.filter(isLow) : allItems
   const categories = new Map<string, string>()
   const racks = new Map<string, string>()
   for (const { category, catalog } of items) {
@@ -89,7 +95,10 @@ function StockDirectory({ path, items }: { path: string; items: StockItem[] }) {
       render: ({ catalog }) => <span className="wrap-anywhere">{compatibleModels(catalog).join(', ') || '—'}</span> },
   ]
 
-  return <InventoryDirectory items={items} path={path} label="Stok barang" columns={columns}
+  return <>
+    {onlyLow && <div className="stock-low-filter"><StatusBadge tone="amber">Hanya stok menipis · {items.length.toLocaleString('id-ID')} barang</StatusBadge>
+      <Button variant="ghost" onClick={() => setParams({}, { replace: true })}>Tampilkan semua</Button></div>}
+    <InventoryDirectory items={items} path={path} label="Stok barang" columns={columns}
     searchPlaceholder="Nama, SKU, rak, atau kendaraan" statusLabel="Ketersediaan" allStatusLabel="Semua stok"
     options={availabilityOptions} statusOf={(item) => availability(item.catalog.available)}
     filters={[
@@ -107,6 +116,7 @@ function StockDirectory({ path, items }: { path: string; items: StockItem[] }) {
       <span className="basis-full">Rak {location(item.catalog) ?? '—'}</span>
       <span className="basis-full">{compatibleModels(item.catalog).join(', ') || 'Kompatibilitas belum dicatat'}</span>
     </>} />
+  </>
 }
 
 function movementLabel(labels: Record<string, string>, value: string, fallback: string) {

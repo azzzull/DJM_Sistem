@@ -3,7 +3,7 @@ import { ArrowRight, Bell, Boxes, CarFront, ChartNoAxesColumn, ClipboardList, Pl
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { pkbPath } from '../../app/navigation'
-import { dateTimeInZone, formatDateTime, workshopTimeZone } from '../../shared/ui/dateTime'
+import { dateTimeInZone, formatDateTime, formatWorkshopTimestamp, workshopTimeZone } from '../../shared/ui/dateTime'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { ButtonLink, Card, MetricCard, StatusBadge } from '../../shared/ui/primitives'
@@ -11,12 +11,20 @@ import type { Role } from '../../app/navigation'
 import { pkbStatusLabels, pkbStatusTone, usePkbApi } from '../pkb/pkbApi'
 import type { DashboardPkbCounts, PkbSummary } from '../pkb/pkbApi'
 import { useRead } from '../pkb/useRead'
+import { formatPlainDate } from '../../shared/plainDate'
+import { formatRupiahCents } from '../../shared/rupiah'
+import { oilReminderEnabled, oilReminderPath } from '../oil-reminder/oilReminder'
+import type { DashboardSummary } from '../oil-reminder/oilReminder'
+import { useOilReminder } from '../oil-reminder/oilReminderApi'
+import { signedCents } from '../reports/reportMath'
 
 declare const __DJM_DASHBOARD_KPI_API_ENABLED__: boolean
 declare const __DJM_DASHBOARD_RECENT_PKB_API_ENABLED__: boolean
 
-type Metric = { title: string; icon: LucideIcon; note: string } &
-  ({ key: keyof DashboardPkbCounts; empty: string } | { key?: undefined })
+type Metric = { title: string; icon: LucideIcon; note: string; to?: string } & (
+  { key: keyof DashboardPkbCounts; empty: string }
+  | { key?: undefined; read?: undefined }
+  | { key?: undefined; read: (summary: DashboardSummary) => number | string | undefined; empty: string })
 
 const adminMetrics: Metric[] = [
   { title: 'Mobil masuk', icon: CarFront, key: 'checkedInToday', note: 'Hari ini · WIB', empty: 'Belum ada hari ini · WIB' },
@@ -24,6 +32,22 @@ const adminMetrics: Metric[] = [
   { title: 'Perlu persetujuan', icon: ClipboardList, key: 'awaitingCustomer', note: 'Estimasi pelanggan', empty: 'Tidak ada estimasi menunggu' },
   { title: 'Stok menipis', icon: Boxes, note: 'Data stok belum terhubung' },
 ]
+const oilMetric: Metric = { title: 'Pengingat oli', icon: Bell, note: 'Perlu dihubungi', empty: 'Tidak ada yang perlu dihubungi', to: oilReminderPath, read: (data) => data.oilDue }
+
+/** Kartu yang tersambung (059): tiap kartu membuka daftar sumber angkanya. */
+const connectedMetrics: Record<Role, Metric[]> = {
+  admin: [...adminMetrics.slice(0, 3).map((metric) => ({ ...metric, to: '/servis' })),
+    { title: 'Stok menipis', icon: Boxes, note: 'Di batas minimum atau habis', empty: 'Semua di atas minimum', to: '/stok?stok=menipis',
+      read: (data) => data.role === 'admin' ? data.lowStock : undefined },
+    oilMetric],
+  owner: [
+    { title: 'Uang masuk hari ini', icon: ChartNoAxesColumn, note: 'Pembayaran diterima · WIB', empty: '', to: '/laporan',
+      read: (data) => data.role === 'owner' ? formatRupiahCents(signedCents(data.cashToday)) : undefined },
+    { title: 'Menunggu persetujuan', icon: ShieldCheck, note: 'Perlu keputusan Owner', empty: 'Tidak ada yang menunggu', to: '/persetujuan',
+      read: (data) => data.role === 'owner' ? data.approvals : undefined },
+    { title: 'Servis aktif', icon: Wrench, key: 'active', note: 'Semua tanggal', empty: 'Belum ada PKB aktif', to: '/servis' },
+    oilMetric],
+}
 
 const ownerMetrics: Metric[] = [
   { title: 'Omzet hari ini', icon: ChartNoAxesColumn, note: 'Menunggu invoice dan pembayaran' },
@@ -58,12 +82,42 @@ function RecentPkb({ result, onRetry }: {
   </ol>
 }
 
+function SummaryState({ result, onRetry }: { result: ReturnType<typeof useRead<DashboardSummary>>['result']; onRetry: () => void }) {
+  return result.status === 'error' ? <ErrorState title="Ringkasan gagal dimuat" description={result.description} onRetry={onRetry} />
+    : <LoadingState label="Memuat ringkasan…" />
+}
+
+function SummaryPanels({ owner, result, onRetry }: { owner: boolean; result: ReturnType<typeof useRead<DashboardSummary>>['result']; onRetry: () => void }) {
+  const data = result.status === 'ready' ? result.data : null
+  return <div className="stack">
+    <section className="alert-card">
+      <div className="alert-label"><Bell size={17} aria-hidden="true" /> Pengingat Ganti Oli</div>
+      {!data ? <SummaryState result={result} onRetry={onRetry} /> : <>
+        <h2>{data.oilDue ? `${data.oilDue.toLocaleString('id-ID')} pelanggan perlu dihubungi` : 'Tidak ada yang perlu dihubungi'}</h2>
+        {data.oilItems.length > 0 && <ul className="dashboard-links" aria-label="Pengingat terdekat">{data.oilItems.map((item) => <li key={item.vehicleId}>
+          <Link to={item.view === 'due' ? oilReminderPath : `${oilReminderPath}?daftar=${item.view}`}>
+            <strong>{item.plate || item.vehicle}</strong>
+            <span className="subheading">{[item.customer, formatPlainDate(item.nextDate)].filter(Boolean).join(' · ')}</span></Link></li>)}</ul>}
+      </>}
+      <ButtonLink variant="ghost" to={oilReminderPath}>Buka Pengingat <ArrowRight size={15} aria-hidden="true" /></ButtonLink>
+    </section>
+    <Card>
+      <div className="card-heading"><h2>{owner ? 'Persetujuan Owner' : 'Aktivitas penting'}</h2></div>
+      {!data ? <p className="subheading p-4">{result.status === 'error' ? 'Belum dapat dimuat.' : 'Memuat…'}</p>
+        : !data.activities.length ? <EmptyState icon={owner ? ShieldCheck : ClipboardList} title={owner ? 'Tidak ada yang menunggu keputusan' : 'Tidak ada yang perlu ditindaklanjuti'} />
+        : <ul className="dashboard-links" aria-label={owner ? 'Pengajuan terbaru' : 'Aktivitas terbaru'}>{data.activities.map((item) => <li key={item.id}>
+          <Link to={item.link}><strong>{item.title}</strong><span className="subheading">{item.subject}</span>
+            <time className="subheading" dateTime={item.at}>{formatWorkshopTimestamp(item.at)}</time></Link></li>)}</ul>}
+    </Card>
+  </div>
+}
+
 export function Dashboard({ role }: { role: Role }) {
   const owner = role === 'owner'
   const api = usePkbApi()
   const enabled = __DJM_DASHBOARD_KPI_API_ENABLED__ && Boolean(api)
   const recentEnabled = __DJM_DASHBOARD_RECENT_PKB_API_ENABLED__ && Boolean(api)
-  const refreshEnabled = enabled || recentEnabled
+  const refreshEnabled = enabled || recentEnabled || oilReminderEnabled
   const [revision, setRevision] = useState(0)
   const read = useCallback((signal: AbortSignal) => {
     if (!api) throw new Error('Layanan KPI PKB belum aktif.')
@@ -75,6 +129,10 @@ export function Dashboard({ role }: { role: Role }) {
     return api.recent(signal)
   }, [api])
   const { result: recent, retry: retryRecent } = useRead(recentEnabled ? readRecent : null, 0, revision)
+
+  const oilApi = useOilReminder()
+  const readSummary = useCallback((signal: AbortSignal) => oilApi.summary(role, signal), [oilApi, role])
+  const { result: summary, retry: retrySummary } = useRead(oilReminderEnabled ? readSummary : null, 0, revision)
 
   useEffect(() => {
     if (!refreshEnabled) return
@@ -111,11 +169,17 @@ export function Dashboard({ role }: { role: Role }) {
         )}
       />
       <span className="sr-only" role="status">{error}</span>
-      <div className="metrics" aria-busy={result.status === 'loading'}>
-        {(owner ? ownerMetrics : adminMetrics).map((metric) => {
-          const value = metric.key && result.status === 'ready' ? result.data[metric.key] : undefined
-          const note = !metric.key ? metric.note : value === undefined ? pendingNote : value === 0 ? metric.empty : metric.note
-          return <MetricCard key={metric.title} title={metric.title} icon={metric.icon} value={value} note={note} />
+      <div className={oilReminderEnabled && !owner ? 'metrics metrics--five' : 'metrics'} aria-busy={result.status === 'loading' || summary.status === 'loading'}>
+        {(oilReminderEnabled ? connectedMetrics[role] : owner ? ownerMetrics : adminMetrics).map((metric) => {
+          const { title, icon, to } = metric
+          if (metric.key) {
+            const value = result.status === 'ready' ? result.data[metric.key] : undefined
+            return <MetricCard key={title} title={title} icon={icon} to={to} value={value} note={value === undefined ? pendingNote : value === 0 ? metric.empty : metric.note} />
+          }
+          if (!metric.read) return <MetricCard key={title} title={title} icon={icon} note={metric.note} />
+          const value = summary.status === 'ready' ? metric.read(summary.data) : undefined
+          return <MetricCard key={title} title={title} icon={icon} to={to} value={value}
+            note={value === undefined ? summary.status === 'error' ? 'Gagal dimuat' : 'Memuat…' : value === 0 ? metric.empty : metric.note} />
         })}
       </div>
       <div className="dashboard-columns">
@@ -133,7 +197,7 @@ export function Dashboard({ role }: { role: Role }) {
             <RecentPkb result={recent} onRetry={retryRecent} />
           </Card>
         </div>
-        <div className="stack">
+        {oilReminderEnabled ? <SummaryPanels owner={owner} result={summary} onRetry={retrySummary} /> : <div className="stack">
           <section className="alert-card">
             <div className="alert-label"><Bell size={17} aria-hidden="true" /> Pengingat Ganti Oli</div>
             <h2>Pengingat belum tersedia</h2>
@@ -146,7 +210,7 @@ export function Dashboard({ role }: { role: Role }) {
               title="Belum ada aktivitas yang dapat ditampilkan"
             />
           </Card>
-        </div>
+        </div>}
       </div>
     </>
   )

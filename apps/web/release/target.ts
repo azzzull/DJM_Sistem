@@ -61,6 +61,8 @@ const definitions = {
   VITE_DJM_WORKSHOP_PLAN_API: ['__DJM_WORKSHOP_PLAN_API_ENABLED__', true],
   // Belanja Material (nota belanja Dipesan/Diterima, harga modal rata-rata tertimbang, laporan pembelian) dan notifikasi stok menipis memerlukan migration 058 (terverifikasi di target 21 Des 2026).
   VITE_DJM_MATERIAL_PURCHASE_API: ['__DJM_MATERIAL_PURCHASE_API_ENABLED__', true],
+  // Pengingat Ganti Oli, kartu Beranda, dan Laporan Owner memerlukan migration 059. Aktifkan hanya setelah 059 terverifikasi di target.
+  VITE_DJM_OIL_REMINDER_API: ['__DJM_OIL_REMINDER_API_ENABLED__', false],
 } as const satisfies Record<string, readonly [string, boolean]>
 
 export const productionFlags = Object.fromEntries(Object.entries(definitions).map(([name, [, expected]]) => [name, expected]))
@@ -147,6 +149,9 @@ export function resolveFlags(env: Record<string, string | undefined>, strict: bo
   }
   if (flags.VITE_DJM_MATERIAL_PURCHASE_API && (!flags.VITE_DJM_NOTIFICATIONS_API || !flags.VITE_DJM_SPAREPART_PRODUCTS_API || !flags.VITE_DJM_INVENTORY_STOCK_API)) {
     errors.push('VITE_DJM_MATERIAL_PURCHASE_API memerlukan VITE_DJM_NOTIFICATIONS_API=true, VITE_DJM_SPAREPART_PRODUCTS_API=true, dan VITE_DJM_INVENTORY_STOCK_API=true')
+  }
+  if (flags.VITE_DJM_OIL_REMINDER_API && !flags.VITE_DJM_MATERIAL_PURCHASE_API) {
+    errors.push('VITE_DJM_OIL_REMINDER_API memerlukan VITE_DJM_MATERIAL_PURCHASE_API=true')
   }
   if (flags.VITE_DJM_PROCUREMENT_SIMPLE_API && (!flags.VITE_DJM_NOTIFICATIONS_API || !flags.VITE_DJM_PKB_STATUS_SYNC_API)) {
     errors.push('VITE_DJM_PROCUREMENT_SIMPLE_API memerlukan VITE_DJM_NOTIFICATIONS_API=true dan VITE_DJM_PKB_STATUS_SYNC_API=true')

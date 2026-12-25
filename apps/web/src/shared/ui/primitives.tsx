@@ -79,18 +79,19 @@ export function ProfileAvatar({ name }: { name: string }) {
   return <span className="avatar" aria-hidden="true">{initials}</span>
 }
 
-export function MetricCard({ title, icon: Icon, value, note = 'Belum tersedia' }: {
-  title: string; icon: LucideIcon; value?: number; note?: string
+export function MetricCard({ title, icon: Icon, value, note = 'Belum tersedia', to }: {
+  title: string; icon: LucideIcon; value?: number | string; note?: string; to?: string
 }) {
-  return (
-    <Card className="metric">
+  const content = (
+    <>
       <div className="metric-label"><span>{title}</span><Icon size={18} aria-hidden="true" /></div>
-      <p className="metric-value" aria-hidden={value === undefined ? true : undefined}>
+      <p className={typeof value === 'string' ? 'metric-value metric-value--text' : 'metric-value'} aria-hidden={value === undefined ? true : undefined}>
         {value === undefined ? '—' : value.toLocaleString('id-ID')}
       </p>
       <p className="metric-note">{note}</p>
-    </Card>
+    </>
   )
+  return to ? <Link to={to} className="card metric">{content}</Link> : <Card className="metric">{content}</Card>
 }
 
 type BadgeTone = 'neutral' | 'red' | 'green' | 'amber' | 'blue'

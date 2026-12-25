@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { addDays, addMonths, parseReminders, parseSummary, reminderMessage, whatsappLink } from '../../src/features/oil-reminder/oilReminder.ts'
+import { changeText, niceMax, parseReport, reportRange, signedCents } from '../../src/features/reports/reportMath.ts'
+
+const id = '05900000-0000-4000-a000-000000000001'
+const row = { schedule_id: id, version: 1, vehicle_id: id, plate: 'B 1 OLI', vehicle: 'Kia Rio', customer_id: id, customer_name: 'Budi & Ani', phone: '0812',
+  wa_number: '6281234567890', last_actual_date: '2026-06-01', source: 'djm', maintenance_due_at: '2026-12-01', next_followup_at: '2026-12-01',
+  last_contacted_at: null, view: 'due', overdue: true }
+
+test('jadwal 6 bulan kalender: akhir bulan dan kabisat sama dengan server', () => {
+  assert.equal(addMonths('2026-11-19', 6), '2027-05-19')
+  assert.equal(addMonths('2026-08-31', 6), '2027-02-28')
+  assert.equal(addMonths('2027-08-31', 6), '2028-02-29')
+  assert.equal(addMonths('2026-12-31', 6), '2027-06-30')
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01')
+})
+
+test('pesan WhatsApp menyebut kendaraan dan tanggal, tautan hanya untuk nomor valid', () => {
+  const item = parseReminders({ counts: { due: 1, upcoming: 0, snoozed: 0, inactive: 0 }, items: [row] }).items[0]!
+  const url = new URL(whatsappLink(item)!)
+  assert.equal(url.origin + url.pathname, 'https://wa.me/6281234567890')
+  assert.equal(url.searchParams.get('text'), reminderMessage(item))
+  assert.match(reminderMessage(item), /Budi & Ani.*Diant Jaya Motor[\s\S]*Kia Rio \(B 1 OLI\) tercatat pada 1 Juni 2026/)
+  assert.equal(whatsappLink({ ...item, waNumber: null }), null)
+  assert.throws(() => parseReminders({ counts: { due: 1, upcoming: 0, snoozed: 0, inactive: 0 }, items: [{ ...row, wa_number: '1?x=' }] }))
+})
+
+test('ringkasan Beranda menolak peran lain dan tautan ke luar aplikasi', () => {
+  const summary = { role: 'owner', oil_due: 1, oil_items: [], cash_today: '-5000.00', approvals: 2,
+    activities: [{ id, title: 'A', subject: 'B', link: '/persetujuan', at: '2026-12-25T01:00:00Z' }] }
+  assert.equal(parseSummary(summary, 'owner').role, 'owner')
+  assert.throws(() => parseSummary(summary, 'admin'))
+  assert.throws(() => parseSummary({ ...summary, activities: [{ ...summary.activities[0], link: '//jahat.test' }] }, 'owner'))
+})
+
+test('periode, perubahan, dan sumbu laporan', () => {
+  assert.deepEqual(reportRange('today', '2026-12-25'), ['2026-12-25', '2026-12-25'])
+  assert.deepEqual(reportRange('7', '2026-12-25'), ['2026-12-19', '2026-12-25'])
+  assert.equal(signedCents('-5000.50'), -500050n)
+  assert.equal(changeText(150n, 100n), 'Naik 50% dari periode sebelumnya')
+  assert.equal(changeText(975n, 1000n), 'Turun 2,5% dari periode sebelumnya')
+  assert.equal(changeText(10n, 0n), 'Periode sebelumnya nihil')
+  assert.equal(changeText(0n, 0n), 'Sama dengan periode sebelumnya')
+  assert.equal(niceMax(0n), 100n)
+  assert.equal(niceMax(12_500_000n), 20_000_000n)
+  assert.throws(() => parseReport({}))
+})

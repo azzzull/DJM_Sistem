@@ -38,6 +38,7 @@ type StubOptions = {
   pkb?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   cashier?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   materialPurchase?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  oil?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   notifications?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
 }
 
@@ -233,6 +234,15 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Kotak masuk dipanggil tanpa staf')
       await send(await options.notifications('djm_owner_inbox', {}, account))
+      return
+    }
+
+    if (/^\/rest\/v1\/rpc\/djm_(list_oil_reminders|get_oil_history|record_oil_followup|record_external_oil_change|correct_oil_event|list_oil_service_ids|set_oil_service|get_dashboard_summary|get_owner_report)$/.test(url.pathname)) {
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('RPC 059 dipanggil tanpa staf')
+      // Beranda (059) dibuka di hampir semua spec; tanpa stub dianggap belum terpasang.
+      await send(options.oil ? await options.oil(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account)
+        : { status: 404, json: { code: 'PGRST202', message: 'missing' } })
       return
     }
 

@@ -18,6 +18,7 @@ import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections, settingsP
 import { pkbStatusSyncEnabled } from '../features/pkb/statusSyncConfig'
 import { cashierEnabled } from '../features/cashier/cashierConfig'
 import { materialPurchaseEnabled, materialPurchasePath } from '../features/material-purchase/materialPurchaseApi'
+import { oilReminderEnabled, oilReminderPath } from '../features/oil-reminder/oilReminder'
 import type { Section } from './navigation'
 
 const ModulePage = lazy(() => import('../features/operations/ModulePage'))
@@ -31,6 +32,8 @@ const CashierPage = cashierEnabled ? lazy(() => import('../features/cashier/Cash
 const SettingsPage = lazy(() => import('../features/settings/SettingsPage'))
 const ProcurementPage = procurementEnabled ? lazy(() => import('../features/procurement/ProcurementPage')) : null
 const MaterialPurchasePage = materialPurchaseEnabled ? lazy(() => import('../features/material-purchase/MaterialPurchasePage')) : null
+const OilReminderPage = oilReminderEnabled ? lazy(() => import('../features/oil-reminder/OilReminderPage')) : null
+const ReportsPage = oilReminderEnabled ? lazy(() => import('../features/reports/ReportsPage')) : null
 
 class PageBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
@@ -79,7 +82,8 @@ function OperationalRoutes() {
   const requestCreate = path === procurementPath + '/baru'
   const procurement = ProcurementPage !== null && (path === procurementPath || requestCreate || (requestDetail && (!stage || mode)))
   const belanja = MaterialPurchasePage !== null && (path === materialPurchasePath || path.startsWith(materialPurchasePath + '/'))
-  const section = creatingPkb || readingPkb || history ? 'service' : stock ? 'stock' : masterData || procurement || settings || belanja ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
+  const oil = OilReminderPage !== null && path === oilReminderPath
+  const section = creatingPkb || readingPkb || history ? 'service' : stock ? 'stock' : masterData || procurement || settings || belanja || oil ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
   if (!staff) return <AuthStatus />
 
   const ownerOnly = section === 'approvals' || section === 'reports'
@@ -91,11 +95,13 @@ function OperationalRoutes() {
     : masterData ? <MasterDataPage path={path} />
     : stock ? <StockPage path={stockPath} id={stockId || undefined} />
     : belanja && MaterialPurchasePage ? <MaterialPurchasePage path={path} />
+    : oil && OilReminderPage ? <OilReminderPage />
     : procurement ? <ProcurementPage id={requestDetail ? requestId : undefined} mode={requestCreate ? 'baru' : mode} />
     : section === 'home' ? <Dashboard role={staff.role} />
     : section === 'more' ? <MorePage role={staff.role} />
     : section === 'approvals' && ownerInboxEnabled ? <ApprovalsPage />
     : section === 'cashier' && CashierPage ? <CashierPage />
+    : section === 'reports' && ReportsPage ? <ReportsPage />
     : section ? <ModulePage section={section} />
     : <UnavailablePage denied={false} />
 

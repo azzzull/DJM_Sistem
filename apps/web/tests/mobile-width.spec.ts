@@ -34,7 +34,7 @@ async function expectFits(page: Page) {
   }
 }
 
-for (const path of ['/', '/servis', '/servis/baru', '/servis/riwayat', '/stok', '/kasir', '/lainnya', '/lainnya/pengaturan', '/belanja', '/belanja/baru',
+for (const path of ['/', '/servis', '/servis/baru', '/servis/riwayat', '/stok', '/kasir', '/lainnya', '/lainnya/pengaturan', '/belanja', '/belanja/baru', '/pengingat-oli',
   '/pengadaan', '/lainnya/master-data', '/lainnya/master-data/pelanggan', '/lainnya/master-data/kendaraan', '/lainnya/master-data/sparepart',
   '/lainnya/master-data/jasa-servis', '/lainnya/master-data/rak', '/lainnya/master-data/mekanik']) {
   test(`halaman tidak bergeser ke samping di HP: ${path}`, async ({ page }) => {
