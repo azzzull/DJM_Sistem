@@ -53,3 +53,4 @@ Satu migration additive 059: penanda jasa, pencatatan otomatis saat pekerjaan se
 
 1. Penanda jasa oli dan pencatatan otomatis saat pekerjaan selesai: disetujui.
 2. Pekerjaan oli yang sudah selesai dibuatkan jadwal dari tanggal selesainya.
+3. Laporan per tahun serta unduhan PDF dan CSV ditambahkan atas permintaan pengguna.

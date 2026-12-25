@@ -82,7 +82,7 @@ select case when jsonb_array_length(h->'events')=4 and jsonb_array_length(h->'fo
 \echo --- 26 Admin menandai jasa (harus 42501)
 select public.djm_set_oil_service('59000000-0000-4000-8000-0000000000d2',true);
 \echo --- 27 Admin membuka laporan (harus 42501)
-select public.djm_get_owner_report(:'today',:'today');
+select public.djm_get_owner_report(:'today',:'today','day');
 select case when r->>'role'='admin' and (r->>'oil_due')::int=1 and not r ? 'cash_today' and not r ? 'sales_today' and r ? 'low_stock'
   then 'OK 28 ringkasan Admin tanpa angka keuangan' else 'GAGAL 28 '||r::text end from public.djm_get_dashboard_summary() r;
 select set_config('request.jwt.claim.sub',:'owner',false);
@@ -107,14 +107,23 @@ set session_replication_role = origin;
 set role authenticated;
 select case when r->'current'->>'sales'='125000.00' and r->'current'->>'cash'='85000.00' and r->'previous'->>'cash'='40000.00' and r->'previous'->>'sales'='0'
   and r->'current'->>'service_sales'='100000.00' and r->'current'->>'counter_sales'='25000.00' and r->'current'->>'purchases'='15000.00'
-  then 'OK 30 penjualan dan uang masuk terpisah, batas hari WIB, refund, diskon, belanja' else 'GAGAL 30 '||r::text end from public.djm_get_owner_report(:'today',:'today') r;
-select case when jsonb_array_length(r->'days')=7 and (select sum((d->>'sales')::numeric) from jsonb_array_elements(r->'days') d)=(r->'current'->>'sales')::numeric
-  and (select sum((d->>'cash')::numeric) from jsonb_array_elements(r->'days') d)=(r->'current'->>'cash')::numeric
+  then 'OK 30 penjualan dan uang masuk terpisah, batas hari WIB, refund, diskon, belanja' else 'GAGAL 30 '||r::text end from public.djm_get_owner_report(:'today',:'today','day') r;
+select case when jsonb_array_length(r->'series')=7 and (select sum((d->>'sales')::numeric) from jsonb_array_elements(r->'series') d)=(r->'current'->>'sales')::numeric
+  and (select sum((d->>'cash')::numeric) from jsonb_array_elements(r->'series') d)=(r->'current'->>'cash')::numeric
   and r->'services'->0->>'name'='Ganti Oli' and (r->'services'->0->>'count')::int=2
   then 'OK 31 seri harian berisi hari nol dan jumlahnya sama dengan total; jasa ditolak tidak dihitung' else 'GAGAL 31 '||r::text end
-from public.djm_get_owner_report(:'today'::date-6,:'today') r;
+from public.djm_get_owner_report(:'today'::date-6,:'today','day') r;
 \echo --- 32 periode terlalu panjang (harus 22023)
-select public.djm_get_owner_report('2026-01-01','2026-12-31');
+select public.djm_get_owner_report('2026-01-01','2026-12-31','day');
+select date_trunc('year',:'today'::date)::date as jan1 \gset
+select case when jsonb_array_length(r->'series')=extract(month from :'today'::date) and r->>'previous_from'=((:'jan1'::date-interval '1 year')::date)::text
+  and (select sum((d->>'sales')::numeric) from jsonb_array_elements(r->'series') d)=(r->'current'->>'sales')::numeric
+  and (select sum((d->>'cash')::numeric) from jsonb_array_elements(r->'series') d)=(r->'current'->>'cash')::numeric
+  and (select sum((d->>'purchases')::numeric) from jsonb_array_elements(r->'series') d)=15000
+  then 'OK 35 laporan tahunan per bulan cocok dengan total, pembanding tahun sebelumnya' else 'GAGAL 35 '||r::text end
+from public.djm_get_owner_report(:'jan1',:'today','month') r;
+\echo --- 36 lebih dari satu tahun (harus 22023)
+select public.djm_get_owner_report('2025-01-01','2026-12-31','month');
 select case when r->>'cash_today'='85000.00' and r->>'sales_today'='125000.00' and (r->>'approvals')::int=public.djm_owner_inbox_count()
   and r->'activities'->0->>'title'='Nota penjualan menunggu ACC' and not r ? 'low_stock' then 'OK 33 ringkasan Owner cocok dengan laporan dan kotak masuk' else 'GAGAL 33 '||r::text end
 from public.djm_get_dashboard_summary() r;
@@ -123,5 +132,5 @@ set role anon;
 \echo --- 34 anon (harus permission denied, 3 kali)
 select public.djm_get_dashboard_summary();
 select public.djm_list_oil_reminders('due','',20,0);
-select public.djm_get_owner_report(:'today',:'today');
+select public.djm_get_owner_report(:'today',:'today','day');
 reset role;

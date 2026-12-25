@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
 import { parseReport } from '../reports/reportMath'
+import type { ReportUnit } from '../reports/reportMath'
 import { list, parseHistory, parseReminders, parseSummary, uuid } from './oilReminder'
 import type { ContactMethod, Reminder, ReminderView } from './oilReminder'
 
@@ -27,7 +28,8 @@ function createOilReminderApi(token: string) {
     serviceIds: async (signal: AbortSignal) => list(await rpc('djm_list_oil_service_ids', {}, signal), uuid),
     markService: (id: string, enabled: boolean, signal: AbortSignal) => rpc('djm_set_oil_service', { p_service_id: id, p_enabled: enabled }, signal),
     summary: async (role: 'owner' | 'admin', signal: AbortSignal) => parseSummary(await rpc('djm_get_dashboard_summary', {}, signal), role),
-    report: async (from: string, to: string, signal: AbortSignal) => parseReport(await rpc('djm_get_owner_report', { p_from: from, p_to: to }, signal)),
+    report: async (from: string, to: string, unit: ReportUnit, signal: AbortSignal) =>
+      parseReport(await rpc('djm_get_owner_report', { p_from: from, p_to: to, p_unit: unit }, signal)),
   }
 }
 

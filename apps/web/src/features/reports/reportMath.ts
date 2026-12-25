@@ -1,20 +1,37 @@
 import { decimalCents, periodRange } from '../material-purchase/materialPurchaseMath.ts'
 import type { Period } from '../material-purchase/materialPurchaseMath.ts'
-import { count, day, list, money, record, text } from '../oil-reminder/oilReminder.ts'
+import { count, day, fail, list, money, record, text } from '../oil-reminder/oilReminder.ts'
 
-export type ReportPeriod = Period | 'today'
+export type ReportUnit = 'day' | 'month'
+export type ReportPeriod = Period | 'today' | `year-${number}`
 export type ReportTotals = {
   sales: bigint; cash: bigint; serviceSales: bigint; counterSales: bigint; serviceDocuments: number; counterDocuments: number
   purchases: bigint; pkbIn: number; pkbDone: number
 }
-export type ReportDay = { date: string; sales: bigint; cash: bigint }
+/** Satu titik grafik: satu hari, atau satu bulan (tanggal 1) pada laporan tahunan. */
+export type ReportPoint = { date: string; sales: bigint; cash: bigint; purchases: bigint }
 export type OwnerReport = {
-  from: string; to: string; previousFrom: string; previousTo: string; current: ReportTotals; previous: ReportTotals; days: ReportDay[]
+  from: string; to: string; unit: ReportUnit; previousFrom: string; previousTo: string; current: ReportTotals; previous: ReportTotals; series: ReportPoint[]
   services: { name: string; count: number }[]; parts: { name: string; unit: string; qty: string }[]
 }
 
+/** Tahun pertama aplikasi dipakai; pilihan tahun bertambah sendiri setiap pergantian tahun. */
+const firstYear = 2026
+
+export function reportYears(today: string) {
+  const current = Number(today.slice(0, 4))
+  return Array.from({ length: Math.max(1, current - firstYear + 1) }, (_, index) => current - index)
+}
+
+export function reportUnit(period: ReportPeriod): ReportUnit { return period.startsWith('year-') ? 'month' : 'day' }
+
+/** Tahun berjalan berhenti di hari ini, sehingga pembandingnya tanggal yang sama tahun lalu. */
 export function reportRange(period: ReportPeriod, today: string): [string, string] {
-  return period === 'today' ? [today, today] : periodRange(period, today)
+  if (period.startsWith('year-')) {
+    const year = period.slice(5)
+    return [`${year}-01-01`, today.startsWith(year) ? today : `${year}-12-31`]
+  }
+  return period === 'today' ? [today, today] : periodRange(period as Period, today)
 }
 
 /** Uang masuk dapat negatif bila pengembalian melebihi penerimaan hari itu. */
@@ -32,11 +49,17 @@ function totals(value: unknown): ReportTotals {
 
 export function parseReport(value: unknown): OwnerReport {
   const row = record(value)
-  return { from: day(row.from), to: day(row.to), previousFrom: day(row.previous_from), previousTo: day(row.previous_to),
+  return { from: day(row.from), to: day(row.to), unit: row.unit === 'day' || row.unit === 'month' ? row.unit : fail(), previousFrom: day(row.previous_from), previousTo: day(row.previous_to),
     current: totals(row.current), previous: totals(row.previous),
-    days: list(row.days, (value) => { const item = record(value); return { date: day(item.date), sales: cents(item.sales), cash: cents(item.cash) } }),
+    series: list(row.series, (value) => { const item = record(value); return { date: day(item.date), sales: cents(item.sales), cash: cents(item.cash), purchases: cents(item.purchases) } }),
     services: list(row.services, (value) => { const item = record(value); return { name: text(item.name), count: count(item.count) } }),
     parts: list(row.parts, (value) => { const item = record(value); return { name: text(item.name), unit: text(item.unit), qty: text(item.qty) } }) }
+}
+
+/** "24 Desember 2026" / "24 Des" untuk hari, "Desember 2026" / "Des" untuk bulan. */
+export function pointLabel(date: string, unit: ReportUnit, short = false) {
+  return new Intl.DateTimeFormat('id-ID', { ...(unit === 'day' && { day: 'numeric' }), month: short ? 'short' : 'long', ...(!short && { year: 'numeric' }), timeZone: 'UTC' })
+    .format(new Date(`${date}T00:00:00Z`))
 }
 
 /** Perubahan terhadap periode sebelumnya. Tanpa pembanding positif, persentase tidak bermakna. */

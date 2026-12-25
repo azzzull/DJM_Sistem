@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { formatPlainDate } from '../../shared/plainDate'
 import { formatRupiahCents } from '../../shared/rupiah'
-import { niceMax } from './reportMath'
-import type { ReportDay } from './reportMath'
+import { niceMax, pointLabel } from './reportMath'
+import type { ReportPoint, ReportUnit } from './reportMath'
 
 const seriesText = { sales: 'Penjualan', cash: 'Uang masuk' }
 type Series = keyof typeof seriesText
 
-export function DailyChart({ days }: { days: ReportDay[] }) {
+export function ReportChart({ days, unit }: { days: ReportPoint[]; unit: ReportUnit }) {
   const [series, setSeries] = useState<Series>('sales')
   const [selected, setSelected] = useState<number | null>(null)
   const values = days.map((day) => day[series])
@@ -35,10 +34,10 @@ export function DailyChart({ days }: { days: ReportDay[] }) {
       {(Object.keys(seriesText) as Series[]).map((key) => <button key={key} type="button" aria-pressed={series === key} onClick={() => setSeries(key)}>{seriesText[key]}</button>)}
     </div>
     <p className="chart-readout">{active
-      ? <><strong>{formatRupiahCents(active[series])}</strong><span>{seriesText[series]} · {formatPlainDate(active.date)}</span></>
-      : <span>Sentuh grafik untuk melihat nilai per hari.</span>}</p>
-    <div className="chart-plot" role="slider" tabIndex={0} aria-label={`${seriesText[series]} per hari`} aria-valuemin={1} aria-valuemax={days.length}
-      aria-valuenow={(selected ?? days.length - 1) + 1} aria-valuetext={`${formatPlainDate(spoken.date)}: ${formatRupiahCents(spoken[series])}`}
+      ? <><strong>{formatRupiahCents(active[series])}</strong><span>{seriesText[series]} · {pointLabel(active.date, unit)}</span></>
+      : <span>Sentuh grafik untuk melihat nilai per {unit === 'day' ? 'hari' : 'bulan'}.</span>}</p>
+    <div className="chart-plot" role="slider" tabIndex={0} aria-label={`${seriesText[series]} per ${unit === 'day' ? 'hari' : 'bulan'}`} aria-valuemin={1} aria-valuemax={days.length}
+      aria-valuenow={(selected ?? days.length - 1) + 1} aria-valuetext={`${pointLabel(spoken.date, unit)}: ${formatRupiahCents(spoken[series])}`}
       onPointerDown={pick} onPointerMove={pick} onKeyDown={move}>
       <span className="chart-line" style={{ insetBlockEnd: '100%' }}><small>{formatRupiahCents(top)}</small></span>
       <span className="chart-line" style={{ insetBlockEnd: `${share(bottom + top / 2n)}%` }}><small>{formatRupiahCents(top / 2n)}</small></span>
@@ -48,12 +47,12 @@ export function DailyChart({ days }: { days: ReportDay[] }) {
           style={{ insetBlockEnd: `${share(value < 0n ? bottom + value : bottom)}%`, blockSize: `max(2px, ${share(value < 0n ? -value : value)}%)` }} />}
       </span>)}</div>
     </div>
-    <p className="chart-dates" aria-hidden="true"><span>{formatPlainDate(days[0]!.date, 'short', false)}</span><span>{formatPlainDate(days.at(-1)!.date, 'short', false)}</span></p>
+    <p className="chart-dates" aria-hidden="true"><span>{pointLabel(days[0]!.date, unit, true)}</span><span>{pointLabel(days.at(-1)!.date, unit, true)}</span></p>
     <details className="chart-table">
-      <summary>Lihat tabel harian</summary>
+      <summary>Lihat tabel per {unit === 'day' ? 'hari' : 'bulan'}</summary>
       <table>
-        <thead><tr><th scope="col">Tanggal</th><th scope="col">Penjualan</th><th scope="col">Uang masuk</th></tr></thead>
-        <tbody>{days.map((day) => <tr key={day.date}><th scope="row">{formatPlainDate(day.date, 'short', false)}</th>
+        <thead><tr><th scope="col">{unit === 'day' ? 'Tanggal' : 'Bulan'}</th><th scope="col">Penjualan</th><th scope="col">Uang masuk</th></tr></thead>
+        <tbody>{days.map((day) => <tr key={day.date}><th scope="row">{pointLabel(day.date, unit, true)}</th>
           <td>{formatRupiahCents(day.sales)}</td><td>{formatRupiahCents(day.cash)}</td></tr>)}</tbody>
       </table>
     </details>

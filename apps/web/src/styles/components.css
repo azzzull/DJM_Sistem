@@ -895,6 +895,8 @@
   .qb-seg-tabs button[aria-pressed="true"] { background: #fff; color: var(--color-action); box-shadow: 0 1px 3px rgb(30 35 45 / 14%); }
   .report-toolbar { justify-content: start; margin-block-end: 0.875rem; }
   .report-toolbar > .form-field { flex: none; }
+  .report-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-inline-start: auto; }
+  @media (max-width: 700px) { .report-downloads { inline-size: 100%; } .report-downloads > .button { flex: 1 1 8rem; } }
   .report-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem; margin: 0; }
   .report-totals > div { display: grid; align-content: start; gap: 0.25rem; min-inline-size: 0; padding: 0.875rem 1rem; }
   .report-totals dt { font-weight: 600; font-size: 0.8125rem; color: var(--color-muted); }

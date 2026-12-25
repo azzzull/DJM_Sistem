@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
@@ -22,12 +23,16 @@ const activity = { id: id(41), title: 'Tagihan menunggu ACC', subject: 'B 1234 O
 const summary = { date: '2026-12-25', oil_due: 2, oil_items: [{ vehicle_id: id(11), plate: 'B 1234 OLI', vehicle: 'Avega', customer_name: 'Budi Santoso',
   maintenance_due_at: '2026-11-20', next_followup_at: '2026-11-20', view: 'due' }], activities: [activity] }
 
-function report(args: Record<string, unknown>) {
+function report(args: Record<string, unknown>): Record<string, unknown> {
+  if (args.p_unit === 'month') return { ...report({ ...args, p_to: args.p_from, p_unit: 'day' }), to: args.p_to, unit: 'month', previous_from: '2025-01-01', previous_to: '2025-12-25',
+    services: Array.from({ length: 60 }, (_, index) => ({ name: `Jasa ${index + 1}`, count: 60 - index })),
+    series: Array.from({ length: Number(String(args.p_to).slice(5, 7)) }, (_, index) => ({ date: `${String(args.p_from).slice(0, 4)}-${String(index + 1).padStart(2, '0')}-01`,
+      sales: `${(index + 1) * 1000000}.00`, cash: `${(index + 1) * 900000}.00`, purchases: '250000.00' })) }
   const from = Date.parse(`${args.p_from}T00:00:00Z`)
   const length = (Date.parse(`${args.p_to}T00:00:00Z`) - from) / 86_400_000 + 1
-  return { from: args.p_from, to: args.p_to, previous_from: '2026-10-01', previous_to: '2026-10-31', current: totals, previous: { ...totals, sales: '1000000.00', cash: '0' },
-    days: Array.from({ length }, (_, index) => ({ date: new Date(from + index * 86_400_000).toISOString().slice(0, 10),
-      sales: `${(index % 5) * 125000}.00`, cash: index === 1 ? '-50000.00' : `${(index % 4) * 98500}.00` })),
+  return { from: args.p_from, to: args.p_to, unit: 'day', previous_from: '2026-10-01', previous_to: '2026-10-31', current: totals, previous: { ...totals, sales: '1000000.00', cash: '0' },
+    series: Array.from({ length }, (_, index) => ({ date: new Date(from + index * 86_400_000).toISOString().slice(0, 10),
+      sales: `${(index % 5) * 125000}.00`, cash: index === 1 ? '-50000.00' : `${(index % 4) * 98500}.00`, purchases: '0' })),
     services: [{ name: 'Ganti Oli', count: 3 }, { name: 'Servis ' + 'X'.repeat(60), count: 1 }], parts: [{ name: 'Oli Mesin 5W-30', unit: 'liter', qty: '12.5' }] }
 }
 
@@ -148,7 +153,7 @@ test('Owner membaca laporan, memilih hari dengan keyboard, dan mengganti periode
   await expect(page.locator('.chart-readout')).toContainText('Rp. 125.000')
   await page.getByRole('button', { name: 'Uang masuk', exact: true }).click()
   await expect(page.locator('.chart-readout')).toContainText('-Rp. 50.000')
-  await page.getByText('Lihat tabel harian').click()
+  await page.getByText('Lihat tabel per hari').click()
   await expect(page.getByRole('row')).toHaveCount(31)
   await sideways(page)
   await page.getByLabel('Periode laporan').click()
@@ -217,4 +222,28 @@ test('Owner menandai jasa ganti oli dan mengoreksi catatan di Detail Kendaraan',
   await page.getByRole('button', { name: 'Catat dari luar DJM' }).click()
   await expect(page.getByRole('dialog', { name: 'Catat ganti oli di luar DJM' })).toBeVisible()
   await sideways(page)
+})
+
+test('Owner membuka laporan tahunan lalu mengunduh CSV dan PDF', async ({ page, context }) => {
+  const ranges: Record<string, unknown>[] = []
+  await stubSupabase(context, { oil: (rpc, args) => { if (rpc !== 'djm_get_owner_report') return ok(null); ranges.push(args); return ok(report(args)) } })
+  await login(page, accounts.owner, '/laporan')
+  await page.getByLabel('Periode laporan').click()
+  await page.getByRole('option', { name: 'Tahun 2026' }).click()
+  await expect(page.getByRole('slider', { name: 'Penjualan per bulan' })).toBeVisible()
+  expect(ranges.at(-1)).toMatchObject({ p_from: '2026-01-01', p_unit: 'month' })
+  await expect(page.getByText('55 lainnya ada di file unduhan.')).toBeVisible()
+  await sideways(page)
+  const save = async (name: string) => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name }).click()])
+    if (process.env.SHOT) await download.saveAs(`${process.env.SHOT}/${download.suggestedFilename()}`)
+    return { name: download.suggestedFilename(), body: await readFile(await download.path()) }
+  }
+  const csv = await save('Unduh CSV')
+  expect(csv.name).toMatch(/^laporan-djm-2026-01-01-sd-2026-\d{2}-\d{2}\.csv$/)
+  expect(csv.body.toString('utf8')).toContain('Januari 2026;1000000;900000;250000')
+  expect(csv.body.toString('utf8')).toContain('Jasa 60;1')
+  const pdf = await save('Unduh PDF')
+  expect(pdf.name).toMatch(/\.pdf$/)
+  expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-')
 })

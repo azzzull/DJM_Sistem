@@ -383,6 +383,15 @@ END;
 $$;
 
 -- 9. Laporan Owner ---------------------------------------------------------------------------------------------------
+-- Definisi pengeluaran sama dengan Laporan Pembelian 058 (barang diterima).
+CREATE FUNCTION djm.report_purchase_rows(p_from date, p_to date) RETURNS TABLE(day date, amount numeric)
+LANGUAGE sql STABLE SET search_path='' AS $$
+  SELECT p.purchase_date,p.total FROM djm.material_purchases p WHERE p.status='received' AND p.purchase_date BETWEEN p_from AND p_to
+  UNION ALL
+  SELECT p.purchased_on,l.amount FROM djm.purchases p JOIN djm.purchase_lines l ON l.purchase_id=p.id
+    WHERE p.status='posted' AND p.purchased_on BETWEEN p_from AND p_to
+$$;
+
 CREATE FUNCTION djm.owner_report_totals(p_from date, p_to date) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path='' AS $$
   WITH bounds AS (SELECT p_from::timestamp AT TIME ZONE 'Asia/Jakarta' AS lo,(p_to+1)::timestamp AT TIME ZONE 'Asia/Jakarta' AS hi)
@@ -391,11 +400,7 @@ LANGUAGE sql STABLE SET search_path='' AS $$
     'counter_sales',coalesce(sum(r.sales) FILTER (WHERE r.channel='counter'),0)::text,
     'service_documents',coalesce(sum(r.documents) FILTER (WHERE r.channel='service'),0),
     'counter_documents',coalesce(sum(r.documents) FILTER (WHERE r.channel='counter'),0),
-    -- Definisi pengeluaran sama dengan Laporan Pembelian 058 (barang diterima).
-    'purchases',((SELECT coalesce(sum(p.total),0) FROM djm.material_purchases p
-        WHERE p.status='received' AND p.purchase_date BETWEEN p_from AND p_to)
-      +(SELECT coalesce(sum(l.amount),0) FROM djm.purchases p JOIN djm.purchase_lines l ON l.purchase_id=p.id
-        WHERE p.status='posted' AND p.purchased_on BETWEEN p_from AND p_to))::text,
+    'purchases',(SELECT coalesce(sum(amount),0)::text FROM djm.report_purchase_rows(p_from,p_to)),
     'pkb_in',(SELECT count(*) FROM djm.service_orders o,bounds b
       WHERE o.current_status<>'cancelled' AND o.checked_in_at>=b.lo AND o.checked_in_at<b.hi),
     'pkb_done',(SELECT count(*) FROM djm.service_orders o,bounds b
@@ -403,21 +408,29 @@ LANGUAGE sql STABLE SET search_path='' AS $$
   FROM djm.revenue_rows(p_from,p_to) r
 $$;
 
-CREATE FUNCTION public.djm_get_owner_report(p_from date, p_to date) RETURNS jsonb
+-- p_unit 'day' (maksimal 92 hari, pembanding: periode sama panjang tepat sebelumnya) atau
+-- 'month' (maksimal satu tahun, pembanding: tanggal yang sama tahun sebelumnya).
+CREATE FUNCTION public.djm_get_owner_report(p_from date, p_to date, p_unit text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_length integer:=p_to-p_from+1; v_lo timestamptz; v_hi timestamptz;
+DECLARE v_length integer:=p_to-p_from+1; v_lo timestamptz; v_hi timestamptz; v_before_from date; v_before_to date;
 BEGIN
   PERFORM djm.require_staff(ARRAY['owner']);
-  IF p_from IS NULL OR p_to IS NULL OR p_from>p_to OR v_length>92 THEN
-    RAISE EXCEPTION 'Periode laporan tidak valid (maksimal 92 hari).' USING ERRCODE='22023';
+  IF p_from IS NULL OR p_to IS NULL OR p_unit IS NULL OR p_unit NOT IN ('day','month') OR p_from<'2000-01-01' OR p_from>p_to
+    OR v_length>(CASE p_unit WHEN 'day' THEN 92 ELSE 366 END) THEN
+    RAISE EXCEPTION 'Periode laporan tidak valid.' USING ERRCODE='22023';
   END IF;
   v_lo:=p_from::timestamp AT TIME ZONE 'Asia/Jakarta'; v_hi:=(p_to+1)::timestamp AT TIME ZONE 'Asia/Jakarta';
-  RETURN jsonb_build_object('from',p_from,'to',p_to,'previous_from',p_from-v_length,'previous_to',p_from-1,
-    'current',djm.owner_report_totals(p_from,p_to),'previous',djm.owner_report_totals(p_from-v_length,p_from-1),
-    'days',(SELECT jsonb_agg(jsonb_build_object('date',d.day,'sales',d.sales::text,'cash',d.cash::text) ORDER BY d.day) FROM (
-      SELECT g::date AS day,coalesce(sum(r.sales),0) AS sales,coalesce(sum(r.cash),0) AS cash
-      FROM generate_series(p_from::timestamp,p_to::timestamp,interval '1 day') g
-      LEFT JOIN djm.revenue_rows(p_from,p_to) r ON r.day=g::date GROUP BY g) d),
+  v_before_from:=CASE p_unit WHEN 'day' THEN p_from-v_length ELSE (p_from-interval '1 year')::date END;
+  v_before_to:=CASE p_unit WHEN 'day' THEN p_from-1 ELSE (p_to-interval '1 year')::date END;
+  RETURN jsonb_build_object('from',p_from,'to',p_to,'unit',p_unit,'previous_from',v_before_from,'previous_to',v_before_to,
+    'current',djm.owner_report_totals(p_from,p_to),'previous',djm.owner_report_totals(v_before_from,v_before_to),
+    'series',(SELECT jsonb_agg(jsonb_build_object('date',g::date,'sales',coalesce(r.sales,0)::text,'cash',coalesce(r.cash,0)::text,
+        'purchases',coalesce(b.amount,0)::text) ORDER BY g)
+      FROM generate_series(date_trunc(p_unit,p_from::timestamp),p_to::timestamp,('1 '||p_unit)::interval) g
+      LEFT JOIN (SELECT date_trunc(p_unit,day::timestamp) AS slot,sum(sales) AS sales,sum(cash) AS cash
+        FROM djm.revenue_rows(p_from,p_to) GROUP BY 1) r ON r.slot=g
+      LEFT JOIN (SELECT date_trunc(p_unit,day::timestamp) AS slot,sum(amount) AS amount
+        FROM djm.report_purchase_rows(p_from,p_to) GROUP BY 1) b ON b.slot=g),
     -- Jasa pada pekerjaan yang selesai di periode ini.
     'services',(SELECT coalesce(jsonb_agg(jsonb_build_object('name',q.name,'count',q.n) ORDER BY q.n DESC,q.name),'[]'::jsonb) FROM (
       SELECT s.name,count(DISTINCT j.id) AS n FROM djm.service_jobs j
@@ -426,14 +439,14 @@ BEGIN
       JOIN djm.service_catalog s ON s.id=l.service_catalog_id
       WHERE j.status='completed' AND j.completed_at>=v_lo AND j.completed_at<v_hi AND (e.workshop_job_id IS NULL
         OR EXISTS (SELECT 1 FROM djm.pkb_estimate_decisions d WHERE d.line_id=l.id AND d.outcome='approved'))
-      GROUP BY s.id,s.name ORDER BY n DESC,s.name LIMIT 5) q),
+      GROUP BY s.id,s.name ORDER BY n DESC,s.name LIMIT 500) q),
     -- Barang keluar untuk servis dan nota, dikurangi retur.
     'parts',(SELECT coalesce(jsonb_agg(jsonb_build_object('name',q.name,'unit',q.unit,'qty',trim_scale(q.qty)::text)
         ORDER BY q.qty DESC,q.name),'[]'::jsonb) FROM (
       SELECT coalesce(p.display_name,p.name) AS name,p.unit,-sum(m.qty_delta) AS qty
       FROM djm.stock_movements m JOIN djm.spareparts p ON p.id=m.sparepart_id
       WHERE m.movement_type IN ('service_out','cash_sale_out','return_in') AND m.created_at>=v_lo AND m.created_at<v_hi
-      GROUP BY p.id HAVING -sum(m.qty_delta)>0 ORDER BY qty DESC,name LIMIT 5) q));
+      GROUP BY p.id HAVING -sum(m.qty_delta)>0 ORDER BY qty DESC,name LIMIT 500) q));
 END;
 $$;
 
@@ -448,17 +461,18 @@ END;
 $$;
 
 REVOKE ALL ON FUNCTION djm.job_is_oil_change(uuid,uuid), djm.record_job_oil_change(uuid), djm.service_job_oil_change(),
-  djm.oil_reminder_rows(), djm.revenue_rows(date,date), djm.owner_report_totals(date,date)
+  djm.oil_reminder_rows(), djm.revenue_rows(date,date), djm.owner_report_totals(date,date),
+  djm.report_purchase_rows(date,date)
   FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.djm_list_oil_service_ids(), public.djm_set_oil_service(uuid,boolean),
   public.djm_record_external_oil_change(uuid,date,text,text,uuid), public.djm_correct_oil_event(uuid,date,text,uuid),
   public.djm_list_oil_reminders(text,text,integer,integer), public.djm_get_oil_history(uuid),
-  public.djm_get_dashboard_summary(), public.djm_get_owner_report(date,date)
+  public.djm_get_dashboard_summary(), public.djm_get_owner_report(date,date,text)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.djm_list_oil_service_ids(), public.djm_set_oil_service(uuid,boolean),
   public.djm_record_external_oil_change(uuid,date,text,text,uuid), public.djm_correct_oil_event(uuid,date,text,uuid),
   public.djm_list_oil_reminders(text,text,integer,integer), public.djm_get_oil_history(uuid),
-  public.djm_get_dashboard_summary(), public.djm_get_owner_report(date,date) TO authenticated;
+  public.djm_get_dashboard_summary(), public.djm_get_owner_report(date,date,text) TO authenticated;
 
 NOTIFY pgrst,'reload schema';
 COMMIT;
