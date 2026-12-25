@@ -6,7 +6,7 @@
     block-size: 100vh;
     block-size: 100dvh;
     padding: max(1.5rem, var(--safe-top)) max(1rem, var(--safe-right)) max(1.5rem, var(--safe-bottom)) max(1rem, var(--safe-left));
-    overflow: auto;
+    overflow: hidden auto;
     scroll-padding: 1rem;
   }
 

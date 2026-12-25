@@ -246,7 +246,8 @@
       max-block-size: calc(100dvh - var(--keyboard-inset, 0px));
       min-inline-size: 0;
       margin-inline-start: 0;
-      overflow-y: auto;
+      /* The page never pans sideways. A wide table scrolls inside its own frame. */
+      overflow: hidden auto;
       overscroll-behavior: contain;
       scroll-padding-block: calc(var(--topbar-height) + var(--safe-top) + 0.5rem) 0.75rem;
       --gutter: 1rem;
