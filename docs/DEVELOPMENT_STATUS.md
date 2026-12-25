@@ -6,7 +6,7 @@
 
 - **Masalah.** Audit 320 dan 390 px (teks dan nominal diperpanjang otomatis di setiap layar yang dibuka suite E2E) menemukan Buat Penawaran melebar bila nama jasa atau barang sangat panjang, dan isian Rupiah di dialog melebihi lebarnya saat satuan panjang.
 - **Perubahan (CSS saja).** Tab pekerjaan penawaran turun baris, katalog dan baris harga membungkus, harga besar tidak menjepit nama item. Halaman, dialog, dan popover hanya bergulir vertikal. Tabel lebar bergulir di dalam bingkainya sendiri bila ada; saat ini di HP tabel tampil sebagai kartu.
-- **Uji.** Audit ulang 320 px setelah perbaikan: tidak ada layar yang melebar. Tes baru `mobile-width.spec.ts` (18 halaman + penawaran berteks panjang, lebar 320-700 px) lulus. Lint, typecheck, unit test lulus. Belum diuji di HP nyata.
+- **Uji.** Audit ulang 320 px setelah perbaikan: tidak ada layar yang melebar. Tes baru `mobile-width.spec.ts` (18 halaman + penawaran berteks panjang, lebar 320-700 px) lulus. Lint, typecheck, unit test, dan build lulus. Suite E2E penuh dibandingkan dengan `84003ec`: flag bawaan 11 gagal dan semua flag 107 gagal di kedua versi, tanpa kegagalan baru. Belum diuji di HP nyata.
 
 ## UI · Bottom nav dan isian form mengikuti keyboard HP · 24 Desember 2026
 
