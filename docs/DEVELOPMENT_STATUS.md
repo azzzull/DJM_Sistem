@@ -2,6 +2,12 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## UI · Halaman HP tidak bisa digeser ke samping · 25 Desember 2026
+
+- **Masalah.** Audit 320 dan 390 px (teks dan nominal diperpanjang otomatis di setiap layar yang dibuka suite E2E) menemukan Buat Penawaran melebar bila nama jasa atau barang sangat panjang, dan isian Rupiah di dialog melebihi lebarnya saat satuan panjang.
+- **Perubahan (CSS saja).** Tab pekerjaan penawaran turun baris, katalog dan baris harga membungkus, harga besar tidak menjepit nama item. Halaman, dialog, dan popover hanya bergulir vertikal. Tabel lebar bergulir di dalam bingkainya sendiri bila ada; saat ini di HP tabel tampil sebagai kartu.
+- **Uji.** Audit ulang 320 px setelah perbaikan: tidak ada layar yang melebar. Tes baru `mobile-width.spec.ts` (18 halaman + penawaran berteks panjang, lebar 320-700 px) lulus. Lint, typecheck, unit test lulus. Belum diuji di HP nyata.
+
 ## UI · Bottom nav dan isian form mengikuti keyboard HP · 24 Desember 2026
 
 - **Masalah.** Penanganan keyboard hanya ada di Buat PKB; di halaman lain bottom nav dapat tertahan di tengah layar setelah keyboard muncul.
