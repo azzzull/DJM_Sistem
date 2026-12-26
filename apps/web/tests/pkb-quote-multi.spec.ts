@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true' || process.env.DJM_E2E_REGISTERED_CONFIGURATION !== 'true', 'Aktifkan fixture 041.')
-
 const id = (number: number) => '04100000-0000-4000-a000-' + String(number).padStart(12, '0')
 const pkbId = id(10)
 const jobA = id(11)
@@ -82,6 +80,7 @@ test('Kegagalan di pekerjaan kedua melaporkan yang sudah tersimpan', async ({ pa
       return ok({ tariff: '50000.00', source: 'GENERAL' })
     },
     pkb(rpc, args) {
+      if (rpc === 'djm_submit_pkb_quote_review') return ok({ id: id(70) })
       if (rpc === 'djm_get_service_order') return ok({ id: pkbId, order_number: 'PKB-QA-041', status: 'diagnosing', checked_in_at: sentAt,
         customer: 'Pelanggan Uji', vehicle: 'Pabrikan Uji Model Uji', plate: 'B 041 QA', complaint: 'Servis', note: null,
         handover_requested: false, odometer_km: 42000, entrusted_items: [], created_by_name: 'Admin Uji', mechanics: [] })
@@ -109,6 +108,6 @@ test('Kegagalan di pekerjaan kedua melaporkan yang sudah tersimpan', async ({ pa
   await choose(page, offer, 'Kanal penyampaian', 'WhatsApp')
   await offer.getByRole('button', { name: 'Catat Penawaran Disampaikan' }).click()
   await expect(offer).toBeHidden()
-  await expect(page.getByRole('status').filter({ hasText: 'Penawaran tersimpan untuk: Ganti filter oli' })).toContainText('Gagal untuk Servis rem')
+  await expect(page.getByRole('status').filter({ hasText: 'Penawaran diajukan ke Owner untuk disetujui.' })).toContainText('Gagal untuk Servis rem')
   expect(issued).toHaveLength(2)
 })

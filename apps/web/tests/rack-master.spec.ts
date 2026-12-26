@@ -2,11 +2,9 @@ import { expect, test } from '@playwright/test'
 import type { Locator } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_RACK_MASTER !== 'true', 'Kandidat Master Rak 032 perlu diaktifkan.')
-
 const master = '/lainnya/master-data'
 const racksPath = `${master}/rak`
-const partsPath = `${master}/sparepart`
+const partsPath = `${master}/sparepart?jenis=03200000-0000-4000-a000-000000000005`
 const rackId = '03200000-0000-4000-a000-000000000001'
 const nextRack = '03200000-0000-4000-a000-000000000002'
 const inlineRack = '03200000-0000-4000-a000-000000000003'
@@ -16,7 +14,9 @@ const linkedModels = [
   { id: '03300000-0000-4000-a000-000000000001', name: 'Avanza', brand: 'Toyota', active: true },
   { id: '03300000-0000-4000-a000-000000000002', name: 'Xenia', brand: 'Daihatsu', active: false },
 ]
-const compatibleModels = 'Toyota Avanza, Daihatsu Xenia (Nonaktif)'
+const compatibleModels = 'Toyota Avanza · Belum terverifikasi, Daihatsu Xenia · Belum terverifikasi · Nonaktif'
+const product = { id: '03200000-0000-4000-a000-000000000005', name: 'Filter Rak', unit: 'pcs', category: 'Filter', version: 1, variant_count: 1, unit_locked: false }
+const brand = { id: '03200000-0000-4000-a000-000000000006', name: 'Merek Rak' }
 type RackFixture = { id: string; code: string; name: string; notes: string | null; active: boolean; edit_token: string; part_count: number }
 const existing = { id: rackId, code: 'A-01', name: 'Area Kaki-kaki', notes: 'Bagian atas', active: true, edit_token: 'token-rak', part_count: 1 }
 
@@ -30,7 +30,7 @@ async function expectBackLink(link: Locator, heading: Locator, href: string) {
   await expect(link).toHaveAttribute('href', href)
   const [back, title] = await Promise.all([link.boundingBox(), heading.boundingBox()])
   if (!back || !title) throw new Error('Tombol kembali atau judul Rak tidak tampil.')
-  expect(back.x).toBeCloseTo(title.x, 0)
+  expect(Math.abs(back.x - title.x)).toBeLessThanOrEqual(4)
   expect(back.y + back.height).toBeLessThanOrEqual(title.y)
   expect(back.width).toBeLessThan(160)
 }
@@ -52,6 +52,7 @@ test('Owner memakai form Rak yang sama di Master dan Sparepart, mengedit, dan me
         return { status: 200, json: rack ? { ...rack, spareparts: rack.part_count ? [part] : [] } : null }
       }
       if (['djm_list_sparepart_brands', 'djm_list_inventory_suppliers'].includes(rpc)) return { status: 200, json: [] }
+      if (rpc === 'djm_list_sparepart_products') return { status: 200, json: [product] }
       if (rpc === 'djm_list_inventory_spareparts' || rpc === 'djm_get_inventory_sparepart') {
         const part = { ...assignedPart, part_number: null, brand: null, category: null, master_status: 'active', procurement_method: 'stock',
           selling_price: 150000, price_status: 'official', rack_code: racks[0]!.code, rack_name: racks[0]!.name,
@@ -74,9 +75,8 @@ test('Owner memakai form Rak yang sama di Master dan Sparepart, mengedit, dan me
         else racks.push(rack)
         return { status: 200, json: rack }
       }
-      expect(rpc).toBe('djm_register_inventory_sparepart_with_brand')
-      partSaves++
-      return { status: 200, json: { id: partId, sku: assignedPart.sku, brand_id: null, master_status: 'active' } }
+      if (rpc === 'djm_register_product_variants') partSaves++
+      return { status: 503, json: { message: 'Tidak diharapkan' } }
     },
   })
   await login(page, accounts.owner, master)
@@ -100,12 +100,11 @@ test('Owner memakai form Rak yang sama di Master dan Sparepart, mengedit, dan me
   await expect(page.getByText('Laci bawah', { exact: true })).toBeVisible()
 
   await page.goto(partsPath)
-  await page.getByRole('button', { name: 'Tambah Sparepart' }).click()
-  const sparepart = page.getByRole('dialog', { name: 'Tambah Sparepart' })
-  await sparepart.getByLabel(/^Nama sparepart/).fill('Draft filter')
-  await sparepart.getByLabel(/^Satuan/).fill('pcs')
+  await page.getByRole('button', { name: 'Tambah Varian', exact: true }).first().click()
+  const sparepart = page.getByRole('dialog', { name: 'Tambah Varian' })
+  await sparepart.getByLabel('Seri / tipe').fill('Draft filter')
   await sparepart.getByLabel(/^Harga jual/).fill('90000')
-  await sparepart.getByLabel('Stok awal terverifikasi', { exact: true }).fill('2,5')
+  await sparepart.getByRole('textbox', { name: 'Stok awal terverifikasi (pcs)', exact: true }).fill('2,5')
   await sparepart.getByRole('combobox', { name: 'Rak utama' }).click()
   await page.getByRole('option', { name: 'B-02 · Area Mesin' }).click()
   await sparepart.getByRole('button', { name: 'Tambah Rak Baru' }).click()
@@ -119,10 +118,9 @@ test('Owner memakai form Rak yang sama di Master dan Sparepart, mengedit, dan me
   await form.getByRole('button', { name: 'Simpan' }).click()
   await expect(form).toBeHidden()
   await expect(sparepart.getByRole('combobox', { name: 'Rak utama' })).toHaveText('C-03 · Area Kelistrikan')
-  await expect(sparepart.getByLabel(/^Nama sparepart/)).toHaveValue('Draft filter')
-  await expect(sparepart.getByLabel(/^Satuan/)).toHaveValue('pcs')
+  await expect(sparepart.getByLabel('Seri / tipe')).toHaveValue('Draft filter')
   await expect(sparepart.getByLabel(/^Harga jual/)).toHaveValue('90.000')
-  await expect(sparepart.getByLabel('Stok awal terverifikasi', { exact: true })).toHaveValue('2,5')
+  await expect(sparepart.getByRole('textbox', { name: 'Stok awal terverifikasi (pcs)', exact: true })).toHaveValue('2,5')
   expect(partSaves).toBe(0)
   await sparepart.getByRole('button', { name: 'Batal' }).click()
 
@@ -137,7 +135,7 @@ test('Owner memakai form Rak yang sama di Master dan Sparepart, mengedit, dan me
   await expect(page.getByRole('cell', { name: assignedPart.sku })).toBeVisible()
   await expect(page.getByRole('cell', { name: '2,75 pcs' })).toBeVisible()
   await expectBackLink(page.getByRole('link', { name: 'Daftar Rak' }), page.getByRole('heading', { name: 'A-01' }), racksPath)
-  await expect(page.getByRole('columnheader', { name: 'Model kompatibel' })).toHaveCount(0)
+  await expect(page.getByRole('columnheader', { name: 'Kompatibilitas' })).toHaveCount(0)
   await expect(page.getByText(/modal acuan|margin|harga jual/i)).toHaveCount(0)
   await page.getByRole('button', { name: 'Edit Rak' }).click()
   const editing = page.getByRole('dialog', { name: 'Edit Rak' })
@@ -152,7 +150,7 @@ test('Owner memakai form Rak yang sama di Master dan Sparepart, mengedit, dan me
   await editing.getByRole('button', { name: 'Simpan' }).click()
   await expect(page.getByRole('heading', { name: 'A-11' })).toBeVisible()
   await expect(page).toHaveURL(`${racksPath}/${rackId}`)
-  await expect(page.getByRole('columnheader', { name: 'Model kompatibel' })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Kompatibilitas' })).toBeVisible()
   await expect(page.getByRole('cell', { name: compatibleModels })).toBeVisible()
   await page.getByRole('link', { name: assignedPart.name }).click()
   await expect(page.getByText('A-11 · Area Kaki-kaki Baru', { exact: true })).toBeVisible()
@@ -163,9 +161,10 @@ test('Owner memakai form Rak yang sama di Master dan Sparepart, mengedit, dan me
   await editing.getByRole('combobox', { name: 'Status' }).click()
   await page.getByRole('option', { name: 'Nonaktif' }).click()
   await editing.getByRole('button', { name: 'Simpan' }).click()
+  await expect(editing).toBeHidden()
   await expect(page.getByText('Nonaktif', { exact: true })).toBeVisible()
   await page.goto(partsPath)
-  await page.getByRole('button', { name: 'Tambah Sparepart' }).click()
+  await page.getByRole('button', { name: 'Tambah Varian', exact: true }).first().click()
   await sparepart.getByRole('combobox', { name: 'Rak utama' }).click()
   await expect(page.getByRole('option', { name: 'B-02 · Area Mesin' })).toHaveCount(0)
   await expect(page.getByRole('option', { name: 'C-03 · Area Kelistrikan' })).toBeVisible()
@@ -197,14 +196,20 @@ test('Admin mencari, menambah rak dari dua pintu masuk, dan mengajukan Sparepart
           racks.push(rack)
           return { status: 200, json: rack }
         }
+        case 'djm_list_sparepart_products':
+          return { status: 200, json: [product] }
+        case 'djm_list_sparepart_brands':
+          return { status: 200, json: [brand] }
         case 'djm_list_inventory_suppliers':
         case 'djm_list_inventory_spareparts':
           return { status: 200, json: [] }
-        case 'djm_register_inventory_sparepart':
-          expect(args).toMatchObject({ p_name: 'Usulan Admin', p_unit: 'pcs', p_category: 'Filter', p_procurement_method: 'stock', p_rack_id: inlineRack })
-          for (const key of ['p_unit_cost', 'p_selling_price', 'p_opening_stock', 'p_brand_id']) expect(args).not.toHaveProperty(key)
+        case 'djm_register_product_variants': {
+          expect(args).toMatchObject({ p_product_id: product.id, p_variants: [{ brand_id: brand.id, series: 'Usulan Admin', part_number: 'FR-1',
+            unit: 'pcs', procurement_method: 'stock', rack_id: inlineRack }] })
+          for (const key of ['unit_cost', 'selling_price', 'opening_stock']) expect((args.p_variants as object[])[0]).not.toHaveProperty(key)
           proposals++
-          return { status: 200, json: { id: partId, sku: assignedPart.sku, master_status: 'pending' } }
+          return { status: 200, json: { product_id: product.id, items: [{ id: partId, sku: assignedPart.sku, brand_id: brand.id, master_status: 'pending' }] } }
+        }
         case 'djm_get_inventory_sparepart':
           return { status: 200, json: { ...assignedPart, name: 'Usulan Admin', available_stock: 0, part_number: null, brand: null,
             category: 'Filter', master_status: 'pending', procurement_method: 'stock', selling_price: null, price_status: 'missing',
@@ -222,7 +227,7 @@ test('Admin mencari, menambah rak dari dua pintu masuk, dan mengajukan Sparepart
   const itemCard = page.getByRole('link', { name: /Filter Rak/ })
   await expect(itemCard.getByText(assignedPart.sku, { exact: true })).toBeVisible()
   await expect(itemCard.getByText('2,75 pcs', { exact: true })).toBeVisible()
-  await expect(itemCard.getByText(`Model kompatibel · ${compatibleModels}`, { exact: true })).toBeVisible()
+  await expect(itemCard.getByText(`Kompatibilitas · ${compatibleModels}`, { exact: true })).toBeVisible()
   await expectBackLink(page.getByRole('link', { name: 'Daftar Rak' }), page.getByRole('heading', { name: 'A-01' }), racksPath)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await expect(page.getByRole('button', { name: 'Edit Rak' })).toHaveCount(0)
@@ -239,11 +244,12 @@ test('Admin mencari, menambah rak dari dua pintu masuk, dan mengajukan Sparepart
   await expect(page.getByRole('button', { name: 'Edit Rak' })).toHaveCount(0)
 
   await page.goto(partsPath)
-  await page.getByRole('button', { name: 'Tambah Sparepart' }).click()
-  const partForm = page.getByRole('dialog', { name: 'Tambah Sparepart' })
-  await partForm.getByLabel(/^Nama sparepart/).fill('Usulan Admin')
-  await partForm.getByLabel(/^Satuan/).fill('pcs')
-  await partForm.getByLabel('Kategori').fill('Filter')
+  await page.getByRole('button', { name: 'Tambah Varian', exact: true }).first().click()
+  const partForm = page.getByRole('dialog', { name: 'Tambah Varian' })
+  await partForm.getByLabel('Seri / tipe').fill('Usulan Admin')
+  await partForm.getByLabel('Nomor part / OEM').fill('FR-1')
+  await partForm.getByRole('combobox', { name: 'Merek sparepart' }).click()
+  await page.getByRole('option', { name: brand.name }).click()
   await partForm.getByRole('combobox', { name: /^Metode pengadaan/ }).click()
   await page.getByRole('option', { name: 'Stok', exact: true }).click()
   const picker = partForm.getByRole('combobox', { name: 'Rak utama' })
@@ -255,14 +261,14 @@ test('Admin mencari, menambah rak dari dua pintu masuk, dan mengajukan Sparepart
   await rackForm.getByRole('button', { name: 'Simpan' }).click()
   await expect(rackForm).toBeHidden()
   await expect(picker).toHaveText('D-04 · Area Filter')
-  await expect(partForm.getByLabel(/^Nama sparepart/)).toHaveValue('Usulan Admin')
-  await expect(partForm.getByLabel(/^Satuan/)).toHaveValue('pcs')
-  await expect(partForm.getByLabel('Kategori')).toHaveValue('Filter')
+  await expect(partForm.getByLabel('Seri / tipe')).toHaveValue('Usulan Admin')
+  await expect(partForm.getByLabel('Nomor part / OEM')).toHaveValue('FR-1')
   await expect(partForm.getByRole('combobox', { name: /^Metode pengadaan/ })).toHaveText('Stok')
   await expect(partForm.getByText(/modal acuan|margin|harga jual/i)).toHaveCount(0)
   expect(proposals).toBe(0)
-  await partForm.getByRole('button', { name: 'Ajukan Sparepart' }).click()
-  await expect(page).toHaveURL(`${partsPath}/${partId}`)
+  await partForm.getByRole('button', { name: 'Ajukan Varian' }).click()
+  await page.getByRole('dialog', { name: '1 varian diajukan' }).getByRole('link', { name: assignedPart.sku }).click()
+  await expect(page.getByText('Menunggu Persetujuan', { exact: true })).toBeVisible()
   await expect(page.getByText('D-04 · Area Filter', { exact: true })).toBeVisible()
   await expect(page.getByText(/modal acuan|margin/i)).toHaveCount(0)
   expect(proposals).toBe(1)

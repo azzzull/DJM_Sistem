@@ -3,8 +3,6 @@ import type { Locator, Page } from '@playwright/test'
 import type { VehicleConfiguration } from '../src/features/vehicle-catalog/configurationApi'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_VEHICLE_CONFIGURATION !== 'true', 'Aktifkan kontrak kandidat 039.')
-
 const uuid = (number: number) => '03900000-0000-4000-a000-' + String(number).padStart(12, '0')
 const master = '/lainnya/master-data'
 const longTrim = 'SERIE-KHUSUS-'.repeat(7)
@@ -23,6 +21,8 @@ const part = { id: uuid(30), sku: 'SP-039-A', name: 'Kampas Uji', brand: 'Merek 
   vehicle_models: [], vehicle_configurations: [{ ...automatic, verified: true }], suppliers: [] }
 const alternate = { ...part, id: uuid(31), sku: 'SP-039-B', brand: 'Merek Alternatif', part_number: 'OEM-040' }
 const unverified = { ...part, id: uuid(32), sku: 'SP-039-C', vehicle_configurations: [{ ...automatic, verified: false }] }
+const product = { id: uuid(40), name: 'Kampas Uji', unit: 'pcs', category: 'Rem', version: 1, variant_count: 1, unit_locked: true }
+const existing = { ...part, product_id: product.id, series: null, display_name: 'Kampas Uji - Merek Uji' }
 const ok = (json: object | null) => ({ status: 200, json })
 
 async function choose(page: Page, scope: Locator | Page, label: string, option: string | RegExp) {
@@ -38,102 +38,46 @@ async function widths(page: Page, dialog?: Locator) {
   }
 }
 
-for (const role of ['owner', 'admin'] as const) {
-  test(`${role} menambah SKU baru dari kartu Fanbelt dengan nama jenis terkunci`, async ({ page, context }) => {
-    const existing = { ...part, name: 'Fanbelt', category: 'Mesin' }
-    const created = { ...existing, id: uuid(65), sku: 'SP-FANBELT-2', brand_id: uuid(50), part_number: 'FB-002',
-      master_status: role === 'owner' ? 'active' : 'pending' }
-    let saved = false
-    await stubSupabase(context, {
-      catalogManagement(rpc) {
-        expect(rpc).toBe('djm_list_vehicle_configurations')
-        return ok([])
-      },
-      inventory(rpc, args, account) {
-        expect(account.role).toBe(role)
-        if (rpc === 'djm_list_inventory_spareparts') return ok(saved ? [existing, created] : [existing])
-        if (rpc === 'djm_list_sparepart_brands') return ok([{ id: uuid(50), name: existing.brand }])
-        if (rpc === 'djm_list_inventory_racks' || rpc === 'djm_list_inventory_suppliers') return ok([])
-        expect(rpc).toBe('djm_register_sparepart_configurations')
-        expect(args).toMatchObject({ p_name: 'Fanbelt', p_category: 'Mesin', p_variants: [
-          { brand_id: uuid(50), part_number: 'FB-002', unit: 'pcs' },
-        ] })
-        expect(args).not.toHaveProperty('p_sparepart_id')
-        if (role === 'admin') expect((args.p_variants as Record<string, unknown>[])[0]).not.toHaveProperty('selling_price')
-        saved = true
-        return ok({ items: [created] })
-      },
-    })
-    const directory = master + '/sparepart'
-    await login(page, accounts[role], directory)
-    await page.setViewportSize({ width: 320, height: 620 })
-    await expect(page.getByRole('button', { name: 'Tambah Sparepart', exact: true })).toBeVisible()
-    await page.getByRole('link', { name: /Fanbelt/ }).click()
-    await expect(page.getByRole('button', { name: 'Tambah Sparepart', exact: true })).toHaveCount(0)
-    await page.getByRole('button', { name: 'Tambah Varian', exact: true }).click()
-    const dialog = page.getByRole('dialog', { name: 'Tambah Varian', exact: true })
-    await expect(dialog.getByLabel('Nama sparepart')).toHaveValue('Fanbelt')
-    await expect(dialog.getByLabel('Nama sparepart')).not.toBeEditable()
-    await expect(dialog.getByLabel('Kategori')).toHaveValue('Mesin')
-    await choose(page, dialog, 'Metode pengadaan', 'Stok')
-    await choose(page, dialog, 'Merek sparepart', existing.brand)
-    await dialog.getByLabel('Satuan').fill('pcs')
-    await dialog.getByLabel('Nomor part / OEM').fill('FB-002')
-    if (role === 'owner') {
-      await dialog.getByLabel('Harga jual (Rp)').fill('10000')
-      await widths(page, dialog)
-    }
-    await dialog.getByRole('button', { name: role === 'owner' ? 'Simpan Varian' : 'Ajukan Varian', exact: true }).click()
-    const success = page.getByRole('dialog', { name: role === 'owner' ? '1 varian tersimpan' : '1 varian diajukan' })
-    await expect(success.getByRole('link', { name: created.sku })).toHaveAttribute('href', directory + '/' + created.id + '?jenis=fanbelt')
-    await success.getByRole('button', { name: 'Tutup', exact: true }).click()
-    await expect(page).toHaveURL(directory + '?jenis=fanbelt')
-    await expect(page.getByText('2 varian', { exact: true })).toBeVisible()
-  })
-}
-
 test('Owner menyimpan oli kemasan 1 L dan 4 L tanpa nomor OEM', async ({ page, context }) => {
-  test.skip(process.env.DJM_E2E_WORKSHOP_PARTS !== 'true', 'Aktifkan fixture 042.')
   let saves = 0
   const brand = { id: uuid(50), name: 'Merek Oli Uji' }
   const rack = { id: uuid(51), code: 'RAK-OLI', name: null }
   const sizes = [1, 4]
+  const oil = { ...product, name: 'Oli Seri Uji', unit: 'botol', category: 'Oli Kemasan', variant_count: 0, unit_locked: false }
   await stubSupabase(context, {
     catalogManagement: () => ok([]),
     inventory(rpc, args, account) {
       if (rpc === 'djm_list_sparepart_brands') return ok([brand])
+      if (rpc === 'djm_list_sparepart_products') return ok([oil])
       if (rpc === 'djm_list_inventory_racks') return ok([rack])
       if (rpc === 'djm_list_inventory_suppliers' || rpc === 'djm_list_inventory_spareparts') return ok([])
       expect(account.role).toBe('owner')
-      expect(rpc).toBe('djm_register_sparepart_configurations')
-      expect(args).toMatchObject({ p_name: 'Oli Seri Uji', p_category: 'Oli Kemasan',
+      expect(rpc).toBe('djm_register_product_variants')
+      expect(args).toMatchObject({ p_product_id: oil.id,
         p_variants: sizes.map((size) => ({ brand_id: brand.id, part_number: '', specification: `5W-30 API SP ${size} L`,
           unit: 'botol', rack_id: rack.id, opening_stock: String(size), selling_price: String(50000 * size) })) })
       saves++
-      return ok({ items: sizes.map((size) => ({ id: uuid(70 + size), sku: `SP-OIL-${size}L`,
+      return ok({ product_id: oil.id, items: sizes.map((size) => ({ id: uuid(70 + size), sku: `SP-OIL-${size}L`,
         brand_id: brand.id, specification: `5W-30 API SP ${size} L`, master_status: 'active' })) })
     },
   })
-  await login(page, accounts.owner, master + '/sparepart')
-  await page.getByRole('button', { name: 'Tambah Sparepart', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Tambah Sparepart' })
-  await dialog.getByLabel('Nama sparepart').fill('Oli Seri Uji')
-  await dialog.getByLabel('Kategori').fill('Oli Kemasan')
+  await login(page, accounts.owner, master + '/sparepart?jenis=' + oil.id)
+  await page.getByRole('button', { name: 'Tambah Varian' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Tambah Varian' })
   await dialog.getByRole('button', { name: 'Tambah Varian', exact: true }).click()
   for (const [index, size] of sizes.entries()) {
     const variant = dialog.getByRole('group', { name: `Varian ${index + 1}`, exact: true })
     await expect(variant.getByLabel('Nomor part / OEM')).not.toHaveAttribute('required', '')
-    await variant.getByLabel('Satuan').fill('botol')
     await choose(page, variant, 'Metode pengadaan', 'Stok')
     await choose(page, variant, 'Merek sparepart', brand.name)
     await choose(page, variant, 'Rak utama', rack.code)
     await variant.getByLabel('Spesifikasi sparepart').fill(`5W-30 API SP ${size} L`)
     await variant.getByLabel('Harga jual (Rp)').fill(String(50000 * size))
-    await variant.getByRole('textbox', { name: 'Stok awal terverifikasi', exact: true }).fill(String(size))
+    await variant.getByRole('textbox', { name: 'Stok awal terverifikasi (botol)', exact: true }).fill(String(size))
     await variant.getByRole('checkbox', { name: 'Saya telah menghitung stok fisik awal' }).check()
   }
   await widths(page, dialog)
-  await dialog.getByRole('button', { name: 'Simpan', exact: true }).click()
+  await dialog.getByRole('button', { name: 'Simpan Varian', exact: true }).click()
   const result = page.getByRole('dialog', { name: '2 varian tersimpan' })
   await expect(result.getByRole('link', { name: 'SP-OIL-1L' })).toBeVisible()
   await expect(result.getByRole('link', { name: 'SP-OIL-4L' })).toBeVisible()
@@ -229,10 +173,11 @@ test('Admin mengajukan satu SKU untuk konfigurasi lintas merek dengan verifikasi
       return ok([automatic, manual, cross])
     },
     inventory(rpc, args, account) {
-      if (rpc === 'djm_list_inventory_spareparts') return ok([part])
+      if (rpc === 'djm_list_inventory_spareparts') return ok([existing])
+      if (rpc === 'djm_list_sparepart_products') return ok([product])
       if (rpc === 'djm_list_sparepart_brands') return ok([{ id: uuid(50), name: 'Merek Uji' }])
       if (rpc === 'djm_list_inventory_racks' || rpc === 'djm_list_inventory_suppliers') return ok([])
-      expect(rpc).toBe('djm_register_sparepart_configurations')
+      expect(rpc).toBe('djm_register_product_variants')
       expect(account.role).toBe('admin')
       expect(args.p_variants).toEqual([expect.objectContaining({
         brand_id: uuid(50), part_number: 'OEM-039-NEW', fitments: [], model_ids: [],
@@ -243,15 +188,13 @@ test('Admin mengajukan satu SKU untuk konfigurasi lintas merek dengan verifikasi
       const [variant] = args.p_variants as Record<string, unknown>[]
       expect(variant).not.toHaveProperty('opening_stock')
       expect(variant).not.toHaveProperty('selling_price')
-      return ok({ items: [{ id: uuid(51), sku: 'SP-039-USULAN', brand_id: uuid(50), master_status: 'pending' }] })
+      return ok({ product_id: product.id, items: [{ id: uuid(51), sku: 'SP-039-USULAN', brand_id: uuid(50), master_status: 'pending' }] })
     },
   })
-  await login(page, accounts.admin, master + '/sparepart')
+  await login(page, accounts.admin, master + '/sparepart?jenis=' + product.id)
   await page.setViewportSize({ width: 320, height: 620 })
-  await page.getByRole('button', { name: 'Tambah Sparepart', exact: true }).click()
-  const dialog = page.getByRole('dialog', { name: 'Tambah Sparepart' })
-  await dialog.getByLabel(/Nama sparepart/).fill('Kampas Uji')
-  await dialog.getByLabel('Satuan').fill('pcs')
+  await page.getByRole('button', { name: 'Tambah Varian', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Tambah Varian' })
   await choose(page, dialog, 'Metode pengadaan', 'Stok')
   await choose(page, dialog, 'Merek sparepart', 'Merek Uji')
   await dialog.getByLabel('Nomor part / OEM').fill('OEM-039-NEW')
@@ -268,7 +211,7 @@ test('Admin mengajukan satu SKU untuk konfigurasi lintas merek dengan verifikasi
   await expect(dialog.getByLabel('Tahun awal')).toHaveCount(0)
   await expect(dialog.getByLabel(/Harga jual/)).toHaveCount(0)
   await widths(page, dialog)
-  await dialog.getByRole('button', { name: 'Ajukan Sparepart' }).click()
+  await dialog.getByRole('button', { name: 'Ajukan Varian' }).click()
   await expect(page.getByText('SP-039-USULAN', { exact: false })).toBeVisible()
 })
 
@@ -292,7 +235,7 @@ test('Edit Owner mempertahankan SKU dan menyediakan tinjauan catatan lama', asyn
       if (rpc === 'djm_get_sparepart_edit') return ok({ ...detail, edit_token: 'fixture-039', rack_id: null, physical_stock: '2.000',
         stock_revision: '1', minimum_stock_input: '0', unit_lock_reason: 'stock', opening_stock_eligible: false,
         selling_price_input: '12000', unit_cost_input: null, legacy_price_input: null, part_brands: [{ id: uuid(50), name: part.brand }] })
-      expect(rpc).toBe('djm_save_sparepart_configuration_edit')
+      expect(rpc).toBe('djm_save_product_variant')
       expect(args).toMatchObject({ p_sparepart_id: part.id, p_edit_token: 'fixture-039', p_fitments: [
         { configuration_id: automatic.id, verified: true }, { configuration_id: manual.id, verified: false },
       ] })

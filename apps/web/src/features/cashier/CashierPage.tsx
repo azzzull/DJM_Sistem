@@ -17,7 +17,7 @@ const statusOptions = [{ value: 'all', label: 'Semua status' },
 
 function SearchBox({ label, placeholder, value, onChange }: { label: string; placeholder: string; value: string; onChange: (value: string) => void }) {
   return <div className="search-field">
-    <Search size={17} aria-hidden="true" />
+    <Search size={16} aria-hidden="true" />
     <FormField label={label} labelHidden>
       {(props) => <Input {...props} type="search" placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} />}
     </FormField>
@@ -43,7 +43,7 @@ function SaleTab({ api, open, onOpen }: { api: CashierApi; open: string | null; 
   const [revision, setRevision] = useState(0)
   const [pending, setPending] = useState<{ count: number; owner: boolean } | null>(null)
   const onPending = useCallback((count: number, owner: boolean) => setPending({ count, owner }), [])
-  const create = <Button onClick={() => setCreating(true)}><Plus size={17} aria-hidden="true" /> Nota Baru</Button>
+  const create = <Button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> Nota Baru</Button>
   return <>
     {open ? <CounterSaleDetail api={api} id={open} onBack={() => onOpen(null)} onChanged={() => setRevision((value) => value + 1)} /> : <>
       <div className="toolbar">

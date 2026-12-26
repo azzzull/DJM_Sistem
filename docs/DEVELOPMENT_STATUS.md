@@ -2,6 +2,28 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## UI · Perapian desain dan alur diskon · 26 Desember 2026
+
+- **Status: kode selesai di PR #2, belum di-merge.** Tidak ada perubahan RPC atau migration.
+- **Alur diskon.** Owner mengisi diskon lebih dulu; bon di bawahnya langsung menampilkan diskon item, diskon total, dan total akhir. Berlaku di ACC penawaran, ACC tagihan aktual, keputusan nota langsung, dan saat Owner menyusun penawaran.
+- **Kasir di HP.** Bon tampil sebelum panel pembayaran. Pesan berhasil memakai satu gaya hijau (`.notice`) di semua halaman.
+- **Sistem desain.** Sudut `--radius-control`/`--radius-card`, garis 1px tanpa bayangan (bayangan hanya untuk popover, menu, dialog), baris bersekat pengganti kotak di dalam kartu, warna literal dipindah ke token. Merah merek, merah aksi, dan warna panel "Pekerjaan Servis" tidak berubah. Aturan ada di [SHARED_MANAGEMENT_UI](uiux/SHARED_MANAGEMENT_UI.md).
+- **Ikon.** Lucide dengan tebal garis 1,75 dan tanpa ubin merah; panah dan centang teks diganti ikon.
+- **Laporan.** Grafik punya sumbu nilai di kiri, total periode, dan sorotan batang yang dipilih; sumber penjualan menampilkan persentase.
+- **Pesan pembaruan palsu.** "Versi baru DJM siap" tidak lagi muncul sekejap pada pemasangan pertama (`src/app/pwaUpdate.ts`).
+- **Uji 26 Desember 2026.** Lint, typecheck, 52 unit test, build, dan 192 uji Playwright lulus (termasuk pemeriksaan lebar layar yang sudah ada). Layar diperiksa lewat gambar 1280 dan 390 px dengan data tiruan, bukan di HP nyata.
+
+## Perbaikan hasil audit · 26 Desember 2026
+
+- **Status: migration 060 diterapkan ke produksi 26 Desember 2026 12.18 WIB; frontend menunggu merge PR ke master.** Bukti di [MIGRATION_STATUS](../supabase/MIGRATION_STATUS.md).
+- **PKB terkunci setelah tagihan aktual di-ACC.** Tambah pekerjaan, barang keluar, dan retur ditolak server dan disembunyikan di layar. Serah terima memerlukan semua pekerjaan selesai.
+- **Pembatalan oleh Owner.** Nota langsung yang di-ACC tetapi belum dibayar (`djm_cancel_counter_sale`) dan belanja yang sudah diterima (`djm_void_material_purchase`).
+- **Isian form tidak hilang** saat offline sebentar atau token diperbarui; profil diperiksa ulang di belakang layar.
+- **Pembersihan.** Semua flag `VITE_DJM_*`, alur lama yang tidak terjangkau, `apps/web-v2`, dan `Claude outputs/` dihapus. Catatan flag di bagian bawah dokumen ini tinggal riwayat.
+- **Tampilan.** Rencana 001–006 di [`plans/`](../plans/README.md) dikerjakan (Rute A untuk 002, 005, 006).
+- **Uji.** Suite Playwright memakai konfigurasi yang sama dengan produksi. `supabase/tests/run_local.sh` menjalankan uji SQL 73, 75–85. Keduanya dijalankan CI (`.github/workflows/ci.yml`). Hasil 26 Desember 2026: lint, typecheck, 52 unit test, build, dan uji SQL lulus. Playwright 191 dari 192 lulus dalam satu putaran penuh; satu gagal karena pembantu uji kalender (`tests/date-picker.ts`) dan lulus setelah pembantu itu diperbaiki. CI di GitHub (PR #2, commit `a84515b`) lulus: uji SQL dan 192 Playwright, satu di antaranya setelah diulang; uji itu lalu dirapikan. Lebar 320–1440 px dan ukuran tombol sentuh diperiksa di Chromium, bukan di HP nyata.
+- **Berikutnya.** Merge PR; uji batal nota dan batal belanja lewat UI produksi; uji di HP nyata; rekonsiliasi ledger 050–060.
+
 ## Pengingat Ganti Oli, kartu Beranda, dan Laporan Owner · 25 Desember 2026
 
 - **Status: migration 059 diterapkan ke produksi 25 Desember 2026 20.38 WIB** dan flag `VITE_DJM_OIL_REMINDER_API` dinyalakan di profil rilis. Lihat [MIGRATION_STATUS](../supabase/MIGRATION_STATUS.md). Rancangan: [P5-01](database/P5_01_OIL_REMINDER_DASHBOARD_ANALYTICS.md).

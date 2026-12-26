@@ -85,7 +85,7 @@ export function CustomerDirectoryPage({ api: base }: { api: ContextualApi }) {
 
   return <>
     <DetailHeader title="Pelanggan" backTo={masterPath} backLabel="Master Data" alignActionWithTitle
-      action={<Button disabled={!canAdd} onClick={() => setAdding(true)}><Plus size={17} aria-hidden="true" />Tambah Pelanggan</Button>} />
+      action={<Button disabled={!canAdd} onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Tambah Pelanggan</Button>} />
 
     {result.status === 'ready' && <dl className="management-stats">
       <Card className="management-stat"><dt>{query.trim() ? 'Cocok dengan pencarian' : 'Total pelanggan'}</dt><dd>{(result.data.active + result.data.inactive).toLocaleString('id-ID')}</dd></Card>

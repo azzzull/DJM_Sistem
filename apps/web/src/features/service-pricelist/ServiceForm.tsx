@@ -13,7 +13,6 @@ import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { configurationLabel, useConfigurations } from '../vehicle-catalog/configurationApi'
 import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
-import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
 import { serviceSaveError, tariffLabels } from './servicePricelistApi'
 import type { ModelTariff, ServiceDetail, ServicePricelistApi, ServiceSaveInput } from './servicePricelistApi'
 
@@ -48,7 +47,7 @@ function PriceField({ label, price, onChange, required, hint }: {
   const free = rupiahInputCents(price.value) === 0n
   return <div className="grid min-w-0 gap-2">
     <FormField label={label} required={required} hint={hint}>{(props) => <RupiahInput {...props} name={label} required={required}
-      draftLocale={registeredConfigurationEnabled ? 'id-ID' : undefined}
+      draftLocale="id-ID"
       value={price.value} onValueChange={(value) => onChange({ value, free: free && rupiahInputCents(value) === 0n && price.free })} />}</FormField>
     {free && <label className="flex min-h-12 items-center gap-2">
       <input type="checkbox" name={`Gratis ${label}`} className="size-5 shrink-0 accent-[var(--color-action)]" required
@@ -77,10 +76,10 @@ function ModelTariffRow({ row, catalog, used, onChange, onRemove }: {
           value: id, label: name, disabled: id !== row.selection.modelId && used.has(id),
         }))} onValueChange={(id) => onChange({ ...row, selection: selectModel(row.selection, catalog, id), overrides: {} })} />}</FormField>
     </div>}
-    <PriceField label={registeredConfigurationEnabled ? tariffLabels.MODEL_SPECIFIC : 'Tarif model'} price={row.price}
-      hint={registeredConfigurationEnabled && !row.price.value ? tariffLabels.UNAVAILABLE : undefined}
-      required={!registeredConfigurationEnabled || row.hasDefault} onChange={(price) => onChange({ ...row, price })} />
-    {registeredConfigurationEnabled && row.selection.modelId && <details className="min-w-0" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+    <PriceField label={tariffLabels.MODEL_SPECIFIC} price={row.price}
+      hint={!row.price.value ? tariffLabels.UNAVAILABLE : undefined}
+      required={row.hasDefault} onChange={(price) => onChange({ ...row, price })} />
+    {row.selection.modelId && <details className="min-w-0" onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary className="min-h-12 cursor-pointer py-3 font-medium">Tarif konfigurasi kendaraan</summary>
       {expanded && <ConfigurationPrices row={row} onChange={onChange} />}
     </details>}
@@ -175,8 +174,7 @@ export function ServiceForm({ api, item, onClose, onSaved }: {
       const active = data.has('active')
       if (!name || !category) return showError('Isi nama dan kategori jasa.')
       if (general.value.trim() && generalTariff === null) return showError('Isi Tarif Umum dengan nominal Rupiah yang valid.')
-      if (rows.some(({ selection }) => !selection.modelId) || modelTariffs.some(({ tariff }) => tariff === null)
-        || (!registeredConfigurationEnabled && modelTariffs.length !== rows.length)) {
+      if (rows.some(({ selection }) => !selection.modelId) || modelTariffs.some(({ tariff }) => tariff === null)) {
         return showError('Pilih kendaraan dan isi tarif di setiap baris model.')
       }
       if (configurationTariffs.some(({ tariff, confirmed_free }) => tariff === null || (rupiahInputCents(tariff) === 0n && !confirmed_free))) {
@@ -217,8 +215,7 @@ export function ServiceForm({ api, item, onClose, onSaved }: {
         <FormField label="Keterangan">{(props) => <textarea {...props} name="notes" rows={2} maxLength={1000}
           className="field-control w-full resize-y" defaultValue={item?.notes ?? ''} />}</FormField>
         <PriceField label="Tarif Umum" price={general} onChange={setGeneral}
-          hint={registeredConfigurationEnabled ? 'Tarif umum tersimpan di katalog. Estimasi PKB memakai tarif konfigurasi atau default model.'
-            : 'Opsional. Dipakai untuk model yang belum memiliki tarif khusus.'} />
+          hint="Tarif umum tersimpan di katalog. Estimasi PKB memakai tarif konfigurasi atau default model." />
         <fieldset className="grid min-w-0 gap-3">
           <legend className="mb-2 font-semibold">Tarif Khusus per Model</legend>
           {rows.map((row) => <ModelTariffRow key={row.key} row={row} catalog={brands} used={used}

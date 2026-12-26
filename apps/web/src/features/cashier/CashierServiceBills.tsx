@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { formatRupiahCents, rupiahInputCents } from '../../shared/rupiah'
 import { DialogShell } from '../../shared/ui/DialogShell'
@@ -158,7 +159,7 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
   const read = useCallback((signal: AbortSignal) => api.getPkb(id, signal), [api, id])
   const { result, retry } = useRead(read, 0, revision)
   const reload = () => setRevision((value) => value + 1)
-  const back = <Button variant="text" onClick={onBack}>← Kembali ke daftar</Button>
+  const back = <Button variant="text" className="page-back-link" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Kembali ke daftar</Button>
   if (result.status === 'idle' || result.status === 'loading') return <>{back}<LoadingState label="Memuat tagihan…" /></>
   if (result.status === 'error') return <>{back}<ErrorState title="Tagihan gagal dimuat" description={result.description} onRetry={retry} /></>
   const pkb = result.data
@@ -188,8 +189,24 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
         <ButtonLink variant="ghost" to={`/servis/${pkb.pkb_id}`}>Buka PKB</ButtonLink>
       </div>
     </Card>
-    {notice && <p role="status" className="cashier-alert wrap-anywhere">{notice}</p>}
+    {notice && <p role="status" className="notice">{notice}</p>}
     <div className="checkout">
+      <div className="checkout-main">
+        {paper ? <BillPaper pkb={header} lines={paper.lines} totals={billTotals(paper)}
+          title={pkb.receipt ? `Kwitansi ${pkb.receipt.number}` : paper.status === 'approved' ? `Invoice ${invoiceNumber(pkb.order_number, paper.version)}` : 'Tagihan (menunggu ACC Owner)'} />
+          : <Card className="p-4"><EmptyState title="Tagihan aktual belum dibuat" description="Uang muka tetap dapat dicatat sejak PKB dibuat." /></Card>}
+        <Card className="grid min-w-0 gap-2 p-4 sm:p-5">
+          <h3 className="font-bold">Riwayat pembayaran</h3>
+          {!pkb.payments.length ? <p className="field-hint">Belum ada pembayaran.</p>
+            : <ul className="cashier-payments" aria-label="Riwayat pembayaran">{pkb.payments.map((payment) =>
+              <li key={payment.id}>
+                <span className="min-w-0 wrap-anywhere"><strong>{payment.kind === 'refund' ? 'Pengembalian' : 'Pembayaran'}</strong> · {methodLabel(payment.method)}
+                  {payment.reference && ` · ${payment.reference}`}
+                  <span className="field-hint block">{formatWorkshopTimestamp(payment.received_at)}{payment.received_by && ` · ${payment.received_by}`}{payment.note && ` · ${payment.note}`}</span></span>
+                <span className="text-end font-semibold">{payment.kind === 'refund' ? '− ' : ''}{money(payment.amount)}</span>
+              </li>)}</ul>}
+        </Card>
+      </div>
       <aside className="checkout-side">
         {pkb.can_pay && !settledWithoutReceipt
           ? <ServicePayment api={api} pkb={pkb} onSaved={(receipt, change) => {
@@ -213,22 +230,6 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
           {paid > 0n && pkb.can_pay && <Button variant="ghost" onClick={() => { setNotice(''); setDialog({ kind: 'refund' }) }}>Kembalikan Dana</Button>}
         </div>}
       </aside>
-      <div className="checkout-main">
-        {paper ? <BillPaper pkb={header} lines={paper.lines} totals={billTotals(paper)}
-          title={pkb.receipt ? `Kwitansi ${pkb.receipt.number}` : paper.status === 'approved' ? `Invoice ${invoiceNumber(pkb.order_number, paper.version)}` : 'Tagihan (menunggu ACC Owner)'} />
-          : <Card className="p-4"><EmptyState title="Tagihan aktual belum dibuat" description="Uang muka tetap dapat dicatat sejak PKB dibuat." /></Card>}
-        <Card className="grid min-w-0 gap-2 p-4">
-          <h3 className="font-bold">Riwayat pembayaran</h3>
-          {!pkb.payments.length ? <p className="field-hint">Belum ada pembayaran.</p>
-            : <ul className="cashier-payments" aria-label="Riwayat pembayaran">{pkb.payments.map((payment) =>
-              <li key={payment.id}>
-                <span className="min-w-0 wrap-anywhere"><strong>{payment.kind === 'refund' ? 'Pengembalian' : 'Pembayaran'}</strong> · {methodLabel(payment.method)}
-                  {payment.reference && ` · ${payment.reference}`}
-                  <span className="field-hint block">{formatWorkshopTimestamp(payment.received_at)}{payment.received_by && ` · ${payment.received_by}`}{payment.note && ` · ${payment.note}`}</span></span>
-                <span className="text-end font-semibold">{payment.kind === 'refund' ? '− ' : ''}{money(payment.amount)}</span>
-              </li>)}</ul>}
-        </Card>
-      </div>
     </div>
     {dialog?.kind === 'refund' && <RefundDialog api={api} pkb={pkb} onDismiss={() => setDialog(null)}
       onSaved={() => { setNotice('Pengembalian dana tersimpan.'); setDialog(null); reload() }} />}

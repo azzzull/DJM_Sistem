@@ -1,2 +1,0 @@
-declare const __DJM_REGISTERED_VEHICLE_CONFIGURATION_API_ENABLED__: boolean
-export const registeredConfigurationEnabled = __DJM_REGISTERED_VEHICLE_CONFIGURATION_API_ENABLED__

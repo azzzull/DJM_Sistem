@@ -3,7 +3,6 @@ import { roleLabels } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { DetailSection } from '../../shared/ui/management'
-import { notificationsEnabled } from '../notifications/notificationsConfig'
 import { useNotificationsApi } from '../notifications/notificationsApi'
 import { PushToggle } from '../notifications/PushToggle'
 
@@ -15,7 +14,7 @@ export default function SettingsPage({ role, name }: { role: Role; name: string 
     <div className="grid min-w-0 gap-4">
       <DetailSection title="Notifikasi">
         <div className="grid min-w-0 gap-3">
-          {notificationsEnabled && api ? <PushToggle api={api} />
+          {api ? <PushToggle api={api} />
             : <p className="field-hint">Push notification belum tersedia di versi ini.</p>}
           <p className="field-hint">Push diatur per perangkat. Aktifkan di setiap HP atau komputer yang dipakai.
             {role === 'owner' ? ' Owner menerima permintaan persetujuan.' : ' Admin menerima keputusan Owner.'}</p>

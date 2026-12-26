@@ -17,13 +17,6 @@ export type MechanicDraft = { name: string; phone: string; specialization: strin
 export const mechanicPageSize = 20
 export const mechanicMaxOffset = 10_000
 
-declare const __DJM_MECHANIC_API_ENABLED__: boolean
-declare const __DJM_MECHANIC_REACTIVATION_API_ENABLED__: boolean
-
-export function mechanicManagementEnabled() {
-  return __DJM_MECHANIC_API_ENABLED__
-}
-
 function parseMechanic(value: unknown): Mechanic {
   if (!value || typeof value !== 'object') throw new Error('Data mekanik tidak valid.')
   const { mechanic_id: id, name, phone, specialization, is_active: active, row_version: version } = value as Record<string, unknown>
@@ -108,9 +101,9 @@ export type LoadActiveMechanics = (signal: AbortSignal) => Promise<MechanicOptio
 export function useMechanicManagement() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  const api = useMemo(() => token && mechanicManagementEnabled() ? createMechanicApi(token) : null, [token])
+  const api = useMemo(() => token ? createMechanicApi(token) : null, [token])
   const isOwner = state.status === 'authenticated' && state.staff.role === 'owner'
-  return { api, canDeactivate: isOwner, canReactivate: isOwner && __DJM_MECHANIC_REACTIVATION_API_ENABLED__ }
+  return { api, canDeactivate: isOwner, canReactivate: Boolean(isOwner) }
 }
 
 export function mechanicWriteError(error: unknown) {

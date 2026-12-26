@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { accounts, login, stubSupabase } from './supabase-mock'
-
-test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true' || process.env.DJM_E2E_QUOTE_REVIEW !== 'true' || process.env.DJM_E2E_FINAL_BILL !== 'true',
-  'Aktifkan fixture 041, ACC Owner 047, dan tagihan aktual 048.')
+import { accounts, login, openSection, stubSupabase } from './supabase-mock'
 
 const id = (number: number) => '04800000-0000-4000-a000-' + String(number).padStart(12, '0')
 const pkbId = id(10)
@@ -38,7 +35,7 @@ const pendingBill = { id: id(80), version: 1, status: 'pending', subtotal: '1000
   discount_value: '9000.00', order_discount_amount: '9000.00', grand_total: '81000.00', submitted_at: at, submitted_by: 'Admin Uji',
   decided_at: null, decided_by: null, note: null, lines: [{ ...billLine, discount: '10000.00' }] }
 
-type Options = { quotes: object[]; review: object; jobStatus?: 'planned' | 'in_progress' | 'completed'; deferred?: () => object[]
+type Options = { quotes: object[]; review: object; issues?: () => object[]; jobStatus?: 'planned' | 'in_progress' | 'completed'; deferred?: () => object[]
   bill?: () => object; calls: { rpc: string; args: Record<string, unknown> }[]; respond?: (rpc: string) => { status: number; json: object | null } | undefined }
 
 function pkbMock(opts: Options) {
@@ -58,7 +55,7 @@ function pkbMock(opts: Options) {
         completed_at: status === 'completed' ? at : null, mechanics_ready: status !== 'planned', mechanics: [] }] })
     if (rpc === 'djm_get_pkb_estimation') return ok({ pkb_id: pkbId, model_id: null, year: null, vehicle_id: vehicleId, brand_id: null, configuration: null, can_write: true,
       jobs: [{ id: jobA, description: 'Ganti oli', status, version: 2, work_approved: status !== 'planned', legacy_quote: false, mechanics: [],
-        quotes: opts.quotes, issues: [], non_stock_items: [] }] })
+        quotes: opts.quotes, issues: opts.issues?.() ?? [], non_stock_items: [] }] })
     if (rpc === 'djm_get_pkb_quote_review') return ok({ pkb_id: pkbId, required: true, auto_submit: true, unsubmitted: [], ...opts.review })
     if (rpc === 'djm_list_vehicle_deferred_recommendations') return ok({ vehicle_id: vehicleId, items: opts.deferred?.() ?? [] })
     if (rpc === 'djm_get_pkb_final_bill') return ok(opts.bill?.() ?? { pkb_id: pkbId, can_decide: false, ready: false, open_jobs: 1, preview, bills: [] })
@@ -183,4 +180,57 @@ test('Owner menyetujui tagihan aktual; tagihan basi menampilkan pesan', async ({
   await expect.poll(() => calls.length).toBe(2)
   expect(calls[1]!.args).toMatchObject({ p_bill_id: pendingBill.id, p_outcome: 'approved', p_discount_type: 'amount', p_discount_value: '20000.00',
     p_line_discounts: [{ line_id: labor, amount: '10000.00' }] })
+})
+
+const issue = { id: id(100), at, actor: 'Admin Uji', line_id: oil, sku: 'OLI-1L', label: 'Oli Mesin', unit: 'botol', qty: '2.000',
+  stock_revision: '7', returnable: '1.000', whole_quantity: true, returns: [] as object[] }
+const approvedBill = { ...pendingBill, status: 'approved', decided_at: at, decided_by: 'Owner Uji' }
+
+async function openIssues(page: Page) {
+  await openSection(page.getByRole('region', { name: 'Penawaran', exact: true }))
+  await page.getByText('Barang keluar dan retur', { exact: true }).click()
+  await expect(page.getByRole('list', { name: 'Pengeluaran sparepart' })).toContainText('OLI-1L · Oli Mesin')
+}
+
+test('Retur sebelum tagihan disetujui tercatat sekali; setelah disetujui server menolak dan aksi tertutup', async ({ page, context }) => {
+  const posts: Record<string, unknown>[] = []
+  let returned = false
+  let locked = false
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote('approved', 'approved')], review: { can_decide: false, reviews: [approvedReview] },
+    jobStatus: 'completed', calls: [], issues: () => [returned ? { ...issue, returnable: '0.000',
+      returns: [{ id: id(101), at, actor: 'Admin Uji', qty: '1.000', note: 'Segel utuh' }] } : issue],
+    bill: () => ({ pkb_id: pkbId, can_decide: false, ready: !locked, open_jobs: 0, preview, bills: locked ? [approvedBill] : [] }),
+  }) })
+  await page.route('**/rest/v1/rpc/djm_post_pkb_stock', async (route) => {
+    posts.push(route.request().postDataJSON() as Record<string, unknown>)
+    if (posts.length === 1) {
+      await route.fulfill({ status: 400, headers: { 'access-control-allow-origin': '*' },
+        json: { code: 'P0001', details: 'bill_approved', hint: null, message: 'Tagihan aktual sudah disetujui' } })
+      return
+    }
+    returned = true
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, json: { id: id(101), movement_id: id(102) } })
+  })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  await openIssues(page)
+  await page.getByRole('button', { name: 'Catat Retur' }).click()
+  const form = page.getByRole('dialog', { name: 'Retur Sparepart PKB' })
+  await form.getByRole('textbox', { name: /Jumlah dikembalikan/ }).fill('1')
+  await form.getByLabel(/Kondisi barang/).fill('Segel utuh')
+  await form.getByRole('checkbox').check()
+  await form.getByRole('button', { name: 'Catat Retur Aktual' }).click()
+  await expect(form.getByRole('alert')).toContainText('Tagihan aktual sudah disetujui Owner')
+  await form.getByRole('button', { name: 'Catat Retur Aktual' }).click()
+  await expect(form).toBeHidden()
+  await openIssues(page)
+  await expect(page.getByRole('list', { name: 'Retur untuk pengeluaran ini' })).toContainText('Segel utuh')
+  expect(posts[1]).toMatchObject({ p_pkb_id: pkbId, p_line_id: oil, p_original_issue_id: issue.id, p_quantity: '1', p_stock_revision: '7', p_note: 'Segel utuh' })
+
+  returned = false
+  locked = true
+  await page.reload()
+  await expect(page.getByText(/^Disetujui Owner Uji/)).toBeVisible()
+  await openIssues(page)
+  await expect(page.getByRole('button', { name: 'Catat Retur' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Tambah Pekerjaan/ })).toHaveCount(0)
 })

@@ -1,11 +1,6 @@
 import { useMemo } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
-
-declare const __DJM_MATERIAL_PURCHASE_API_ENABLED__: boolean
-
-/** Belanja Material, laporan pembelian, dan notifikasi stok menipis (migration 058). */
-export const materialPurchaseEnabled = typeof __DJM_MATERIAL_PURCHASE_API_ENABLED__ !== 'undefined' && __DJM_MATERIAL_PURCHASE_API_ENABLED__
 export const materialPurchasePath = '/belanja'
 
 export type PurchaseStatus = 'ordered' | 'received' | 'cancelled'
@@ -123,6 +118,11 @@ function createMaterialPurchaseApi(token: string) {
       parsePurchase(await rpc('djm_set_material_purchase_status', {
         p_request_key: key, p_id: purchase.id, p_version: purchase.version, p_status: status, p_note: note,
       }, signal)),
+    /** Owner membatalkan belanja yang sudah diterima (060): stok dan modal dikembalikan server. */
+    voidReceived: async (key: string, purchase: MaterialPurchase, note: string, signal: AbortSignal) =>
+      parsePurchase(await rpc('djm_void_material_purchase', {
+        p_request_key: key, p_id: purchase.id, p_version: purchase.version, p_note: note,
+      }, signal)),
   }
 }
 
@@ -141,10 +141,10 @@ export function materialPurchaseError(error: unknown) {
   const details = error && typeof error === 'object' && 'details' in error ? error.details : null
   const message = error instanceof Error ? error.message : ''
   if (status === 401 || code === 'PGRST301' || code === 'PGRST303') return 'Sesi tidak berlaku. Masuk kembali untuk melanjutkan.'
-  if (code === '42501') return 'Akses ditolak. Harga jual barang baru hanya ditetapkan Owner.'
+  if (code === '42501') return 'Akses ditolak. Harga jual barang baru dan pembatalan belanja diterima hanya untuk Owner.'
   if (code === 'PGRST202') return 'API Belanja Material belum tersedia pada server ini.'
   // Pesan server sudah berbahasa Indonesia dan menyebut barisnya.
-  if (typeof details === 'string' && details.startsWith('material_') && message) return message
+  if (typeof details === 'string' && (details.startsWith('material_') || details === 'stock_insufficient') && message) return message
   switch (code) {
     case 'DJ080': return 'Jumlah oli kemasan harus berupa bilangan bulat.'
     case 'DJ081': case 'DJ060': case '23505': return message || 'Varian barang baru tidak valid atau sudah ada.'

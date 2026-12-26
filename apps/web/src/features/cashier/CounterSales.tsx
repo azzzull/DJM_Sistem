@@ -1,5 +1,5 @@
 import { useCallback, useId, useRef, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { ArrowLeft, Trash2 } from 'lucide-react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { SearchableCombobox } from '../../shared/ui/Combobox'
 import { DialogShell } from '../../shared/ui/DialogShell'
@@ -9,7 +9,7 @@ import { Pagination, ResponsiveDataList } from '../../shared/ui/management'
 import type { DataColumn } from '../../shared/ui/management'
 import { Button, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
 import { StockQuantityInput } from '../inventory-stock/StockQuantityInput'
-import { DiscountFields, useDiscountDraft } from '../pkb/DiscountEditor'
+import { BillTotals, DiscountFields, useDiscountDraft } from '../pkb/DiscountEditor'
 import type { EditorLine } from '../pkb/DiscountEditor'
 import { centsValue, toCents } from '../pkb/discountMath'
 import { quantityText } from '../pkb/PkbEstimationForms'
@@ -24,9 +24,10 @@ import { CheckoutPanel } from './Checkout'
 
 const pageSize = 20
 const maxOffset = 2147483620
-export const saleStatusText: Record<SaleStatus, { tone: 'amber' | 'green' | 'red' | 'blue'; label: string }> = {
+export const saleStatusText: Record<SaleStatus, { tone: 'amber' | 'green' | 'red' | 'blue' | 'neutral'; label: string }> = {
   pending: { tone: 'amber', label: 'Menunggu ACC Owner' }, approved: { tone: 'blue', label: 'Siap dibayar' },
   rejected: { tone: 'red', label: 'Ditolak' }, paid: { tone: 'green', label: 'Lunas' },
+  cancelled: { tone: 'neutral', label: 'Dibatalkan' },
 }
 const qtyPattern = /^\d{1,10}(?:[.,]\d{1,3})?$/
 
@@ -143,7 +144,7 @@ export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; on
               </FormField>
               <span className="font-semibold">{qty === null ? '—' : formatRupiahCents(lineCents(line.part.price, qty))}</span>
               <Button variant="ghost" className="icon-button" aria-label={`Hapus ${(line.part.display_name ?? line.part.name)}`}
-                onClick={() => { changed(); setLines((current) => current.filter((_, at) => at !== index)) }}><Trash2 size={17} aria-hidden="true" /></Button>
+                onClick={() => { changed(); setLines((current) => current.filter((_, at) => at !== index)) }}><Trash2 size={16} aria-hidden="true" /></Button>
             </div>
           </li>
         })}
@@ -195,14 +196,46 @@ function DecideDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale
       <Button variant="light" disabled={command.pending} onClick={() => send('rejected')}>Tolak</Button>
       <Button disabled={command.pending} onClick={() => send('approved')}>{command.pending ? 'Menyimpan…' : 'Setujui'}</Button>
     </>}>
-    <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
+    <fieldset disabled={command.pending} className="grid min-w-0 gap-5 border-0 p-0" onChange={() => setError('')}>
       <legend className="sr-only">Diskon dan catatan nota</legend>
       <p className="field-hint">Diskon opsional. Menyetujui akan langsung mengurangi stok sesuai jumlah di nota.</p>
       <DiscountFields draft={draft} lines={lines} name="sale-discount-kind" />
+      <article className="qb-quote-paper" aria-label="Nota setelah diskon">
+        <ul className="qs-lines">{lines.map((line) => <li key={line.id} className="qs-line">
+          <span className="min-w-0 wrap-anywhere">{line.label}
+            {line.detail && <span className="field-hint block">{line.detail}</span>}
+            {draft.lineCents(line.id) > 0n && <span className="field-hint qs-line-discount block">Diskon item − {formatRupiahCents(draft.lineCents(line.id))}</span>}</span>
+          <span>{formatRupiahCents(line.amount)}</span>
+        </li>)}</ul>
+        <BillTotals subtotal={draft.subtotal} draft={draft} />
+      </article>
       <FormField label="Catatan (wajib bila ditolak)">
         {(props) => <Input {...props} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />}
       </FormField>
     </fieldset>
+    {error && <p role="alert" className="field-error mt-3 wrap-anywhere">{error}</p>}
+  </DialogShell>
+}
+
+function CancelDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale: CounterSale; onDismiss: () => void; onSaved: (message: string) => void }) {
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [key, setKey] = useState(() => crypto.randomUUID())
+  const command = useCommand()
+  const send = () => {
+    if (note.trim().length < 3) { setError('Isi alasan pembatalan minimal 3 karakter.'); return }
+    setError('')
+    void command.execute((signal) => api.cancelSale(sale.id, key, note.trim(), signal),
+      () => onSaved('Nota dibatalkan. Stok sudah dikembalikan.'), (failure) => setError(cashierError(failure)))
+  }
+  return <DialogShell open layout="popup" title="Batalkan nota?" description={`${sale.buyer_name ?? 'Pembeli umum'} · ${money(sale.grand_total)}. Semua barang di nota kembali ke stok.`}
+    onDismiss={onDismiss} allowClose={() => !command.pending}
+    footer={<>
+      <Button variant="ghost" disabled={command.pending} onClick={onDismiss}>Kembali</Button>
+      <Button disabled={command.pending} onClick={send}>{command.pending ? 'Menyimpan…' : 'Batalkan Nota'}</Button>
+    </>}>
+    <FormField label="Alasan" required>{(props) => <Input {...props} value={note} maxLength={500} disabled={command.pending}
+      onChange={(event) => { setKey(crypto.randomUUID()); setError(''); setNote(event.target.value) }} />}</FormField>
     {error && <p role="alert" className="field-error mt-3 wrap-anywhere">{error}</p>}
   </DialogShell>
 }
@@ -222,11 +255,11 @@ function SalePayment({ api, sale, onSaved }: { api: CashierApi; sale: CounterSal
 
 export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: CashierApi; id: string; onBack: () => void; onChanged: () => void }) {
   const [revision, setRevision] = useState(0)
-  const [dialog, setDialog] = useState<'decide' | null>(null)
+  const [dialog, setDialog] = useState<'decide' | 'cancel' | null>(null)
   const [notice, setNotice] = useState('')
   const read = useCallback((signal: AbortSignal) => api.getSale(id, signal), [api, id])
   const { result, retry } = useRead(read, 0, revision)
-  const back = <Button variant="text" onClick={onBack}>← Kembali ke daftar nota</Button>
+  const back = <Button variant="text" className="page-back-link" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Kembali ke daftar nota</Button>
   if (result.status === 'idle' || result.status === 'loading') return <>{back}<LoadingState label="Memuat nota…" /></>
   if (result.status === 'error') return <>{back}<ErrorState title="Nota gagal dimuat" description={result.description} onRetry={retry} /></>
   const sale = result.data
@@ -244,8 +277,34 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
       <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
       {sale.status === 'paid' && <div className="checkout-docs"><PrintButton label="Cetak Nota" build={() => saleDocument(sale)} /></div>}
     </Card>
-    {notice && <p role="status" className="cashier-alert wrap-anywhere">{notice}</p>}
+    {notice && <p role="status" className="notice">{notice}</p>}
     <div className={sideNeeded ? 'checkout' : 'grid min-w-0 gap-4'}>
+      <Card className="checkout-main grid min-w-0 gap-3 p-4 sm:p-5">
+      <ul className="cashier-payments" aria-label="Barang di nota">
+        {sale.lines.map((line) => <li key={line.line_no}>
+          <span className="min-w-0 wrap-anywhere">{line.label}
+            <span className="field-hint block">{line.sku} · {quantityText(line.qty, line.unit)} × {money(line.price)}
+              {sale.status === 'pending' && ` · stok ${quantityText(line.stock, line.unit)}`}</span>
+            {toCents(line.discount) > 0n && <span className="field-hint qs-line-discount block">Diskon item − {money(line.discount)}</span>}</span>
+          <span className="text-end font-semibold">{money(line.amount)}</span>
+        </li>)}
+      </ul>
+      <BillTotals subtotal={toCents(sale.subtotal)} lineDiscount={toCents(sale.line_discount_amount)} orderDiscount={toCents(sale.order_discount_amount)}
+        orderLabel={sale.discount_type === 'percent' && sale.discount_value ? ` ${Number(sale.discount_value).toLocaleString('id-ID')}%` : ''} />
+      <dl className="cashier-meta">
+        <div><dt>Dibuat</dt><dd>{formatWorkshopTimestamp(sale.created_at)}{sale.created_by && ` · ${sale.created_by}`}</dd></div>
+        {sale.note && <div><dt>Catatan</dt><dd>{sale.note}</dd></div>}
+        {sale.decided_at && <div><dt>{sale.status === 'rejected' ? 'Ditolak' : 'Disetujui'}</dt>
+          <dd>{formatWorkshopTimestamp(sale.decided_at)}{sale.decided_by && ` · ${sale.decided_by}`}{sale.decision_note && ` · ${sale.decision_note}`}</dd></div>}
+        {sale.cancelled_at && <div><dt>Dibatalkan</dt>
+          <dd>{formatWorkshopTimestamp(sale.cancelled_at)}{sale.cancelled_by && ` · ${sale.cancelled_by}`}{sale.cancel_note && ` · ${sale.cancel_note}`}</dd></div>}
+        {sale.paid_at && sale.payment_method && <div><dt>Dibayar</dt>
+          <dd>{formatWorkshopTimestamp(sale.paid_at)} · {methodLabel(sale.payment_method)}{sale.payment_reference && ` · ${sale.payment_reference}`}
+            {sale.cash_tendered && ` · diterima ${money(sale.cash_tendered)}`}{sale.change && ` · kembalian ${money(sale.change)}`}</dd></div>}
+      </dl>
+      {sale.status === 'pending' && !sale.can_decide && <p className="field-hint">Menunggu persetujuan Owner.</p>}
+      {sale.status === 'approved' && sale.can_decide && <Button variant="light" onClick={() => { setNotice(''); setDialog('cancel') }}>Batalkan Nota</Button>}
+      </Card>
       {sideNeeded && <aside className="checkout-side">
         {sale.status === 'approved' && <SalePayment api={api} sale={sale} onSaved={saved} />}
         {sale.status === 'pending' && sale.can_decide && <section className="checkout-panel" aria-label="Keputusan Owner">
@@ -259,35 +318,8 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
             {sale.cash_tendered && ` · diterima ${money(sale.cash_tendered)}`}{sale.change && ` · kembalian ${money(sale.change)}`}</p>}
         </section>}
       </aside>}
-      <Card className="checkout-main grid min-w-0 gap-3 p-4">
-      <ul className="cashier-payments" aria-label="Barang di nota">
-        {sale.lines.map((line) => <li key={line.line_no}>
-          <span className="min-w-0 wrap-anywhere">{line.label}
-            <span className="field-hint block">{line.sku} · {quantityText(line.qty, line.unit)} × {money(line.price)}
-              {sale.status === 'pending' && ` · stok ${quantityText(line.stock, line.unit)}`}</span>
-            {toCents(line.discount) > 0n && <span className="field-hint qs-line-discount block">Diskon item − {money(line.discount)}</span>}</span>
-          <span className="text-end font-semibold">{money(line.amount)}</span>
-        </li>)}
-      </ul>
-      <dl className="qs-totals">
-        {sale.grand_total !== sale.subtotal && <div><dt>Subtotal</dt><dd>{money(sale.subtotal)}</dd></div>}
-        {toCents(sale.line_discount_amount) > 0n && <div><dt>Diskon item</dt><dd>− {money(sale.line_discount_amount)}</dd></div>}
-        {toCents(sale.order_discount_amount) > 0n && <div><dt>Diskon{sale.discount_type === 'percent' && sale.discount_value ? ` ${Number(sale.discount_value).toLocaleString('id-ID')}%` : ''}</dt>
-          <dd>− {money(sale.order_discount_amount)}</dd></div>}
-        <div className="qs-grand"><dt>Total</dt><dd>{money(sale.grand_total)}</dd></div>
-      </dl>
-      <dl className="cashier-meta">
-        <div><dt>Dibuat</dt><dd>{formatWorkshopTimestamp(sale.created_at)}{sale.created_by && ` · ${sale.created_by}`}</dd></div>
-        {sale.note && <div><dt>Catatan</dt><dd>{sale.note}</dd></div>}
-        {sale.decided_at && <div><dt>{sale.status === 'rejected' ? 'Ditolak' : 'Disetujui'}</dt>
-          <dd>{formatWorkshopTimestamp(sale.decided_at)}{sale.decided_by && ` · ${sale.decided_by}`}{sale.decision_note && ` · ${sale.decision_note}`}</dd></div>}
-        {sale.paid_at && sale.payment_method && <div><dt>Dibayar</dt>
-          <dd>{formatWorkshopTimestamp(sale.paid_at)} · {methodLabel(sale.payment_method)}{sale.payment_reference && ` · ${sale.payment_reference}`}
-            {sale.cash_tendered && ` · diterima ${money(sale.cash_tendered)}`}{sale.change && ` · kembalian ${money(sale.change)}`}</dd></div>}
-      </dl>
-      {sale.status === 'pending' && !sale.can_decide && <p className="field-hint">Menunggu persetujuan Owner.</p>}
-      </Card>
     </div>
     {dialog === 'decide' && <DecideDialog api={api} sale={sale} onDismiss={() => setDialog(null)} onSaved={saved} />}
+    {dialog === 'cancel' && <CancelDialog api={api} sale={sale} onDismiss={() => setDialog(null)} onSaved={saved} />}
   </div>
 }

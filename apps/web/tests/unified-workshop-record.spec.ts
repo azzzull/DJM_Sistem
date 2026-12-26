@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { accounts, login, openSection, stubSupabase } from './supabase-mock'
 
 const id = (n: number) => `02700000-0000-4000-a000-${String(n).padStart(12, '0')}`
@@ -8,11 +9,18 @@ const mechanics = ['Andi', 'Budi'].map((name, index) => ({
   id: id(51 + index), name, active: true,
   phone: index === 0 ? '081200000001' : null, specialization: index === 0 ? 'Suspensi' : null,
 }))
+const services = ['Ganti long tie rod kanan', 'Ganti bushing stabilizer kiri', 'Ganti shock absorber belakang'].map((name, index) => ({
+  id: id(20 + index), code: `JAS-${index}`, name, category: 'Kaki-kaki', active: true, general_tariff: '350000.00', model_count: 0,
+}))
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAANSURBVBhXY/jPwPAfAAUAAf+mXJtdAAAAAElFTkSuQmCC', 'base64')
 
-test.skip(process.env.VITE_DJM_PKB_API !== 'true' || process.env.VITE_DJM_SERVICE_JOBS_API !== 'true' ||
-  process.env.VITE_DJM_MECHANIC_API !== 'true' || process.env.VITE_DJM_WORKSHOP_RECORD_API !== 'true',
-'Memakai form gabungan dengan kontrak 027.')
+async function recommend(page: Page, form: Locator, number: number, service: string, finding: string) {
+  const group = form.getByRole('group', { name: new RegExp(`Rekomendasi ${number}`) })
+  await group.getByRole('button', { name: 'Jenis pekerjaan' }).click()
+  await group.getByRole('combobox', { name: `Cari jenis pekerjaan ${number}` }).fill(service)
+  await page.getByRole('option', { name: service, exact: true }).click()
+  await group.getByLabel(/^(Deskripsi kerusakan|Catatan permintaan)/).fill(finding)
+}
 
 test('satu form menyimpan temuan, mekanik, rekomendasi berurutan dan foto serta memuat ulang tanpa duplikasi', async ({ page, context }) => {
   type Entry = { id: string; source: unknown; occurred_at: string; findings: unknown; suspected_components: unknown;
@@ -29,6 +37,7 @@ test('satu form menyimpan temuan, mekanik, rekomendasi berurutan dan foto serta 
   const writes: Record<string, unknown>[] = []
   const photoReads: string[] = []
   await stubSupabase(context, {
+    servicePricelist: () => ({ status: 200, json: services }),
     mechanics: () => ({ status: 200, json: { total: mechanics.length, items: mechanics.map(({ id, name, phone, specialization }) => ({
       mechanic_id: id, name, phone, specialization, is_active: true, row_version: 1,
     })) } }),
@@ -59,14 +68,14 @@ test('satu form menyimpan temuan, mekanik, rekomendasi berurutan dan foto serta 
         photoReads.push(photoId)
         return { status: 200, json: { ...base, photo_id: photoId, jpeg: photos.get(photoId) } }
       }
-      expect(rpc).toBe('djm_save_workshop_record')
+      if (rpc !== 'djm_save_workshop_record_plan') throw new Error(`RPC tidak diharapkan: ${rpc}`)
       writes.push(args)
       const prior = saved.get(args.p_request_key)
       if (prior) return { status: 200, json: prior }
       const actual = args.p_source === 'inspection'
       const entryId = id(60 + records.length)
-      const items = (args.p_items as string[]).map((description, index) => ({
-        id: id(80 + records.length * 10 + index), description, needs_estimate: true as const,
+      const items = (args.p_groups as { service_id: string }[]).map((group, index) => ({
+        id: id(80 + records.length * 10 + index), description: services.find((entry) => entry.id === group.service_id)!.name, needs_estimate: true as const,
       }))
       const evidence = (args.p_photos as string[]).map((jpeg, index) => {
         const photoId = id(70 + index)
@@ -74,8 +83,8 @@ test('satu form menyimpan temuan, mekanik, rekomendasi berurutan dan foto serta 
         photos.set(photoId, jpeg)
         return photoId
       })
-      records.unshift({ id: entryId, source: args.p_source, occurred_at: timestamp, findings: args.p_findings,
-        suspected_components: args.p_suspected_components, actor_name: 'Admin Uji', mechanics: actual ? mechanics : [],
+      records.unshift({ id: entryId, source: args.p_source, occurred_at: timestamp, findings: args.p_summary,
+        suspected_components: null, actor_name: 'Admin Uji', mechanics: actual ? mechanics : [],
         mechanic_name: null, items, photos: evidence })
       const ack = { ...base, record_id: entryId, job_ids: items.map((item) => item.id) }
       saved.set(args.p_request_key, ack)
@@ -108,20 +117,16 @@ test('satu form menyimpan temuan, mekanik, rekomendasi berurutan dan foto serta 
   await expect(action).toHaveCount(1)
   await expect(page.getByRole('button', { name: /Lakukan Pengecekan|Tambah Rekomendasi/ })).toHaveCount(0)
   await action.click()
-  const form = page.getByRole('dialog', { name: 'Catat Pengecekan' })
-  const findings = form.getByLabel('Temuan pengecekan')
+  const form = page.getByRole('dialog', { name: /^Catat (Pengecekan|Permintaan Pelanggan)$/ })
+  const findings = form.getByLabel('Kondisi umum / keluhan')
   const photoInput = form.getByLabel('Bukti foto')
   await expect(form.getByRole('radio', { name: 'Hasil pengecekan' })).toHaveCSS('cursor', 'pointer')
   await expect(form.locator('label').filter({ has: page.getByRole('radio', { name: 'Permintaan langsung pelanggan' }) }))
     .toHaveCSS('cursor', 'pointer')
   await findings.fill('Roda depan kanan longgar ketika digoyang.')
-  await form.getByLabel('Dugaan komponen bermasalah').fill('Long tie rod berpotensi aus karena ada kelonggaran.')
-  await form.getByRole('textbox', { name: /^Item 1\b/ }).fill('Ganti long tie rod kanan')
-  await form.getByRole('button', { name: 'Tambah Item' }).click()
-  await form.getByRole('textbox', { name: /^Item 2\b/ }).fill('Ganti bushing')
-  await form.getByRole('textbox', { name: /^Item 2\b/ }).fill('Ganti bushing stabilizer kiri')
-  await form.getByRole('button', { name: 'Tambah Item' }).click()
-  await form.getByRole('button', { name: 'Hapus item 3' }).click()
+  await recommend(page, form, 1, services[0]!.name, 'Tie rod longgar.')
+  await form.getByRole('button', { name: 'Tambah Rekomendasi' }).click()
+  await recommend(page, form, 2, services[1]!.name, 'Bushing sobek.')
   await form.getByRole('checkbox', { name: 'Andi' }).check()
   await form.getByRole('checkbox', { name: 'Budi' }).check()
   await photoInput.setInputFiles({
@@ -136,7 +141,7 @@ test('satu form menyimpan temuan, mekanik, rekomendasi berurutan dan foto serta 
   await photoInput.dispatchEvent('cancel', { bubbles: true, cancelable: false })
   await expect(form).toBeVisible()
   await expect(findings).toHaveValue('Roda depan kanan longgar ketika digoyang.')
-  await expect(form.getByRole('textbox', { name: /^Item 2\b/ })).toHaveValue('Ganti bushing stabilizer kiri')
+  await expect(form.getByRole('group', { name: /Rekomendasi 2/ }).getByLabel('Deskripsi kerusakan')).toHaveValue('Bushing sobek.')
   await expect(form.getByRole('checkbox', { name: 'Andi' })).toBeChecked()
   await expect(form.getByRole('list', { name: 'Foto terpilih' }).getByRole('listitem')).toHaveCount(2)
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
@@ -151,13 +156,12 @@ test('satu form menyimpan temuan, mekanik, rekomendasi berurutan dan foto serta 
   expect(writes[0]).toEqual(writes[1])
   expect(writes[0]).toMatchObject({ p_source: 'inspection',
     p_mechanic_ids: mechanics.map((mechanic) => mechanic.id),
-    p_items: ['Ganti long tie rod kanan', 'Ganti bushing stabilizer kiri'] })
+    p_groups: [{ service_id: services[0]!.id, finding: 'Tie rod longgar.' }, { service_id: services[1]!.id, finding: 'Bushing sobek.' }] })
   expect(records).toHaveLength(2)
   await openSection(notes)
   await expect(notes.getByText('Mekanik pemeriksa Andi, Budi')).toBeVisible()
   await expect(notes.getByText(/Admin Uji/).first()).toBeVisible()
   await expect(jobs.getByText('Menunggu pelanggan')).toHaveCount(2)
-  await expect(jobs.getByText('Menunggu persetujuan pelanggan.')).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Mulai Pengerjaan' })).toHaveCount(0)
   await page.reload()
   await openSection(notes)
@@ -186,17 +190,16 @@ test('satu form menyimpan temuan, mekanik, rekomendasi berurutan dan foto serta 
   await next.getByText('Lainnya', { exact: true }).click()
   await next.getByRole('button', { name: 'Catat Pengecekan atau Permintaan' }).click()
   await form.getByRole('radio', { name: 'Permintaan langsung pelanggan' }).check()
-  await expect(form.getByLabel('Temuan pengecekan')).toHaveCount(0)
   await expect(form.getByLabel('Bukti foto')).toHaveCount(0)
   await expect(form.getByRole('checkbox')).toHaveCount(0)
-  await form.getByRole('textbox', { name: /^Item 1\b/ }).fill('Ganti shock absorber belakang')
-  await form.getByRole('button', { name: 'Simpan Hasil Pengecekan' }).click()
+  await recommend(page, form, 1, services[2]!.name, 'Permintaan pelanggan.')
+  await form.getByRole('button', { name: 'Simpan Permintaan' }).click()
   await expect(async () => {
     await openSection(notes)
     await expect(notes.getByText('Ganti shock absorber belakang', { exact: true })).toBeVisible({ timeout: 1000 })
   }).toPass()
   expect(writes[2]).toMatchObject({ p_source: 'direct_request', p_inspection_id: null, p_inspection_version: null,
-    p_findings: null, p_suspected_components: null, p_mechanic_ids: [], p_items: ['Ganti shock absorber belakang'], p_photos: [] })
+    p_mechanic_ids: [], p_groups: [{ service_id: services[2]!.id }], p_photos: [] })
   await expect(notes.getByRole('heading', { name: 'Permintaan langsung pelanggan' })).toBeVisible()
   await expect(preview.getByRole('listitem')).toHaveCount(2)
   await expect(page.getByRole('button', { name: /Lakukan Pengecekan|Tambah Rekomendasi/ })).toHaveCount(0)

@@ -2,16 +2,17 @@
 
   .module-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 0.75rem;
   }
 
   .module-grid > li { min-inline-size: 0; }
-  .module-card { display: grid; min-block-size: 100%; gap: 0.45rem; padding: 1.25rem; align-content: start; }
-  .module-card h2 { font-size: 1rem; font-weight: 750; }
+  .module-card { display: grid; min-block-size: 100%; gap: 0.375rem; padding: 1.25rem; align-content: start; }
+  .module-card--row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.875rem; padding: 1rem; }
+  .module-card h2 { font-size: 1rem; font-weight: 700; }
   .module-card-top { display: flex; align-items: center; gap: 0.5rem; margin-block-end: 0.45rem; }
   .module-card-top .status-badge, .module-arrow { margin-inline-start: auto; }
-  .module-arrow { flex: none; color: var(--color-action); }
+  .module-arrow { flex: none; color: var(--color-muted); }
   .product-card { gap: 0.35rem; }
   .product-card-stats {
     display: grid;
@@ -22,7 +23,7 @@
     border-block-start: 1px solid var(--color-line);
   }
   .product-card-stats dt { color: var(--color-muted); font-size: 0.75rem; }
-  .product-card-stats dd { font-weight: 650; overflow-wrap: anywhere; }
+  .product-card-stats dd { font-weight: 600; overflow-wrap: anywhere; }
   .product-card-price { grid-column: 1 / -1; }
   .product-card-brands { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; color: var(--color-muted); font-size: 0.8125rem; }
   .variant-cell { display: grid; gap: 0.15rem; min-inline-size: 0; }
@@ -39,18 +40,18 @@
     place-items: center;
     inline-size: 1.5rem;
     block-size: 1.5rem;
-    border: 1px solid #e0bb60;
+    border: 1px solid var(--color-warning-line);
     border-radius: 50%;
-    background: #fff1bd;
-    color: #704608;
+    background: var(--color-warning-surface);
+    color: var(--color-warning-ink);
     font-size: 0.875rem;
-    font-weight: 750;
+    font-weight: 700;
   }
   .sparepart-group-warning > .button:is(:hover, :active):not(:disabled) {
     background: transparent;
     box-shadow: none;
   }
-  .sparepart-group-warning > .button:hover .sparepart-stock-marker { background: #ffe69a; }
+  .sparepart-group-warning > .button:hover .sparepart-stock-marker { background: var(--color-warning-line); }
   .sparepart-stock-tooltip {
     position: absolute;
     inset-block-start: 100%;
@@ -59,25 +60,15 @@
     max-inline-size: 12rem;
     padding: 0.375rem 0.625rem;
     border: 1px solid var(--color-line);
-    border-radius: 0.5rem;
+    border-radius: var(--radius-control);
     background: var(--color-surface);
     color: var(--color-ink);
-    box-shadow: var(--shadow-card);
+    box-shadow: var(--shadow-pop);
     font-size: 0.75rem;
   }
-  .management-icon {
-    display: grid;
-    place-items: center;
-    flex: none;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    border-radius: 0.75rem;
-    background: var(--color-red-surface);
-    color: var(--color-action);
-  }
-  .module-card:not(a) .management-icon { color: var(--color-muted); background: var(--color-canvas); }
+  .management-icon { display: grid; place-items: center; flex: none; inline-size: 1.5rem; color: var(--color-muted); }
   @media (hover: hover) {
-    a.module-card:hover { border-color: var(--color-brand); background: #fffbfb; }
+    a.module-card:hover { border-color: var(--color-control); background: var(--color-canvas); }
   }
   @media (prefers-reduced-motion: no-preference) {
     a.module-card { transition: border-color 150ms ease-out, background-color 150ms ease-out; }
@@ -102,11 +93,10 @@
   .management-stats {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
     margin-block-end: 1rem;
   }
-  .management-stat { display: grid; gap: 0.125rem; padding: 0.5rem 0.625rem; }
-  .management-stat dd { font-size: clamp(1rem, 2vw, 1.375rem); line-height: 1.2; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .management-stat { display: grid; gap: 0.125rem; padding: 0.75rem 1rem; }
+  .management-stat dd { font-size: clamp(1rem, 2vw, 1.375rem); line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; }
   .management-stat dt { font-size: 0.75rem; color: var(--color-muted); }
 
   .responsive-data { container: data / inline-size; }
@@ -115,7 +105,7 @@
   .management-table :is(th, td) { padding: 0.8rem 1rem; text-align: start; }
   .management-table thead { background: var(--color-canvas); color: var(--color-muted); font-size: 0.75rem; }
   .management-table > tbody > tr { position: relative; border-block-end: 1px solid var(--color-line); }
-  .management-table > tbody > tr:hover, .management-table > tbody > tr:focus-within { background: #fffbfb; }
+  .management-table > tbody > tr:hover, .management-table > tbody > tr:focus-within { background: var(--color-canvas); }
   .management-table tbody th { font-weight: 700; }
   .management-row-link { color: var(--color-action); font-weight: 700; white-space: nowrap; }
   :is(.management-row-link, .management-row-trigger)::after { position: absolute; inset: 0; content: ''; }
@@ -131,17 +121,22 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.75rem;
-    background: var(--color-canvas);
+    background: var(--color-surface);
     border: 1px solid var(--color-line);
-    border-radius: 0.75rem;
+    border-radius: var(--radius-control);
   }
+  .management-list { gap: 0; padding: 0; }
+  .card :is(ul, ol):has(> li > .management-list-card) { gap: 0; padding: 0; }
+  :is(.card, .management-list) .management-list-card { padding-inline: 1rem; border-width: 0 0 1px; border-radius: 0; }
+  :is(.card, .management-list) li:last-child > .management-list-card { border-block-end-width: 0; }
+  .management-list-card:focus-visible { outline-offset: -2px; }
   .management-list-card:focus-visible { border-color: var(--color-action); }
   @media (hover: hover) {
-    :is(a.management-list-card, .management-list-card:has(.management-row-trigger)):hover { border-color: var(--color-action); }
+    :is(a.management-list-card, .management-list-card:has(.management-row-trigger)):hover { background: var(--color-canvas); }
   }
   .management-list-card strong { display: block; }
   .management-list-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin-block-start: 0.3rem; }
-  .management-list-card > svg { color: var(--color-action); }
+  .management-list-card > svg { color: var(--color-muted); }
   .management-list-compact { align-items: start; gap: 0.25rem 0.5rem; padding: 0.5rem 0.625rem; }
   .management-list-compact > .status-badge { justify-self: end; }
   /* Kartu PKB: nomor dan pelanggan memakai lebar penuh, status di bawahnya agar label panjang tidak memeras teks. */
@@ -163,7 +158,7 @@
     gap: 0.375rem;
     margin: 0.25rem 0 0.5rem;
     padding: 0.5rem;
-    border-inline-start: 2px solid var(--color-action);
+    border-radius: var(--radius-control);
     background: var(--color-canvas);
   }
   .management-table .catalog-model-panel { margin: 0.25rem 0.75rem 0.5rem; }
@@ -186,14 +181,15 @@
   .management-page-buttons { display: flex; align-items: center; gap: 0.75rem; font-weight: 700; }
   .management-page-buttons .button { inline-size: 2.75rem; min-block-size: 2.75rem; }
 
-  .management-section-body { padding: 1rem 1.3125rem 1.25rem; }
+  .management-section-body { padding: 1rem 1.25rem 1.25rem; }
+  @media (max-width: 700px) { .management-section-body { padding: 0.75rem 1rem 1rem; } }
   .management-details {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 0.85rem 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 1rem 1.25rem;
   }
   .management-details dt { color: var(--color-muted); font-size: 0.75rem; }
-  .management-details dd { margin-block-start: 0.2rem; white-space: pre-wrap; }
+  .management-details dd { margin-block-start: 0.125rem; white-space: pre-wrap; }
   .management-detail-note { grid-column: 1 / -1; }
   .management-vehicle { display: flex; align-items: center; gap: 0.75rem; padding-block: 0.75rem; }
   .management-vehicle + .management-vehicle { border-block-start: 1px solid var(--color-line); }

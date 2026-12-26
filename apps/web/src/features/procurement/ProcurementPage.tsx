@@ -11,10 +11,8 @@ import { Button, ButtonLink, Card, StatusBadge } from '../../shared/ui/primitive
 import { useCurrentStaff } from '../auth/AuthProvider'
 import { InventoryFields } from '../inventory-master/InventoryUi'
 import { useRead } from '../pkb/useRead'
-import { sparepartVariantEnabled } from '../inventory-master/sparepartVariant'
 import { procurementVariantText } from './ProcurementPartPicker'
 import { readProcurementPrefill } from './procurementPrefill'
-import { workshopPartsEnabled } from '../inventory-master/workshopParts'
 import { DecisionForm, PurchaseForm, ReceivingForm, RequestForm, showMoney, showQty } from './ProcurementForms'
 import { evidenceExtensions, procurementError, procurementStatuses, useProcurement } from './procurementApi'
 import type { Procurement, ProcurementApi, ProcurementStatus } from './procurementApi'
@@ -93,7 +91,7 @@ function EvidenceDownload({ item, api }: { item: NonNullable<Procurement['purcha
   }
 
   return <>
-    <Button variant="ghost" disabled={busy} onClick={() => void download()}>{busy ? 'Menyiapkan lampiran…' : 'Unduh bukti pembelian'}</Button>
+    <Button variant="ghost" className="mt-4" disabled={busy} onClick={() => void download()}>{busy ? 'Menyiapkan lampiran…' : 'Unduh bukti pembelian'}</Button>
     {error && <p className="field-error" role="alert">{error}</p>}
   </>
 }
@@ -111,8 +109,9 @@ function RequestDetails({ item }: { item: Procurement }) {
       ['Catatan pengajuan', item.note],
       ['Perkiraan pembelian', item.estimated !== null ? showMoney(item.estimated) : null],
       ['Batas anggaran', item.budget !== null ? showMoney(item.budget) : null],
-      ['Petugas pembelian', item.buyer],
-      ['Petugas penerimaan', item.receiver],
+      // Penugasan petugas dihapus dari alur (054); hanya pengadaan lama yang memilikinya.
+      ...(item.buyer ? [['Petugas pembelian', item.buyer] as [string, string]] : []),
+      ...(item.receiver ? [['Petugas penerimaan', item.receiver] as [string, string]] : []),
       ['Diputuskan oleh', item.decided_by],
       ['Waktu keputusan', item.decided_at && date(item.decided_at)],
       [item.decision === 'rejected' ? 'Alasan penolakan' : 'Catatan keputusan', item.decision_note],
@@ -122,10 +121,10 @@ function RequestDetails({ item }: { item: Procurement }) {
 
 function Items({ item }: { item: Procurement }) {
   return <DetailSection title={item.purchase ? 'Barang dan sisa penerimaan' : 'Sparepart yang diajukan'}>
-    <ul className="grid min-w-0 gap-3" aria-label="Barang pengadaan" role="list">
-      {item.items.map((line) => <li key={line.id} className="min-w-0 rounded-lg border border-line p-3 wrap-anywhere">
+    <ul className="divided-list" aria-label="Barang pengadaan" role="list">
+      {item.items.map((line) => <li key={line.id} className="min-w-0 wrap-anywhere">
         <Link to={sparepartMasterPath + '/' + line.sparepart_id} className={detailLinkClass}>{line.name}</Link>
-        <p className="subheading mb-2">{sparepartVariantEnabled ? procurementVariantText(line) : line.sku}</p>
+        <p className="subheading mb-2">{procurementVariantText(line)}</p>
         <InventoryFields values={[
           ['Diajukan', showQty(line.requested, line.unit)],
           ...(item.purchase ? [
@@ -145,14 +144,14 @@ function Items({ item }: { item: Procurement }) {
 function ReceiptHistory({ item }: { item: Procurement }) {
   return <DetailSection title="Riwayat penerimaan">
     {!item.receipts.length ? <EmptyState title="Belum ada penerimaan barang" /> :
-      <ul className="grid min-w-0 gap-3" role="list">
-        {item.receipts.map((receipt) => <li key={receipt.id} className="min-w-0 rounded-lg border border-line p-3 wrap-anywhere">
+      <ul className="divided-list" role="list">
+        {item.receipts.map((receipt) => <li key={receipt.id} className="min-w-0 wrap-anywhere">
           <h3 className="font-semibold">{receipt.number}</h3>
           <p className="subheading">{date(receipt.at)} · {receipt.receiver}</p>
           <ul className="my-2 grid gap-1" role="list">
             {receipt.items.map((row) => <li key={row.id}>
               <Link className={detailLinkClass} to={'/stok/' + row.sparepart_id}>{row.name}</Link>
-              {sparepartVariantEnabled && <div className="subheading">{procurementVariantText(row)}</div>}
+              <div className="subheading">{procurementVariantText(row)}</div>
               {' · ' + showQty(row.qty, row.unit) + ' · Rak ' + (row.rack ?? 'Belum ditetapkan')}
             </li>)}
           </ul>
@@ -167,7 +166,7 @@ function RequestDetail({ item, api, notice, onSaved }: { item: Procurement; api:
   return <>
     <DetailHeader title="Detail Pengadaan" description={item.number} backTo={procurementPath} backLabel="Kembali ke Pengadaan"
       action={<Badge status={item.status} />} />
-    {notice && <Card className="p-3" role="status">{notice}</Card>}
+    {notice && <p className="notice" role="status">{notice}</p>}
     <div className="grid min-w-0 gap-4">
       {(item.can_buy || item.can_receive || item.can_revise) && <div className="flex flex-wrap gap-2">
         {item.can_buy && <ButtonLink to={link(item.id, '/pembelian')}>Catat pembelian</ButtonLink>}
@@ -192,15 +191,15 @@ function RequestDetail({ item, api, notice, onSaved }: { item: Procurement; api:
         <ReceiptHistory item={item} />
       </>}
       {item.versions.length > 0 && <DetailSection title="Riwayat versi pengajuan">
-        <ul className="grid gap-3" role="list">
-          {item.versions.map((version) => <li key={version.version} className="rounded-lg border border-line p-3 wrap-anywhere">
+        <ul className="divided-list" role="list">
+          {item.versions.map((version) => <li key={version.version} className="min-w-0 wrap-anywhere">
             <div className="mb-2 flex flex-wrap items-center gap-2"><strong>Versi {version.version}</strong><Badge status={version.decision} /></div>
             <InventoryFields values={[
               ['Diajukan', <>{version.submitted_by} · {date(version.submitted_at)}</>],
               ['Keputusan', version.decided_at && <>{version.decided_by} · {date(version.decided_at)}</>],
               ['Catatan keputusan', version.decision_note],
               ['Anggaran disetujui', version.budget !== null ? showMoney(version.budget) : null],
-              ['Sparepart', version.items.map((line) => [line.name, sparepartVariantEnabled && procurementVariantText(line),
+              ['Sparepart', version.items.map((line) => [line.name, procurementVariantText(line),
                 showQty(line.qty, line.unit)].filter(Boolean).join(' · ')).join(', ')],
             ]} />
           </li>)}
@@ -245,7 +244,7 @@ export default function ProcurementPage({ id, mode }: { id?: string; mode?: 'bar
   const ownerId = staff?.role === 'owner' ? staff.user_id : null
   if (id) return <DetailRoute api={api} id={id} mode={mode === 'baru' ? 'detail' : mode ?? 'detail'} ownerId={ownerId} />
   if (mode === 'baru') {
-    const prefill = workshopPartsEnabled ? readProcurementPrefill(search) : null
+    const prefill = readProcurementPrefill(search)
     return <>
       <DetailHeader title={prefill?.direct && prefill.pkb ? 'Pembelian Langsung' : 'Permintaan Pembelian'}
         backTo={procurementPath} backLabel="Kembali ke Pengadaan" />
@@ -254,4 +253,3 @@ export default function ProcurementPage({ id, mode }: { id?: string; mode?: 'bar
   }
   return <Directory api={api} />
 }
-

@@ -2,13 +2,13 @@
 
 1. Baca blueprint, kontrak RPC, dan status fitur terkait. Implementasikan satu perubahan sesuai lingkup. Tetapkan rute berubah, peran yang perlu diverifikasi, dan aksi baca-saja untuk smoke browser.
 2. Jalankan lint, typecheck, dan tes terarah yang relevan. Jika service worker berubah, jalankan uji upgrade dengan dua build pada origin yang sama. Gunakan artefak produksi sebelumnya untuk menguji perpindahan bila tersedia.
-3. Validasi target dan flag melalui `apps/web/release/target.ts`. Build Cloudflare Workers yang menargetkan Supabase produksi mengambil flag dari profil repo. Di luar Workers Builds, Vite menolak flag wajib yang hilang atau berbeda untuk target produksi, termasuk saat `npm run dev`. Ubah ekspektasi flag setelah kontrak fitur terverifikasi pada target. Simpan kredensial di konfigurasi lokal privat. `release.json` memuat ID build, lingkungan, dan nilai flag publik.
+3. Target rilis ada di `apps/web/release/target.ts`. Build `--mode release` ditolak bila bukan origin Supabase produksi atau publishable key tidak ada. Tidak ada flag fitur: semua fitur selalu aktif, jadi terapkan migration yang dibutuhkan sebelum merilis frontend. `release.json` memuat ID build dan lingkungan.
 4. Dari `apps/web`, jalankan `npm run release:build` dan dry-run Wrangler. Gunakan artefak **yang sama** untuk deploy. Jika rilis menyertakan SQL atau izin, selesaikan persetujuan, checksum, pencocokan ledger, backup/restore, rehearsal, dry-run migration dan postflight sesuai [status migrasi](../supabase/MIGRATION_STATUS.md). Rilis frontend setelah gerbang yang berlaku lulus.
 5. Jalankan smoke produksi pada rute berubah. Catat versi Worker, waktu, ID build, hasil online/offline, dan hasil per role di [status pengembangan](DEVELOPMENT_STATUS.md). Tanpa sesi atau jika otorisasi browser gagal, laporkan UI role **UNVERIFIED**. Setelah UAT pengguna lulus, bekukan scope.
 
 ## Perintah frontend
 
-Untuk Git build di Cloudflare, gunakan root `apps/web` dan `npm run build`. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` di **Settings → Build → Build variables and secrets**. Dengan `WORKERS_CI=1`, build produksi membaca flag publik dari `release/target.ts` dan tetap memvalidasi target serta publishable key.
+Untuk Git build di Cloudflare, gunakan root `apps/web` dan `npm run build`. Isi `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` di **Settings → Build → Build variables and secrets**. Build untuk origin produksi gagal bila publishable key tidak ada.
 
 ```powershell
 npm run release:build

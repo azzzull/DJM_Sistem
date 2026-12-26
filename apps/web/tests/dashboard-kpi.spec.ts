@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
 test.describe('KPI PKB dari Supabase', () => {
-  test.skip(process.env.VITE_DJM_PKB_API !== 'true' || process.env.VITE_DJM_DASHBOARD_KPI_API !== 'true',
-    'Aktifkan API PKB dan KPI pada build pengujian.')
 
   test('Admin melihat gagal muat, nol yang valid, dan angka terbaru saat kembali dari Servis', async ({ page, context }) => {
     let kpis = { role: 'admin', checked_in_today: 0, in_progress: 0, awaiting_customer_approval: 0 }
@@ -38,6 +36,8 @@ test.describe('KPI PKB dari Supabase', () => {
     await expect(checkIn.locator('.metric-value')).toHaveText('0')
     await expect(checkIn.getByText('Belum ada hari ini · WIB')).toBeVisible()
     await page.getByRole('link', { name: 'Buka Servis', exact: true }).click()
+    // URL berubah sebelum halaman lazy tampil; tunggu Beranda benar-benar dilepas agar kembali memuat ulang angka.
+    await expect(checkIn).toHaveCount(0)
     await expect(page).toHaveURL('/servis')
     kpis = { ...kpis, checked_in_today: 3, in_progress: 2, awaiting_customer_approval: 1 }
     await page.goBack()
@@ -47,7 +47,7 @@ test.describe('KPI PKB dari Supabase', () => {
     await expect(page.locator('.metric').filter({ hasText: 'Stok menipis' }).locator('.metric-value')).toHaveText('—')
   })
 
-  test('Owner menerima PKB aktif dan omzet tetap tanpa angka', async ({ page, context }) => {
+  test('Owner menerima PKB aktif dan omzet tanpa angka saat ringkasan gagal', async ({ page, context }) => {
     await stubSupabase(context, {
       pkb(rpc, args, account) {
         expect(rpc).toBe('djm_get_dashboard_pkb_kpis')
@@ -58,14 +58,14 @@ test.describe('KPI PKB dari Supabase', () => {
     })
     await login(page, accounts.owner)
     await expect(page.locator('.metric').filter({ hasText: 'Servis aktif' }).locator('.metric-value')).toHaveText('8')
-    await expect(page.locator('.metric').filter({ hasText: 'Omzet hari ini' }).locator('.metric-value')).toHaveText('—')
-    await expect(page.getByText('Menunggu invoice dan pembayaran')).toBeVisible()
+    const income = page.locator('.metric').filter({ hasText: 'Uang masuk hari ini' })
+    await expect(income.locator('.metric-value')).toHaveText('—')
+    await expect(income).toContainText('Gagal dimuat')
     await expect(page.locator('.metric').filter({ hasText: 'Menunggu persetujuan' }).locator('.metric-value')).toHaveText('—')
     await expect(page.getByText('Mobil masuk', { exact: true })).toHaveCount(0)
   })
 
   test('Pekerjaan terbaru menangani status baca, refresh bersama KPI, dan membuka detail PKB', async ({ page, context }) => {
-    test.skip(process.env.VITE_DJM_DASHBOARD_RECENT_PKB_API !== 'true', 'Aktifkan API PKB terbaru pada build pengujian.')
     const firstPkb = {
       id: '01900000-0000-4000-a000-000000000007', order_number: 'PKB-K7Z4P8D3',
       customer: 'Pelanggan QA', vehicle: 'Kia Rio', plate: 'B 1900 QA',
@@ -109,7 +109,7 @@ test.describe('KPI PKB dari Supabase', () => {
     const checkIn = page.locator('.metric').filter({ hasText: 'Mobil masuk' }).locator('.metric-value')
     await expect(checkIn).toHaveText('0')
     unavailable = false
-    await page.getByRole('button', { name: 'Muat ulang' }).click()
+    await page.getByRole('button', { name: 'Muat ulang' }).first().click()
     await expect(page.getByText('Belum ada PKB', { exact: true })).toBeVisible()
 
     items = [firstPkb, ...Array.from({ length: 4 }, (_, index) => ({

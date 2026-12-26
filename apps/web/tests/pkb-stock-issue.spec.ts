@@ -1,18 +1,8 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import type { Issue, NonStockItem, Quote, QuotedLine } from '../src/features/pkb/pkbEstimationApi'
-import { target } from '../release/target'
+import type { NonStockItem, Quote, QuotedLine } from '../src/features/pkb/pkbEstimationApi'
 import { pickDate } from './date-picker'
-import { accounts, login, logout, stubSupabase } from './supabase-mock'
-
-test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true', 'Aktifkan fixture 040.')
-const replayDeployedBuild = process.env.DJM_SMOKE_DEPLOYED_040 === 'true'
-const registeredConfiguration = process.env.DJM_E2E_REGISTERED_CONFIGURATION === 'true' && !replayDeployedBuild
-const workshopParts = process.env.DJM_E2E_WORKSHOP_PARTS === 'true' && registeredConfiguration
-const completion = process.env.DJM_E2E_PKB_COMPLETION === 'true' && workshopParts
-const simpleProcurement = process.env.VITE_DJM_PROCUREMENT_SIMPLE_API === 'true'
-if (replayDeployedBuild) test.use({ baseURL: target.origin, serviceWorkers: 'block' })
-
+import { accounts, login, logout, openSection, stubSupabase } from './supabase-mock'
 const id = (number: number) => '04000000-0000-4000-a000-' + String(number).padStart(12, '0')
 const pkbId = id(10)
 const jobId = id(11)
@@ -31,12 +21,12 @@ const alternate = { ...product, id: id(24), sku: 'SP-040-ALT', brand: 'Merek Alt
 const configuration = { id: configId, model_id: modelId, brand_id: id(25), brand: 'Pabrikan Uji', model: 'Model Uji',
   year_from: 2019, year_to: 2021, engine_type: 'Mesin Uji', engine_code: null, displacement_cc: 1500,
   transmission: 'automatic', trim: null, generation: null, active: true, catalog_active: true, version: 1 }
-const laborPrice = registeredConfiguration ? '83000.00' : '75000.00'
-const offerTotal = registeredConfiguration ? '119000.00' : '111000.00'
-const offerAmount = registeredConfiguration ? 'Rp. 119.000' : 'Rp. 111.000'
+const laborPrice = '83000.00'
+const offerTotal = '119000.00'
+const offerAmount = 'Rp. 119.000'
 
 async function choose(page: Page, scope: Locator, label: string, option: string | RegExp) {
-  await scope.getByRole(!replayDeployedBuild && (label === 'Jasa yang ditawarkan' || label.startsWith('SKU ')) ? 'button' : 'combobox',
+  await scope.getByRole((label === 'Jasa yang ditawarkan' || label.startsWith('SKU ')) ? 'button' : 'combobox',
     { name: label, exact: true }).click()
   await page.getByRole('option', { name: option, exact: typeof option === 'string' }).click()
 }
@@ -50,22 +40,12 @@ async function checkLayout(page: Page, dialog: Locator) {
   await page.setViewportSize({ width: 320, height: 720 })
 }
 
-test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan menerima retur SKU yang sama', async ({ page, context }) => {
-  if (replayDeployedBuild) {
-    // This fixture checks deployed assets. Even an unhandled API request must never reach production.
-    await context.route('**/*', (route) => {
-      const request = route.request()
-      return new URL(request.url()).origin === target.origin && ['GET', 'HEAD'].includes(request.method())
-        ? route.continue() : route.abort('blockedbyclient')
-    })
-  }
+test.use({ hasTouch: true })
+
+test('Admin mengutip rekomendasi, mencatat keputusan nyata, dan menyelesaikan pekerjaan dengan pemakaian aktual', async ({ page, context }) => {
   const writes: string[] = []
   let quote: Quote | null = null
-  let issues: Issue[] = []
   let sequence = 0
-  let posted = 0
-  let postKey: unknown
-  let revision = 1
   let physical = 7
   let finished = false
   let finishPayload: unknown
@@ -80,23 +60,21 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
     price: laborPrice, amount: laborPrice, sku: null, brand: null, part_number: null, verified_fit: false, decision: null, stock: null,
   })
   await stubSupabase(context, {
-    apiOrigin: replayDeployedBuild ? target.supabase : undefined,
+    apiOrigin: undefined,
     inventory(rpc) {
       expect(rpc).toBe('djm_list_inventory_spareparts')
       return ok([{ ...product, vehicle_configurations: [{ ...configuration, verified: true }] }, alternate,
-        ...(workshopParts ? [{ ...product, id: id(27), sku: 'SP-042-OLI', name: 'Oli Uji', category: 'Oli Kemasan',
+        ...([{ ...product, id: id(27), sku: 'SP-042-OLI', name: 'Oli Uji', category: 'Oli Kemasan',
           unit: 'botol', available_stock: 0, specification: '5W-30 API SP 4 L', part_number: null },
         { ...product, id: id(76), sku: 'SP-044-OLI', name: 'Oli Terverifikasi', category: 'Oli Kemasan',
           unit: 'botol', available_stock: 0, specification: '5W-40 API SP 4 L', part_number: null,
           vehicle_configurations: [{ ...configuration, verified: true }] },
         { ...product, id: id(77), sku: 'SP-044-PENDING', name: 'Filter Belum Diperiksa', available_stock: 0 },
-        { ...product, id: id(28), sku: 'SP-042-LAIN', vehicle_configurations: [{ ...configuration, id: id(29), verified: true }] }] : [])])
+        { ...product, id: id(28), sku: 'SP-042-LAIN', vehicle_configurations: [{ ...configuration, id: id(29), verified: true }] }])])
     },
     catalogManagement(rpc, args) {
       if (rpc === 'djm_list_vehicle_configurations') {
-        expect(registeredConfiguration).toBe(false)
-        expect(args.p_model_id).toBe(modelId)
-        return ok([configuration])
+        throw new Error('RPC lama tidak boleh dipanggil')
       }
       expect(rpc).toBe('djm_list_sparepart_substitutions')
       expect(args).toEqual({ p_part_id: partId, p_configuration_id: configId })
@@ -107,8 +85,8 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
         category: null, active: true, general_tariff: '50000.00', model_count: 1 }])
       expect(rpc).toBe('djm_resolve_service_tariff')
       expect(args).toEqual({ p_service_id: serviceId, p_model_id: modelId,
-        ...(registeredConfiguration ? { p_configuration_id: configId } : {}) })
-      return ok({ tariff: laborPrice, source: registeredConfiguration ? 'CONFIGURATION_SPECIFIC' : 'MODEL_SPECIFIC' })
+        p_configuration_id: configId })
+      return ok({ tariff: laborPrice, source: 'CONFIGURATION_SPECIFIC' })
     },
     pkb(rpc, args, account) {
       expect(account.role).toBe('admin')
@@ -123,7 +101,7 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
       if (rpc === 'djm_get_vehicle_overnight_custody') return ok({ pkb_id: pkbId, status: 'undecided', version: 0,
         custody: null, custody_version: 0, reconfirm: false, details: null, letter: null })
       const workApproved = quote?.lines[0]?.decision?.outcome === 'approved'
-      const onBench = completion && sequence === 2
+      const onBench = sequence === 2
       const status = finished ? 'completed' : onBench ? 'in_progress' : 'planned'
       const jobVersion = finished ? 5 : onBench ? 4 : quote ? 2 : 1
       if (rpc === 'djm_list_workshop_records') return ok({
@@ -139,9 +117,15 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
       if (rpc === 'djm_get_pkb_estimation') return ok({
         pkb_id: pkbId, model_id: modelId, year: 2020, vehicle_id: id(26), brand_id: id(25), configuration, can_write: true, jobs: [{
           id: jobId, description, status, version: jobVersion, work_approved: Boolean(workApproved),
-          legacy_quote: false, mechanics: [{ name: 'Mekanik Uji' }], quotes: quote ? [quote] : [], issues,
+          legacy_quote: false, mechanics: [{ name: 'Mekanik Uji' }], quotes: quote ? [quote] : [], issues: [],
         }],
       })
+      if (rpc === 'djm_get_pkb_quote_review') return ok({ pkb_id: pkbId, required: true, can_decide: false, unsubmitted: [],
+        reviews: quote ? [{ id: id(95), status: 'approved', subtotal: offerTotal, discount_type: null, discount_value: null,
+          discount_amount: '0.00', grand_total: offerTotal, submitted_at: sentAt, submitted_by: 'Admin Uji', decided_at: sentAt,
+          decided_by: 'Owner Uji', note: null, estimate_ids: [quote.id] }] : [] })
+      if (rpc === 'djm_submit_pkb_quote_review') return ok({ id: id(95) })
+      if (/^djm_(list|get)_/.test(rpc)) throw new Error(`Bacaan pendamping ${rpc}`)
       writes.push(rpc)
       if (rpc === 'djm_issue_pkb_estimate') {
         expect(args).toMatchObject({ p_job_id: jobId, p_expected_job_version: 1, p_previous_id: null, p_channel: 'whatsapp',
@@ -162,8 +146,7 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
         return ok({ id: id(50 + sequence), line_id: line.id })
       }
       if (rpc === 'djm_complete_pkb_job') {
-        expect(completion).toBe(true)
-        const line = quote?.lines[1]
+                const line = quote?.lines[1]
         if (!line?.stock) throw new Error('Missing completion stock fixture')
         expect(args).toMatchObject({ p_job_id: jobId, p_expected_version: 4, p_estimate_id: quote?.id, p_note: null,
           p_actual: [{ line_id: line.id, qty: '2', stock_revision: '1' }] })
@@ -177,36 +160,7 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
         expect(args).toEqual(finishPayload)
         return ok({ pkb_id: pkbId, job_id: jobId, status: 'completed', version: 5 })
       }
-      expect(rpc).toBe('djm_post_pkb_stock')
-      expect(args.p_line_id).toBe(id(33))
-      expect(args).not.toHaveProperty('p_sparepart_id')
-      const line = quote?.lines[1]
-      if (!line?.stock) throw new Error('Missing stock fixture')
-      if (!args.p_original_issue_id) {
-        expect(args).toMatchObject({ p_original_issue_id: null, p_quantity: '2', p_stock_revision: '1' })
-        if (++posted === 1) {
-          postKey = args.p_request_key
-          physical -= 2
-          revision += 1
-          issues = [{ id: id(60), line_id: line.id, unit: 'pcs', sku: product.sku, label: product.name,
-            qty: '2.000', returnable: '2.000', at: decisionAt, actor: 'Admin Uji', stock_revision: String(revision), returns: [] }]
-          line.stock = { ...line.stock, physical: String(physical), available: String(physical), revision: String(revision),
-            issued: '2.000', remaining: '1.000' }
-          return { status: 503, json: { message: 'Respons belum diterima' } }
-        }
-        expect(args.p_request_key).toBe(postKey)
-        return ok({ id: id(60), movement_id: id(61) })
-      }
-      expect(args).toMatchObject({ p_original_issue_id: id(60), p_quantity: '1', p_stock_revision: '2', p_note: 'Utuh diterima' })
-      const issue = issues[0]!
-      physical += 1
-      revision += 1
-      issue.stock_revision = String(revision)
-      issue.returnable = '1.000'
-      issue.returns.push({ id: id(62), at: decisionAt, qty: '1.000', actor: 'Admin Uji', note: 'Utuh diterima' })
-      line.stock = { ...line.stock, physical: String(physical), available: String(physical), revision: String(revision),
-        issued: '1.000', remaining: '2.000' }
-      return ok({ id: id(62), movement_id: id(63) })
+      throw new Error(`RPC tak terduga ${rpc}`)
     },
   })
 
@@ -219,11 +173,10 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
   const partList = offer.getByRole('list', { name: 'Katalog sparepart' })
   const addPart = (sku: string) => partList.getByRole('listitem').filter({ hasText: sku }).getByRole('button', { name: /^Tambah/ }).click()
   await offer.getByRole('button', { name: /^Pilih Pasang filter/ }).click()
-  await expect(offer.getByText(registeredConfiguration ? 'Rp. 83.000 · Tarif Khusus Konfigurasi' : 'Rp. 75.000 · Tarif model')).toBeVisible()
+  await expect(offer.getByText('Rp. 83.000 · Tarif Khusus Konfigurasi')).toBeVisible()
   await offer.getByRole('tab', { name: 'Sparepart' }).click()
   const search = offer.getByRole('searchbox', { name: 'Cari' })
-  if (workshopParts) {
-    await expect(partList.getByRole('listitem').filter({ hasText: 'SP-044-OLI' })).toContainText('Kecocokan terverifikasi')
+  await expect(partList.getByRole('listitem').filter({ hasText: 'SP-044-OLI' })).toContainText('Kecocokan terverifikasi')
     await expect(partList.getByText(/SP-040-ALT|SP-044-PENDING/)).toHaveCount(0)
     await search.fill('SP-042-LAIN')
     await expect(partList.getByRole('button', { name: /^Tambah/ })).toHaveCount(0)
@@ -239,7 +192,6 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
     const shortcut = offer.getByRole('link', { name: 'Ajukan pembelian SKU ini' })
     await expect(shortcut).toHaveAttribute('href', `/pengadaan/baru?sku=${id(77)}&qty=2&pkb=PKB-QA-040`)
     await choose(page, offer, 'Kanal penyampaian', 'WhatsApp')
-    if (!completion) await offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ }).check()
     const confirmation = offer.getByRole('checkbox', { name: /memeriksa kecocokan SKU/ })
     await offer.getByRole('button', { name: 'Catat Penawaran Disampaikan' }).click()
     await expect(offer.getByRole('alert')).toContainText('Konfirmasi kecocokan')
@@ -247,24 +199,28 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
     await confirmation.check()
     await offer.getByRole('button', { name: 'Hapus sparepart 1' }).click()
     await search.fill('SP-040-P')
-  }
-  if (registeredConfiguration) {
-    await expect(offer.getByRole('combobox', { name: 'Konfigurasi kendaraan' })).toHaveCount(0)
+  await expect(offer.getByRole('combobox', { name: 'Konfigurasi kendaraan' })).toHaveCount(0)
     await expect(offer.getByText(/Mesin Uji.*Otomatis/).first()).toBeVisible()
-  } else {
-    await choose(page, offer, 'Konfigurasi kendaraan', /Otomatis/)
-    await offer.getByRole('checkbox', { name: /memeriksa konfigurasi kendaraan/ }).check()
-  }
   await search.fill('SP-040-P')
   await addPart('SP-040-P')
   await expect(offer.getByRole('article', { name: 'Pratinjau penawaran' })).toContainText('SP-040-P')
+  // Tombol jumlah 44px di layar sentuh tidak boleh mendorong harga keluar dari kartu.
+  const desktop = page.viewportSize()!
+  await offer.getByRole('textbox', { name: 'Jumlah 1', exact: true }).fill('100')
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const sheet = (await offer.getByRole('article', { name: 'Pratinjau penawaran' }).boundingBox())!
+    for (const part of await offer.locator('.qb-stepper-row .qb-money, .qb-icon-remove').all()) {
+      const box = (await part.boundingBox())!
+      expect(box.x + box.width, `${width}px`).toBeLessThanOrEqual(sheet.x + sheet.width - 8)
+    }
+    if (process.env.DJM_SHOT) await page.screenshot({ path: `${process.env.DJM_SHOT}/stepper-${width}.png` })
+  }
+  await page.setViewportSize(desktop)
   await offer.getByRole('textbox', { name: 'Jumlah 1', exact: true }).fill('3')
   await expect(offer.getByRole('status').filter({ hasText: 'Total estimasi' })).toContainText(offerAmount)
   await choose(page, offer, 'Kanal penyampaian', 'WhatsApp')
-  if (completion) await expect(offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ })).toHaveCount(0)
-  else if (!(await offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ }).isChecked())) {
-    await offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ }).check()
-  }
+  await expect(offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ })).toHaveCount(0)
   await checkLayout(page, offer)
   await offer.getByRole('button', { name: 'Catat Penawaran Disampaikan' }).click()
   await expect(region.getByRole('article', { name: 'Lembar penawaran' })).toContainText(offerAmount)
@@ -283,12 +239,13 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
   expect(await decision.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
   await decision.getByRole('button', { name: 'Simpan 2 Keputusan' }).click()
   await expect(decision).toBeHidden()
+  const settled = page.getByRole('region', { name: 'Penawaran Disetujui' })
+  await openSection(settled)
   for (const item of ['Pasang filter', 'SP-040-P']) {
-    await expect(region.getByRole('listitem').filter({ hasText: item }).last()).toContainText('Disetujui')
+    await expect(settled.getByRole('listitem').filter({ hasText: item }).last()).toContainText('Disetujui')
   }
   expect(physical).toBe(7)
-  if (completion) {
-    await expect(region.getByRole('button', { name: 'Keluarkan Sparepart', exact: true })).toBeHidden()
+  await expect(settled.getByRole('button', { name: 'Keluarkan Sparepart', exact: true })).toBeHidden()
     await page.getByRole('button', { name: 'Selesaikan Pekerjaan', exact: true }).first().click()
     const finish = page.getByRole('dialog', { name: 'Selesaikan Pekerjaan' })
     const actual = finish.getByRole('textbox', { name: 'Jumlah terpakai (pcs)', exact: true })
@@ -304,40 +261,15 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, mengeluarkan dan men
     await expect(finish.getByRole('alert')).toContainText('Hasil simpan belum terkonfirmasi')
     await finish.getByRole('button', { name: 'Coba lagi' }).click()
     await expect(finish).toBeHidden()
-    await expect(region.getByText('Keluar bersih 2 pcs', { exact: true })).toBeVisible()
+    const done = page.getByRole('region', { name: 'Penawaran', exact: true })
+    await openSection(done)
+    await expect(done.getByText('Keluar bersih 2 pcs', { exact: true })).toBeVisible()
     expect(writes).toEqual(['djm_issue_pkb_estimate', 'djm_record_pkb_estimate_decision', 'djm_record_pkb_estimate_decision',
       'djm_complete_pkb_job', 'djm_complete_pkb_job'])
     expect(physical).toBe(5)
-    return
-  }
-  await region.getByRole('button', { name: 'Keluarkan Sparepart', exact: true }).click()
-  const issue = page.getByRole('dialog', { name: 'Keluarkan Sparepart' })
-  await expect(issue).toContainText('R-040')
-  await expect(issue).toContainText('Mekanik Uji')
-  await expect(issue).toContainText('SP-040-P · Filter Uji · Merek Uji · FB-40')
-  expect(await issue.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
-  await issue.getByRole('textbox', { name: 'Jumlah dikeluarkan', exact: true }).fill('2')
-  await issue.getByRole('button', { name: 'Konfirmasi Barang Keluar' }).click()
-  await expect(issue.getByRole('alert')).toContainText('Penyimpanan belum terkonfirmasi')
-  await issue.getByRole('button', { name: 'Konfirmasi Barang Keluar' }).click()
-  await expect(region.getByText(/Keluar bersih 2 pcs · Sisa 1 pcs/)).toBeVisible()
-  expect(physical).toBe(5)
-
-  await region.getByText('Riwayat barang keluar dan retur').click()
-  await region.getByRole('button', { name: 'Catat Retur', exact: true }).click()
-  const returning = page.getByRole('dialog', { name: 'Retur Sparepart PKB' })
-  await returning.getByRole('textbox', { name: 'Jumlah dikembalikan', exact: true }).fill('1')
-  await returning.getByLabel('Kondisi barang yang diterima').fill('Utuh diterima')
-  await returning.getByRole('checkbox', { name: /belum dipakai dan sudah diterima/ }).check()
-  await returning.getByRole('button', { name: 'Catat Retur Aktual' }).click()
-  await expect(region.getByText(/Keluar bersih 1 pcs · Sisa 2 pcs/)).toBeVisible()
-  expect(writes).toEqual(['djm_issue_pkb_estimate', 'djm_record_pkb_estimate_decision', 'djm_record_pkb_estimate_decision',
-    'djm_post_pkb_stock', 'djm_post_pkb_stock', 'djm_post_pkb_stock'])
-  expect(physical).toBe(6)
 })
 
 test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({ page, context }) => {
-  test.skip(process.env.DJM_E2E_PHASE_A !== 'true', 'Aktifkan fixture Phase A.')
   const item: NonStockItem = { id: id(90), label: 'Klip pintu khusus', qty: '2.000', unit: 'pcs', version: 1,
     state: 'proposed', selling_price: null, budget: null, refund: null, unit_cost: null, seller: null,
     purchase_date: null, purchase_reference: null, audit: [] }
@@ -373,8 +305,8 @@ test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({
       if (rpc === 'djm_save_pkb_non_stock') {
         expect(account.role).toBe('owner')
         expect(args).toMatchObject({ p_job_id: jobId, p_id: item.id, p_version: 1, p_action: 'authorize',
-          p_data: simpleProcurement ? { selling_price: '22000' } : { selling_price: '22000', budget: '30000' } })
-        Object.assign(item, { state: 'authorized', version: 2, selling_price: '22000.00', budget: simpleProcurement ? null : '30000.00' })
+          p_data: { selling_price: '22000' } })
+        Object.assign(item, { state: 'authorized', version: 2, selling_price: '22000.00', budget: null })
         return ok({ id: item.id })
       }
       if (rpc === 'djm_issue_pkb_estimate') {
@@ -398,11 +330,10 @@ test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({
   await add.getByRole('button', { name: /^(Usulkan ke Owner|Simpan Barang)$/ }).click()
   await logout(page)
   await login(page, accounts.owner, `/servis/${pkbId}`)
-  const accTitle = simpleProcurement ? 'ACC Harga Jual' : 'ACC Harga dan Pembelian'
+  const accTitle = 'ACC Harga Jual'
   await region.getByRole('button', { name: accTitle }).click()
   const acc = page.getByRole('dialog', { name: accTitle })
   await acc.getByLabel('Harga jual per satuan').pressSequentially('22000')
-  if (!simpleProcurement) await acc.getByLabel('Batas anggaran pembelian').pressSequentially('30000')
   await acc.getByRole('button', { name: 'Simpan', exact: true }).click()
   await expect(region.getByText(/Otomatis masuk saat penawaran disusun/)).toBeVisible()
   await expect(region.getByRole('button', { name: 'Catat Pembelian Non-Stok' })).toHaveCount(0)

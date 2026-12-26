@@ -1,6 +1,3 @@
-declare const __DJM_SPAREPART_VARIANT_API_ENABLED__: boolean
-export const sparepartVariantEnabled = __DJM_SPAREPART_VARIANT_API_ENABLED__
-
 export type Variant = {
   brand: string | null
   part_number: string | null
@@ -41,15 +38,4 @@ export function fitmentLabel(model: ModelFitment) {
 
 export function fitmentSummary(models: ModelFitment[] = []) {
   return models.map(fitmentLabel).join(', ') || 'Kompatibilitas belum dicatat'
-}
-
-function matchesRestriction(rule: string | null, value: string) {
-  return !rule || rule.trim().toLowerCase() === value.trim().toLowerCase()
-}
-
-export function isVerifiedFit(model: ModelFitment, vehicle: VehicleFilter) {
-  const yearMatches = (!model.year_from && !model.year_to) || (vehicle.year !== null
-    && vehicle.year >= (model.year_from ?? 1900) && vehicle.year <= (model.year_to ?? 2200))
-  return model.active && model.verified && model.model_id === vehicle.model_id && yearMatches
-    && matchesRestriction(model.engine_type, vehicle.engine) && matchesRestriction(model.vehicle_variant, vehicle.variant)
 }

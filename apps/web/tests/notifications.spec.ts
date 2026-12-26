@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_NOTIFICATIONS !== 'true', 'Aktifkan flag notifikasi (053).')
-
 const id = (n: number) => '05300000-0000-4000-a000-' + String(n).padStart(12, '0')
 const at = '2026-12-21T03:00:00Z'
 const pkbId = id(50)

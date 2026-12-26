@@ -29,27 +29,36 @@ export function ReportChart({ days, unit }: { days: ReportPoint[]; unit: ReportU
     event.preventDefault()
     setSelected(Math.min(days.length - 1, Math.max(0, next)))
   }
+  const total = values.reduce((sum, value) => sum + value, 0n)
+  const each = unit === 'day' ? 'hari' : 'bulan'
+  // Paling banyak empat sampai lima tanggal agar tidak bertumpuk di layar 320 px.
+  const every = Math.ceil(days.length / 4)
+  const marks = [...new Set([top, top / 2n, 0n])]
   return <div className="grid min-w-0 gap-3">
+    <div className="chart-head">
+    <p className="chart-readout">{active
+      ? <><strong>{formatRupiahCents(active[series])}</strong><span>{seriesText[series]} · {pointLabel(active.date, unit)}</span></>
+      : <><strong>{formatRupiahCents(total)}</strong><span>Total {seriesText[series].toLowerCase()} · sentuh grafik untuk nilai per {each}</span></>}</p>
     <div className="qb-seg-tabs" role="group" aria-label="Data grafik">
       {(Object.keys(seriesText) as Series[]).map((key) => <button key={key} type="button" aria-pressed={series === key} onClick={() => setSeries(key)}>{seriesText[key]}</button>)}
     </div>
-    <p className="chart-readout">{active
-      ? <><strong>{formatRupiahCents(active[series])}</strong><span>{seriesText[series]} · {pointLabel(active.date, unit)}</span></>
-      : <span>Sentuh grafik untuk melihat nilai per {unit === 'day' ? 'hari' : 'bulan'}.</span>}</p>
-    <div className="chart-plot" role="slider" tabIndex={0} aria-label={`${seriesText[series]} per ${unit === 'day' ? 'hari' : 'bulan'}`} aria-valuemin={1} aria-valuemax={days.length}
-      aria-valuenow={(selected ?? days.length - 1) + 1} aria-valuetext={`${pointLabel(spoken.date, unit)}: ${formatRupiahCents(spoken[series])}`}
-      onPointerDown={pick} onPointerMove={pick} onKeyDown={move}>
-      <span className="chart-line" style={{ insetBlockEnd: '100%' }}><small>{formatRupiahCents(top)}</small></span>
-      <span className="chart-line" style={{ insetBlockEnd: `${share(bottom + top / 2n)}%` }}><small>{formatRupiahCents(top / 2n)}</small></span>
-      <span className="chart-line chart-line--base" style={{ insetBlockEnd: `${share(bottom)}%` }} />
-      <div className="chart-bars" aria-hidden="true">{values.map((value, index) => <span key={days[index]!.date} className="chart-slot" data-active={index === selected || undefined}>
-        {value !== 0n && <span className={value < 0n ? 'chart-bar chart-bar--negative' : 'chart-bar'}
-          style={{ insetBlockEnd: `${share(value < 0n ? bottom + value : bottom)}%`, blockSize: `max(2px, ${share(value < 0n ? -value : value)}%)` }} />}
-      </span>)}</div>
     </div>
-    <p className="chart-dates" aria-hidden="true"><span>{pointLabel(days[0]!.date, unit, true)}</span><span>{pointLabel(days.at(-1)!.date, unit, true)}</span></p>
+    <div className="chart-frame">
+      <div className="chart-axis" aria-hidden="true"><i>{formatRupiahCents(top)}</i>
+        {marks.map((value) => <span key={String(value)} style={{ insetBlockEnd: `${share(bottom + value)}%` }}>{formatRupiahCents(value)}</span>)}</div>
+      <div className="chart-plot" role="slider" tabIndex={0} aria-label={`${seriesText[series]} per ${each}`} aria-valuemin={1} aria-valuemax={days.length}
+        aria-valuenow={(selected ?? days.length - 1) + 1} aria-valuetext={`${pointLabel(spoken.date, unit)}: ${formatRupiahCents(spoken[series])}`}
+        onPointerDown={pick} onPointerMove={pick} onPointerLeave={(event) => { if (event.pointerType === 'mouse') setSelected(null) }} onKeyDown={move}>
+        {marks.map((value) => <span key={String(value)} className={value ? 'chart-line' : 'chart-line chart-line--base'} style={{ insetBlockEnd: `${share(bottom + value)}%` }} />)}
+        <div className="chart-bars" aria-hidden="true">{values.map((value, index) => <span key={days[index]!.date} className="chart-slot" data-active={index === selected || undefined}>
+          {value !== 0n && <span className={value < 0n ? 'chart-bar chart-bar--negative' : 'chart-bar'}
+            style={{ insetBlockEnd: `${share(value < 0n ? bottom + value : bottom)}%`, blockSize: `max(2px, ${share(value < 0n ? -value : value)}%)` }} />}
+        </span>)}</div>
+      </div>
+      <p className="chart-dates" aria-hidden="true">{days.map((day, index) => <span key={day.date}>{index % every === 0 && <b>{pointLabel(day.date, unit, true)}</b>}</span>)}</p>
+    </div>
     <details className="chart-table">
-      <summary>Lihat tabel per {unit === 'day' ? 'hari' : 'bulan'}</summary>
+      <summary>Lihat tabel per {each}</summary>
       <table>
         <thead><tr><th scope="col">{unit === 'day' ? 'Tanggal' : 'Bulan'}</th><th scope="col">Penjualan</th><th scope="col">Uang masuk</th></tr></thead>
         <tbody>{days.map((day) => <tr key={day.date}><th scope="row">{pointLabel(day.date, unit, true)}</th>

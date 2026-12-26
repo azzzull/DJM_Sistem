@@ -46,7 +46,6 @@ test('PKB memakai RPC customer, memperingatkan kontak bersama, dan mengulang cre
   await expect(page.getByRole('link', { name: 'Buka Servis', exact: true })).toHaveAttribute('href', '/servis')
   await expect(page.getByText('Mobil masuk', { exact: true })).toBeVisible()
   await page.goto('/servis/baru')
-  await page.getByLabel('Keluhan pelanggan').fill('Bunyi di roda depan')
   await page.getByRole('combobox', { name: 'Cari pelanggan' }).fill('Budi QA')
   await expect(page.getByRole('option', { name: /Budi QA/ })).toBeVisible()
   await page.getByRole('button', { name: 'Tambah Pelanggan' }).click()
@@ -77,8 +76,7 @@ test('PKB memakai RPC customer, memperingatkan kontak bersama, dan mengulang cre
   await page.getByRole('button', { name: 'Ganti Pelanggan' }).click()
   await page.getByRole('combobox', { name: 'Cari pelanggan' }).fill('Bu')
   await expect(page.getByRole('option', { name: /Budi QA Baru/ })).toBeVisible()
-  await expect(page.getByLabel('Keluhan pelanggan')).toHaveValue('Bunyi di roda depan')
-  await expect(page.getByRole('button', { name: 'Simpan PKB' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Lanjut ke Data Masuk' })).toBeDisabled()
 })
 
 test('review pelanggan bisa kembali dengan draft utuh atau memilih ID existing tanpa create', async ({ page, context }) => {
@@ -116,12 +114,10 @@ test('review pelanggan bisa kembali dengan draft utuh atau memilih ID existing t
   await expect.poll(() => reads).toBe(1)
 })
 
-test('Tambah Pelanggan di PKB memakai popup terpusat dan mempertahankan draft', async ({ page, context }, testInfo) => {
+test('Tambah Pelanggan di PKB memakai popup terpusat', async ({ page, context }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await stubSupabase(context)
   await login(page, accounts.admin, '/servis/baru')
-  const draft = page.getByLabel('Keluhan pelanggan')
-  await draft.fill('Periksa roda depan')
   const trigger = page.getByRole('button', { name: 'Tambah Pelanggan', exact: true })
   await trigger.click()
 
@@ -159,7 +155,6 @@ test('Tambah Pelanggan di PKB memakai popup terpusat dan mempertahankan draft', 
   await expect(dialog).toBeHidden()
   await expect(trigger).toBeFocused()
   await expect(page).toHaveURL(/\/servis\/baru$/)
-  await expect(draft).toHaveValue('Periksa roda depan')
 })
 
 test('PKB melengkapi profil berdasarkan ID tanpa mengulang pencarian pelanggan', async ({ page, context }, testInfo) => {
@@ -316,7 +311,7 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
   })
   await login(page, accounts.admin, hub)
   await expect(page.getByRole('heading', { name: 'Master Data' })).toBeVisible()
-  await expect(page.getByText('Belum tersedia', { exact: true })).toHaveCount(3)
+  await expect(page.getByText('Belum tersedia', { exact: true })).toHaveCount(0)
   if (screenshots) await page.screenshot({ path: `${screenshots}/01-hub-desktop.png`, fullPage: true })
   await page.getByRole('link', { name: /Pelanggan/ }).click()
   const table = page.getByRole('table', { name: 'Daftar pelanggan' })
@@ -325,11 +320,11 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
   expect(vehicles).toEqual([])
   if (screenshots) await page.screenshot({ path: `${screenshots}/02-pelanggan-desktop.png` })
   await page.getByRole('button', { name: 'Halaman berikutnya' }).click()
-  await expect(table.getByRole('rowheader')).toHaveText(last.name)
+  await expect(table.getByRole('rowheader')).toHaveText([last.name])
   expect(calls.at(-1)).toMatchObject({ p_offset: 20 })
   await page.getByRole('combobox', { name: 'Status pelanggan' }).click()
   await page.getByRole('option', { name: 'Nonaktif', exact: true }).click()
-  await expect(table.getByRole('rowheader')).toHaveText(last.name)
+  await expect(table.getByRole('rowheader')).toHaveText([last.name])
   expect(calls.at(-1)).toMatchObject({ p_offset: 0, p_status: 'inactive' })
   await page.getByRole('combobox', { name: 'Status pelanggan' }).click()
   await page.getByRole('option', { name: 'Semua status' }).click()
@@ -341,7 +336,7 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
   await search.fill('tidak ada')
   await expect(page.getByText('Tidak ada pelanggan yang cocok')).toBeVisible()
   await search.fill(first.name)
-  await expect(table.getByRole('rowheader')).toHaveText(first.name)
+  await expect(table.getByRole('rowheader')).toHaveText([first.name])
   // Klik posisi nama untuk menguji area tautan yang merentang di seluruh baris.
   const nameBox = await table.getByRole('rowheader').boundingBox()
   expect(nameBox).not.toBeNull()
@@ -355,8 +350,7 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
   await expect(page.getByText('B 1010 QA')).toBeVisible()
   expect(vehicles).toEqual([first.id])
   const addVehicle = page.getByRole('button', { name: 'Tambah Kendaraan' })
-  if (process.env.DJM_E2E_VEHICLE_REGISTRY === 'false') await expect(addVehicle).toBeDisabled()
-  else await expect(addVehicle).toBeEnabled()
+  await expect(addVehicle).toBeEnabled()
   await expect(page.getByRole('button', { name: 'Buat PKB' })).toBeDisabled()
   if (screenshots) await page.screenshot({ path: `${screenshots}/03-detail-desktop.png`, fullPage: true })
 
@@ -447,7 +441,6 @@ test('daftar menampilkan gagal dan retry lalu tambah pelanggan membuka detail ha
 })
 
 test('PKB memulihkan hasil retry meski API daftar belum siap', async ({ page, context }) => {
-  const listEnabled = process.env.DJM_E2E_CUSTOMER_LIST !== 'false'
   const calls: string[] = []
   const errors = [
     { status: 400, code: '22023', description: 'Permintaan ditolak oleh server' },
@@ -463,6 +456,7 @@ test('PKB memulihkan hasil retry meski API daftar belum siap', async ({ page, co
       vehicleReads.push(id)
       return { status: 200, json: [{ vehicle_id: 'v1', brand: 'Hyundai', model: 'Trajet', plate: 'B 1010 QA' }] }
     },
+    vehicleRegistry: () => ({ status: 404, json: { code: 'PGRST202', message: 'missing' } }),
     customer(rpc, args) {
       calls.push(rpc)
       if (rpc === 'djm_list_customers') {
@@ -479,13 +473,11 @@ test('PKB memulihkan hasil retry meski API daftar belum siap', async ({ page, co
     },
   })
   await login(page, accounts.admin, directory)
-  await expect(page.getByRole('alert')).toContainText(listEnabled ? 'PGRST202' : 'API daftar pelanggan belum aktif')
+  await expect(page.getByRole('alert')).toContainText('PGRST202')
   await expect(page.getByText('Belum ada pelanggan', { exact: true })).toHaveCount(0)
-  expect(calls).toEqual(listEnabled ? ['djm_list_customers'] : [])
+  expect(calls).toEqual(['djm_list_customers'])
 
   await page.goto('/servis/baru')
-  const draft = page.getByLabel('Keluhan pelanggan')
-  await draft.fill('Periksa roda depan')
   const search = page.getByRole('combobox', { name: 'Cari pelanggan' })
   await search.fill('Bu')
   await expect(page.getByRole('status').filter({ hasText: 'Mencari pelanggan' })).toBeVisible()
@@ -501,11 +493,18 @@ test('PKB memulihkan hasil retry meski API daftar belum siap', async ({ page, co
   await expect(page.locator('.customer-profile')).toContainText(existing.name)
   await expect(page.getByRole('radio').first()).toBeEnabled()
   expect(vehicleReads).toEqual([existing.id])
+  await page.getByRole('radio').first().check()
+  await page.getByRole('button', { name: 'Lanjut ke Data Masuk' }).click()
+  const draft = page.getByLabel('Keluhan pelanggan')
+  await draft.fill('Periksa roda depan')
+  await page.getByRole('button', { name: 'Kembali', exact: true }).click()
+  await page.getByRole('button', { name: 'Lanjut ke Data Masuk' }).click()
   await expect(draft).toHaveValue('Periksa roda depan')
+  await page.getByRole('button', { name: 'Kembali', exact: true }).click()
   await page.getByRole('button', { name: 'Ganti Pelanggan' }).click()
   await search.fill('ZZ')
   await expect(page.getByText('Pelanggan tidak ditemukan', { exact: true })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
-  expect(calls.filter((rpc) => rpc === 'djm_list_customers')).toHaveLength(listEnabled ? 1 : 0)
+  expect(calls.filter((rpc) => rpc === 'djm_list_customers')).toHaveLength(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth)).toBe(true)
 })

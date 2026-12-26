@@ -9,10 +9,6 @@ const dropOff = '2026-11-25T03:10:00Z'
 const pickup = '2026-11-25T03:20:00Z'
 const number = 'PKB-INAP2601'
 
-test.skip(process.env.VITE_DJM_PKB_API !== 'true' || process.env.VITE_DJM_SERVICE_JOBS_API !== 'true' ||
-  process.env.VITE_DJM_VEHICLE_OVERNIGHT_API !== 'true' || process.env.VITE_DJM_VEHICLE_CUSTODY_FLOW !== 'true',
-'Memakai kontrak 026 dengan mock.')
-
 test('pilihan titip/pulang membuka form dan satu simpan memperbarui kejadian, checklist serta surat', async ({ page, context }, info) => {
   const requests: Record<string, unknown>[] = []
   const history: { status: 'left' | 'picked_up'; version: number; actual_at: string; expected_at: null;
@@ -154,7 +150,7 @@ test('pilihan titip/pulang membuka form dan satu simpan memperbarui kejadian, ch
   await expect(custody.getByText('Diambil pelanggan').first()).toBeVisible()
   await expect(custody.getByRole('button', { name: 'Perbarui Keberadaan' })).toHaveCount(0)
   await expect(download).toHaveCount(0)
-  await expect(stage.getByText('Diterima', { exact: true })).toBeVisible()
+  await expect(stage.getByText('Tahap Penerimaan', { exact: true })).toBeVisible()
   expect(requests).toHaveLength(2)
   expect(requests[1]).toMatchObject({ p_status: 'take_home', p_actual_at: '2026-11-25T03:20:00.000Z', p_items: [] })
   await custody.getByRole('button', { name: 'Lihat Riwayat Keberadaan' }).click()

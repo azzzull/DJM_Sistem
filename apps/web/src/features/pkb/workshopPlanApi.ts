@@ -4,10 +4,6 @@ import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
 import type { WorkshopRecordSource } from './serviceJobsApi'
 
-declare const __DJM_WORKSHOP_PLAN_API_ENABLED__: boolean
-/** Catat Pengecekan per rekomendasi (Master Jasa + komponen), PDF Hasil Pemeriksaan, isian awal penawaran (migration 057). */
-export const workshopPlanEnabled = typeof __DJM_WORKSHOP_PLAN_API_ENABLED__ !== 'undefined' && __DJM_WORKSHOP_PLAN_API_ENABLED__
-
 export const workshopPlanLimits = { groups: 20, parts: 30, finding: 1500, summary: 1000, label: 200 } as const
 
 /** Komponen pada rekomendasi: SKU Master Sparepart atau nama bebas (pengingat). */
@@ -60,7 +56,6 @@ function plan(value: unknown) {
 }
 
 export type WorkshopPlan = ReturnType<typeof plan>
-export type WorkshopPlanPart = WorkshopPlan['parts'][number]
 
 /** Bentuk jumlah tampilan: "2" untuk 2.000, "1,5" untuk 1.500. */
 export function planQuantity(value: string) {
@@ -71,7 +66,7 @@ export function planQuantity(value: string) {
 
 function createApi(token: string) {
   async function rpc(name: string, args: object, signal: AbortSignal): Promise<unknown> {
-    if (!supabase || !token || !workshopPlanEnabled) throw new Error('Layanan rekomendasi belum tersedia.')
+    if (!supabase || !token) throw new Error('Layanan rekomendasi belum tersedia.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
       .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan rekomendasi gagal.'), { code: error.code, details: error.details, status })
@@ -105,5 +100,5 @@ export type WorkshopPlanApi = ReturnType<typeof createApi>
 export function useWorkshopPlanApi() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => token && workshopPlanEnabled ? createApi(token) : null, [token])
+  return useMemo(() => token ? createApi(token) : null, [token])
 }

@@ -6,7 +6,7 @@ import { StockQuantityInput, stockAmount, stockMillis } from '../inventory-stock
 import { MechanicPicker } from '../mechanics/MechanicPicker'
 import type { LoadActiveMechanics, MechanicOption } from '../mechanics/mechanicApi'
 import type { ServiceJob, ServiceJobsApi } from './serviceJobsApi'
-import { pkbCompletionEnabled, usePkbEstimation } from './pkbEstimationApi'
+import { usePkbEstimation } from './pkbEstimationApi'
 import type { ActualPartInput } from './pkbEstimationApi'
 import { useCommand } from './useCommand'
 import { useRead } from './useRead'
@@ -15,39 +15,36 @@ import { saveFailure } from './workshopSaveFailure'
 import type { WorkshopSaveFailure } from './workshopSaveFailure'
 
 const titles = {
-  create: 'Tambah Rekomendasi', edit_job: 'Edit Rekomendasi', assign_job: 'Atur Mekanik Pekerjaan',
+  edit_job: 'Edit Rekomendasi', assign_job: 'Atur Mekanik Pekerjaan',
   start: 'Mulai Pengerjaan', progress: 'Catat Progres',
   complete: 'Selesaikan Pekerjaan',
 } as const
 
 type JobAction = 'edit_job' | 'assign_job' | 'start' | 'progress' | 'complete'
-export type ServiceFormAction =
-  | { action: 'create' }
-  | { action: JobAction; job: ServiceJob }
+export type ServiceFormAction = { action: JobAction; job: ServiceJob }
 
 export function ServiceJobForm({ api, pkbId, selection, load, onDismiss, onRefresh, onSaved }: {
   api: ServiceJobsApi; pkbId: string; selection: ServiceFormAction; load?: LoadActiveMechanics
   onDismiss: () => void; onRefresh: () => void; onSaved: () => void
 }) {
-  const { action } = selection
-  const job = 'job' in selection ? selection.job : null
-  const assigned = job?.mechanics ?? []
+  const { action, job } = selection
+  const assigned = job.mechanics
   const [mechanics, setMechanics] = useState<MechanicOption[]>(() => [...assigned])
-  const describing = action === 'create' || action === 'edit_job'
+  const describing = action === 'edit_job'
   const picking = action === 'assign_job'
-  const finishing = pkbCompletionEnabled && action === 'complete'
+  const finishing = action === 'complete'
   const estimate = usePkbEstimation()
   const loadEstimate = useCallback((signal: AbortSignal) => estimate!.load(pkbId, signal), [estimate, pkbId])
   const completion = useRead(finishing && estimate ? loadEstimate : null)
-  const completionJob = completion.result.status === 'ready' ? completion.result.data.jobs.find(({ id }) => id === job?.id) : null
+  const completionJob = completion.result.status === 'ready' ? completion.result.data.jobs.find(({ id }) => id === job.id) : null
   const quote = completionJob?.quotes[0]
   const approved = quote?.lines.filter((line) => line.kind === 'part' && line.decision?.outcome === 'approved') ?? []
-  const completionReady = Boolean(completionJob?.status === 'in_progress' && completionJob.version === job?.version &&
+  const completionReady = Boolean(completionJob?.status === 'in_progress' && completionJob.version === job.version &&
     approved.every(({ stock }) => stock !== null))
   const [quantities, setQuantities] = useState<Record<string, string>>({})
   const selectedQuantity = (id: string, qty: string) => quantities[id] ?? stockAmount(stockMillis(qty), false)
-  const mandatory = job?.status === 'in_progress'
-  const [value, setValue] = useState(action === 'edit_job' ? job?.description ?? '' : '')
+  const mandatory = job.status === 'in_progress'
+  const [value, setValue] = useState(action === 'edit_job' ? job.description : '')
   const [requestKey] = useState(() => crypto.randomUUID())
   const lastActual = useRef<ActualPartInput[]>([])
   const [failure, setFailure] = useState<WorkshopSaveFailure | null>(null)
@@ -74,8 +71,6 @@ export function ServiceJobForm({ api, pkbId, selection, load, onDismiss, onRefre
         return api.saveTask(pkbId, requestKey, { action: selection.action, target: selection.job, mechanicIds }, signal)
       case 'edit_job':
         return api.saveTask(pkbId, requestKey, { action: selection.action, target: selection.job, text }, signal)
-      case 'create':
-        return api.save(pkbId, requestKey, { action: selection.action, description: text }, signal)
       case 'start':
         return api.save(pkbId, requestKey, { action: selection.action, job: selection.job }, signal)
       case 'complete':
@@ -130,7 +125,7 @@ export function ServiceJobForm({ api, pkbId, selection, load, onDismiss, onRefre
         onSaved()
       }, (error) => setFailure(saveFailure(error)))
     }}>
-      {job && !describing && <p ref={overview} tabIndex={finishing ? -1 : undefined} className="wrap-anywhere">{job.description}</p>}
+      {!describing && <p ref={overview} tabIndex={finishing ? -1 : undefined} className="wrap-anywhere">{job.description}</p>}
       {finishing && completion.result.status === 'loading' && <LoadingState label="Memuat sparepart yang disetujui…" />}
       {finishing && completion.result.status === 'error' && <ErrorState title="Pemakaian sparepart gagal dimuat"
         description={completion.result.description} onRetry={completion.retry} />}

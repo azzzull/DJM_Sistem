@@ -3,12 +3,8 @@ import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
 import { pkbIdPattern } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
-import type { MechanicOption } from '../mechanics/mechanicApi'
 import type { PkbDraft } from './pkbDraft'
 import { serviceJobsApi } from './serviceJobsApi'
-
-declare const __DJM_PKB_API_ENABLED__: boolean
-declare const __DJM_SERVICE_JOBS_API_ENABLED__: boolean
 
 export const pkbStatusLabels = {
   received: 'Diterima',
@@ -87,7 +83,7 @@ function publicApi(token: string) {
   }
 
   return {
-    jobs: __DJM_SERVICE_JOBS_API_ENABLED__ ? serviceJobsApi(rpc) : null,
+    jobs: serviceJobsApi(rpc),
     async recent(signal: AbortSignal): Promise<PkbSummary[]> {
       const rows = await rpc('djm_list_recent_pkb', {}, signal)
       if (!Array.isArray(rows) || rows.length > 5) throw new Error('Daftar PKB terbaru tidak valid.')
@@ -121,26 +117,9 @@ function publicApi(token: string) {
         (typeof odometerKm !== 'number' || !Number.isSafeInteger(odometerKm) || odometerKm < 0))) {
         throw new Error('Detail PKB tidak valid.')
       }
-      const mechanics = strings(row.mechanics)
-      let assignment: { version: number; mechanics: MechanicOption[] } | null = null
-      if (row.assignment_version !== undefined || row.mechanic_ids !== undefined) {
-        const version = count(row.assignment_version)
-        const ids = strings(row.mechanic_ids)
-        if (!version || ids.length !== mechanics.length || new Set(ids).size !== ids.length) {
-          throw new Error('Penugasan PKB tidak valid.')
-        }
-        const details = row.mechanic_details === undefined ? null : record(row.mechanic_details)
-        assignment = { version, mechanics: mechanics.map((name, index) => {
-          const id = uuid(ids[index])
-          if (!details) return { id, name, phone: null, specialization: null }
-          const detail = record(details[id])
-          if (typeof detail.is_active !== 'boolean') throw new Error('Status mekanik tidak valid.')
-          return { id, name, phone: nullableText(detail.phone), specialization: nullableText(detail.specialization), active: detail.is_active }
-        }) }
-      }
       return { ...base, odometerKm, complaint: text(row.complaint), note: nullableText(row.note),
         customerId: row.customer_id === undefined ? null : uuid(row.customer_id),
-        entrustedItems: strings(row.entrusted_items), mechanics, assignment, creator: nullableText(row.created_by_name) }
+        entrustedItems: strings(row.entrusted_items), creator: nullableText(row.created_by_name) }
     },
     async listScoped(scope: 'active' | 'history', query: string, limit: number, offset: number, signal: AbortSignal) {
       const row = record(await rpc('djm_list_pkb_scoped', { p_scope: scope, p_query: query, p_limit: limit, p_offset: offset }, signal))
@@ -160,10 +139,8 @@ function publicApi(token: string) {
 export type PkbApi = ReturnType<typeof publicApi>
 export type PkbDetail = Awaited<ReturnType<PkbApi['detail']>>
 
-export function pkbApiEnabled() { return __DJM_PKB_API_ENABLED__ }
-
 export function usePkbApi() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => pkbApiEnabled() && token && supabase ? publicApi(token) : null, [token])
+  return useMemo(() => token && supabase ? publicApi(token) : null, [token])
 }

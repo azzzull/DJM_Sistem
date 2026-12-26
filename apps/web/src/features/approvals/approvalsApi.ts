@@ -2,7 +2,6 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { useEffect } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
-import { ownerInboxEnabled } from './approvalsConfig'
 
 export type InboxPriceRequest = {
   id: string; pkb_id: string; pkb_number: string; job_id: string; job: string; service_id: string; service: string
@@ -86,7 +85,7 @@ export type ApprovalsApi = ReturnType<typeof createApprovalsApi>
 export function useApprovalsApi() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => ownerInboxEnabled && token && supabase ? createApprovalsApi(token) : null, [token])
+  return useMemo(() => token && supabase ? createApprovalsApi(token) : null, [token])
 }
 
 // Hitungan bersama untuk badge navigasi. "baru" berarti jumlah naik sejak Owner terakhir membuka inbox.

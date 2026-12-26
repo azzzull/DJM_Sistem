@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test'
 import type { BrowserContext, Locator, Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_SERVICE_PRICELIST !== 'true', 'Kandidat 034 perlu diaktifkan.')
-
 const master = '/lainnya/master-data'
 const path = `${master}/jasa-servis`
 const id = '03400000-0000-4000-a000-000000000001'
@@ -20,11 +18,12 @@ type ModelPrice = { model_id: string; tariff: string; confirmed_free: boolean }
 type Fixture = {
   id: string; code: string; name: string; category: string; notes: string | null; edit_version: number; active: boolean
   general_tariff: string | null; model_count: number
+  configuration_tariffs: []
   model_tariffs: { model_id: string; model_name: string; brand_name: string; model_active: boolean; tariff: string }[]
 }
 
 const activeFixture: Fixture = { id, code: 'JAS-000031', name: longName, category: 'Perawatan', notes: 'Catatan uji', edit_version: 1,
-  active: true, general_tariff: '350000.00', model_count: 1,
+  active: true, general_tariff: '350000.00', model_count: 1, configuration_tariffs: [],
   model_tariffs: [{ model_id: first.id, model_name: first.name, brand_name: brand.name, model_active: true, tariff: '400000.00' }] }
 const draftFixture: Fixture = { ...activeFixture, id: draftId, code: 'JAS-000032', name: 'Jasa draf uji', category: 'Pemeriksaan',
   active: false, general_tariff: null, model_count: 0, model_tariffs: [] }
@@ -59,7 +58,7 @@ async function stubCatalog(context: BrowserContext, records: Fixture[], { loseFi
       const prices = args.p_model_tariffs as ModelPrice[]
       const next: Fixture = { id: item?.id ?? id, code: item?.code ?? 'JAS-000031', name: String(args.p_name), category: String(args.p_category),
         notes: args.p_notes ? String(args.p_notes) : null, active: Boolean(args.p_active), edit_version: (item?.edit_version ?? 0) + 1,
-        general_tariff: args.p_general_tariff === null ? null : Number(args.p_general_tariff).toFixed(2), model_count: prices.length,
+        general_tariff: args.p_general_tariff === null ? null : Number(args.p_general_tariff).toFixed(2), model_count: prices.length, configuration_tariffs: [],
         model_tariffs: prices.map(({ model_id, tariff }) => ({ model_id,
           model_name: [first, second, third].find(({ id }) => id === model_id)!.name,
           brand_name: model_id === third.id ? otherBrand.name : brand.name, model_active: true, tariff: Number(tariff).toFixed(2) })) }
@@ -76,6 +75,7 @@ async function stubCatalog(context: BrowserContext, records: Fixture[], { loseFi
 async function choose(page: Page, trigger: Locator, option: string) {
   await trigger.click()
   await page.getByRole('option', { name: option, exact: true }).click()
+  await expect(trigger).toBeFocused()
 }
 
 async function expectFit(page: Page, dialog = false) {
@@ -109,9 +109,9 @@ test('Owner membuat satu jasa dengan dua tarif, mengulang simpan yang sama, meng
   await expect(rowA.getByRole('combobox', { name: 'Model kendaraan' })).toHaveText('Pilih model')
   await choose(page, rowA.getByRole('combobox', { name: 'Merek kendaraan' }), brand.name)
   await choose(page, rowA.getByRole('combobox', { name: 'Model kendaraan' }), first.name)
-  const firstTariff = rowA.getByRole('textbox', { name: 'Tarif model' })
+  const firstTariff = rowA.getByRole('textbox', { name: 'Tarif Default Model' })
   await firstTariff.pressSequentially('125000')
-  await expect(firstTariff).toHaveValue('125,000')
+  await expect(firstTariff).toHaveValue('125.000')
 
   await dialog.getByRole('button', { name: 'Tambah Tarif Model' }).click()
   const rowB = rows.nth(1)
@@ -119,9 +119,10 @@ test('Owner membuat satu jasa dengan dua tarif, mengulang simpan yang sama, meng
   await rowB.getByRole('combobox', { name: 'Model kendaraan' }).click()
   await expect(page.getByRole('option', { name: first.name })).toHaveAttribute('aria-disabled', 'true')
   await page.getByRole('option', { name: second.name }).click()
-  const secondTariff = rowB.getByRole('textbox', { name: 'Tarif model' })
+  await expect(rowB.getByRole('combobox', { name: 'Model kendaraan' })).toBeFocused()
+  const secondTariff = rowB.getByRole('textbox', { name: 'Tarif Default Model' })
   await secondTariff.pressSequentially('190000,25')
-  await expect(secondTariff).toHaveValue('190,000.25')
+  await expect(secondTariff).toHaveValue('190.000,25')
   await dialog.getByRole('button', { name: 'Tambah Tarif Model' }).click()
   await rows.nth(2).getByRole('button', { name: 'Hapus baris' }).click()
   await dialog.getByRole('checkbox', { name: 'Aktifkan jasa' }).check()
@@ -154,8 +155,8 @@ test('Owner membuat satu jasa dengan dua tarif, mengulang simpan yang sama, meng
 
   await page.getByRole('button', { name: 'Edit Jasa' }).click()
   const edit = page.getByRole('dialog', { name: 'Edit Jasa' })
-  const existingA = edit.getByRole('group', { name: `${brand.name} ${first.name}` }).getByRole('textbox', { name: 'Tarif model' })
-  const existingB = edit.getByRole('group', { name: `${brand.name} ${second.name}` }).getByRole('textbox', { name: 'Tarif model' })
+  const existingA = edit.getByRole('group', { name: `${brand.name} ${first.name}` }).getByRole('textbox', { name: 'Tarif Default Model' })
+  const existingB = edit.getByRole('group', { name: `${brand.name} ${second.name}` }).getByRole('textbox', { name: 'Tarif Default Model' })
   await expect(existingA).toHaveValue('125.000')
   await expect(existingB).toHaveValue('190.000,25')
   await existingA.fill('135000')
@@ -188,7 +189,7 @@ test('Admin mencari jasa aktif, membaca tarif yang berlaku, dan pulih dari kegag
   await page.getByRole('link', { name: new RegExp(longName) }).click()
   await expect(page.getByRole('button', { name: 'Edit Jasa' })).toHaveCount(0)
   await choose(page, page.getByRole('combobox', { name: 'Model kendaraan' }), `${brand.name} ${first.name}`)
-  await expect(page.getByRole('status').filter({ hasText: 'Tarif khusus model' })).toHaveText('Rp. 400.000 · Tarif khusus model')
+  await expect(page.getByRole('status').filter({ hasText: 'Tarif Default Model' })).toHaveText('Rp. 400.000 · Tarif Default Model')
   await choose(page, page.getByRole('combobox', { name: 'Model kendaraan' }), `${otherBrand.name} ${third.name}`)
   await expect(page.getByRole('status').filter({ hasText: 'Tarif umum' })).toHaveText('Rp. 350.000 · Tarif umum')
   for (const width of widths) {
@@ -207,24 +208,24 @@ test('Owner dapat menyimpan draf tanpa harga dan mengaktifkan tarif nol setelah 
   const dialog = page.getByRole('dialog')
   const generalTariff = dialog.getByRole('textbox', { name: 'Tarif Umum' })
   await generalTariff.pressSequentially('50000')
-  await expect(generalTariff).toHaveValue('50,000')
+  await expect(generalTariff).toHaveValue('50.000')
   await generalTariff.press('Backspace')
-  await expect(generalTariff).toHaveValue('5,000')
+  await expect(generalTariff).toHaveValue('5.000')
   await generalTariff.press('Home')
   await generalTariff.press('ArrowRight')
   await generalTariff.press('9')
-  await expect(generalTariff).toHaveValue('59,000')
+  await expect(generalTariff).toHaveValue('59.000')
   expect(await generalTariff.evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(2)
   await generalTariff.press('ArrowRight')
   await generalTariff.press('Backspace')
-  await expect(generalTariff).toHaveValue('5,000')
+  await expect(generalTariff).toHaveValue('5.000')
   await generalTariff.press('Delete')
   await expect(generalTariff).toHaveValue('500')
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.evaluate(() => navigator.clipboard.writeText('Rp. 45.678,90'))
   await generalTariff.selectText()
   await generalTariff.press('Control+v')
-  await expect(generalTariff).toHaveValue('45,678.90')
+  await expect(generalTariff).toHaveValue('45.678,90')
   await generalTariff.press('Tab')
   await expect(generalTariff).toHaveValue('45.678,9')
   await generalTariff.clear()
@@ -247,7 +248,7 @@ test('Owner dapat menyimpan draf tanpa harga dan mengaktifkan tarif nol setelah 
   expect(calls).toHaveLength(1)
   await confirmation.check()
   await dialog.getByRole('button', { name: 'Simpan', exact: true }).click()
-  await expect(page.getByText('Rp. 0 · Untuk model tanpa tarif khusus')).toBeVisible()
+  await expect(page.getByText('Rp. 0', { exact: true })).toBeVisible()
   expect(calls[1]).toMatchObject({ p_service_id: id, p_general_tariff: '0', p_general_confirmed_free: true, p_active: true })
   await page.getByRole('link', { name: 'Katalog Jasa' }).click()
   await choose(page, page.getByRole('combobox', { name: 'Status' }), 'Nonaktif')

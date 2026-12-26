@@ -1,26 +1,21 @@
-import { Archive, CarFront, Cog, Layers3, Package, Truck, Users, Wrench } from 'lucide-react'
+import { CarFront, HardHat, Package, Tags, Truck, Users, Warehouse, Wrench } from 'lucide-react'
 import { masterPath, sparepartMasterPath as sparepartPath } from '../../app/navigation'
 import { Card } from '../../shared/ui/primitives'
 import { EmptyState } from '../../shared/ui/feedback'
 import { DetailHeader, ModuleCard } from '../../shared/ui/management'
-import { customerListEnabled } from '../pkb/customerApi'
 import { unavailableContextualApi } from '../pkb/contextualApi'
 import type { ContextualApi } from '../pkb/contextualApi'
-import { vehicleCatalogManagementEnabled } from '../vehicle-catalog/catalogApi'
 import { MechanicDirectoryPage, mechanicPath } from '../mechanics/MechanicDirectoryPage'
-import { mechanicManagementEnabled } from '../mechanics/mechanicApi'
 import { CustomerDirectoryPage, customerPath } from './CustomerDirectoryPage'
 import { CustomerDetailPage } from './CustomerDetailPage'
 import { VehicleCatalogPage } from './VehicleCatalogPage'
-import { vehicleIdPattern, vehicleRegistryEnabled } from '../vehicles/vehicleApi'
+import { vehicleIdPattern } from '../vehicles/vehicleApi'
 import { VehicleDirectoryPage, vehiclePath } from './VehicleDirectoryPage'
 import { VehicleDetailPage } from './VehicleDetailPage'
 import { SparepartDirectoryPage, SparepartDetailPage } from '../inventory-master/SparepartPages'
 import { SupplierDirectoryPage, SupplierDetailPage } from '../inventory-master/SupplierPages'
 import { RackDirectoryPage, RackDetailPage } from '../inventory-master/RackPages'
-import { rackMasterEnabled } from '../inventory-master/inventoryApi'
 import { ServiceCatalogPage, ServiceCatalogDetailPage, serviceCatalogPath } from '../service-pricelist/ServiceCatalogPages'
-import { servicePricelistEnabled } from '../service-pricelist/servicePricelistApi'
 
 const catalogPath = `${masterPath}/katalog-kendaraan`
 const supplierPath = `${masterPath}/supplier`
@@ -29,17 +24,17 @@ const rackPath = `${masterPath}/rak`
 const modules = [
   { title: 'Pelanggan', description: 'Kelola kontak, status, dan profil pelanggan.', icon: Users, to: customerPath },
   { title: 'Kendaraan', description: 'Cari dan daftarkan kendaraan, serta lihat identitasnya.', icon: CarFront, to: vehiclePath,
-    status: vehicleRegistryEnabled() ? undefined : 'Daftar belum tersedia' },
-  { title: 'Merek & Model Kendaraan', description: 'Kelola merek dan model kendaraan.', icon: Layers3, to: catalogPath,
-    status: vehicleCatalogManagementEnabled() ? undefined : 'Akses terbatas' },
-  { title: 'Mekanik', description: 'Kelola kontak, spesialisasi, dan status mekanik.', icon: Wrench, to: mechanicPath,
-    status: mechanicManagementEnabled() ? undefined : 'API belum aktif' },
+    status: undefined },
+  { title: 'Merek & Model Kendaraan', description: 'Kelola merek dan model kendaraan.', icon: Tags, to: catalogPath,
+    status: undefined },
+  { title: 'Mekanik', description: 'Kelola kontak, spesialisasi, dan status mekanik.', icon: HardHat, to: mechanicPath,
+    status: undefined },
   { title: 'Supplier', description: 'Kelola kontak pemasok dan mitra bengkel.', icon: Truck, to: supplierPath },
-  { title: 'Sparepart', description: 'Kelola katalog suku cadang dan satuannya.', icon: Cog, to: sparepartPath },
-  { title: 'Lokasi Rak', description: 'Kelola lokasi penyimpanan suku cadang.', icon: Archive,
-    to: rackMasterEnabled ? rackPath : undefined, status: rackMasterEnabled ? undefined : 'Belum tersedia' },
-  ...(servicePricelistEnabled ? [{ title: 'Jasa Servis', description: 'Lihat katalog dan tarif jasa per model kendaraan.',
-    icon: Wrench, to: serviceCatalogPath }] : []),
+  { title: 'Sparepart', description: 'Kelola katalog suku cadang dan satuannya.', icon: Package, to: sparepartPath },
+  { title: 'Lokasi Rak', description: 'Kelola lokasi penyimpanan suku cadang.', icon: Warehouse,
+    to: rackPath, status: undefined },
+  ...([{ title: 'Jasa Servis', description: 'Lihat katalog dan tarif jasa per model kendaraan.',
+    icon: Wrench, to: serviceCatalogPath }]),
 ]
 
 export function MasterDataPage({ path, api = unavailableContextualApi }: { path: string; api?: ContextualApi }) {
@@ -53,14 +48,14 @@ function MasterDataContent({ path, api }: { path: string; api: ContextualApi }) 
   if (path === mechanicPath) return <MechanicDirectoryPage />
   if (path === sparepartPath) return <SparepartDirectoryPage path={sparepartPath} />
   if (path === supplierPath) return <SupplierDirectoryPage path={supplierPath} />
-  if (rackMasterEnabled && path === rackPath) return <RackDirectoryPage path={rackPath} />
+  if (path === rackPath) return <RackDirectoryPage path={rackPath} />
   const rackId = path.startsWith(`${rackPath}/`) ? path.slice(rackPath.length + 1) : ''
-  if (rackMasterEnabled && vehicleIdPattern.test(rackId)) {
+  if (vehicleIdPattern.test(rackId)) {
     return <RackDetailPage key={rackId} path={rackPath} sparepartPath={sparepartPath} id={rackId.toLowerCase()} />
   }
-  if (servicePricelistEnabled && path === serviceCatalogPath) return <ServiceCatalogPage />
+  if (path === serviceCatalogPath) return <ServiceCatalogPage />
   const serviceId = path.startsWith(`${serviceCatalogPath}/`) ? path.slice(serviceCatalogPath.length + 1) : ''
-  if (servicePricelistEnabled && vehicleIdPattern.test(serviceId)) {
+  if (vehicleIdPattern.test(serviceId)) {
     return <ServiceCatalogDetailPage key={serviceId} id={serviceId.toLowerCase()} />
   }
   const sparepartId = path.startsWith(`${sparepartPath}/`) ? path.slice(sparepartPath.length + 1) : ''
@@ -77,7 +72,7 @@ function MasterDataContent({ path, api }: { path: string; api: ContextualApi }) 
       backTo="/lainnya" backLabel="Kembali ke Lainnya" />
     <ul className="module-grid" aria-label="Modul Master Data" role="list">
       {modules.map((module) => <li key={module.title}><ModuleCard {...module}
-        status={module.to === customerPath && !customerListEnabled() ? 'Daftar belum tersedia' : module.status} /></li>)}
+        status={module.status} /></li>)}
     </ul>
   </>
 

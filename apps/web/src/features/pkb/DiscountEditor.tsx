@@ -1,8 +1,9 @@
+import { ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { FormField, Input } from '../../shared/ui/primitives'
 import { RupiahInput } from '../../shared/ui/RupiahInput'
-import { centsValue, computeDiscount, lineDiscountPayload } from './discountMath'
+import { centsValue, computeDiscount, lineDiscountPayload, toCents } from './discountMath'
 import type { DiscountKind, DiscountLine } from './discountMath'
 
 export type EditorLine = DiscountLine & { label: string; detail?: string }
@@ -16,8 +17,9 @@ export function useDiscountDraft(subtotal: bigint, lines: readonly EditorLine[],
   const [kind, setKind] = useState<DiscountKind>(initial?.kind ?? 'none')
   const [value, setValue] = useState(initial?.value ?? '')
   const result = computeDiscount(subtotal, lines, lineValues, kind, kind === 'percent' ? value.replace(',', '.') : value)
+  const lineCents = (id: string) => result.invalidLines.includes(id) ? 0n : toCents(lineValues[id] ?? '')
   return {
-    lineValues, kind, value, result, subtotal,
+    lineCents, lineValues, kind, value, result, subtotal,
     setLine: (id: string, next: string) => setLineValues((current) => ({ ...current, [id]: next })),
     setKind: (next: DiscountKind) => { setKind(next); setValue('') },
     setValue,
@@ -30,6 +32,21 @@ export function useDiscountDraft(subtotal: bigint, lines: readonly EditorLine[],
 }
 export type DiscountDraft = ReturnType<typeof useDiscountDraft>
 
+/** Subtotal → diskon → total di kaki bon. `draft` = diskon yang sedang diisi Owner, sehingga total ikut berubah. */
+export function BillTotals({ subtotal, lineDiscount = 0n, orderDiscount = 0n, orderLabel = '', total = 'Total', draft }: {
+  subtotal: bigint; lineDiscount?: bigint; orderDiscount?: bigint; orderLabel?: string; total?: string; draft?: DiscountDraft
+}) {
+  const item = lineDiscount + (draft?.result.lineTotal ?? 0n)
+  const order = orderDiscount + (draft?.result.order ?? 0n)
+  const label = draft?.kind === 'percent' && draft.result.order > 0n && !orderDiscount ? ` ${draft.value.trim().replace('.', ',')}%` : orderLabel
+  return <dl className="qs-totals" {...(draft && { role: 'status', 'aria-label': 'Ringkasan diskon' })}>
+    <div><dt>Subtotal</dt><dd>{formatRupiahCents(subtotal)}</dd></div>
+    {item > 0n && <div><dt>Diskon item</dt><dd>− {formatRupiahCents(item)}</dd></div>}
+    {order > 0n && <div><dt>Diskon{label}</dt><dd>− {formatRupiahCents(order)}</dd></div>}
+    <div className="qs-grand"><dt>{total}</dt><dd>{formatRupiahCents(subtotal - item - order)}</dd></div>
+  </dl>
+}
+
 export function DiscountFields({ draft, lines, name, lineDiscounts = true }: {
   draft: DiscountDraft; lines: readonly EditorLine[]; name: string; lineDiscounts?: boolean
 }) {
@@ -37,8 +54,9 @@ export function DiscountFields({ draft, lines, name, lineDiscounts = true }: {
   const hasLineDiscount = result.lineTotal > 0n || result.invalidLines.length > 0
   return <div className="grid min-w-0 gap-3">
     {lineDiscounts && lines.length > 0 && <details className="discount-lines" open={hasLineDiscount || undefined}>
-      <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold">
-        Diskon per item{result.lineTotal > 0n ? ` · ${formatRupiahCents(result.lineTotal)}` : ''}
+      <summary className="min-h-11 cursor-pointer text-sm font-semibold">
+        <span>Diskon per item{result.lineTotal > 0n ? ` · ${formatRupiahCents(result.lineTotal)}` : ''}</span>
+        <ChevronDown size={18} aria-hidden="true" />
       </summary>
       <ul className="grid min-w-0 gap-2" aria-label="Diskon per item">
         {lines.map((line) => <li key={line.id} className="discount-line">
@@ -51,7 +69,7 @@ export function DiscountFields({ draft, lines, name, lineDiscounts = true }: {
       </ul>
     </details>}
     <fieldset className="qs-discount">
-      <legend className="text-sm font-semibold">{lineDiscounts ? 'Diskon total (setelah diskon item)' : 'Diskon total'}</legend>
+      <legend className="mb-2 text-sm font-semibold">{lineDiscounts ? 'Diskon total (setelah diskon item)' : 'Diskon total'}</legend>
       <div role="radiogroup" aria-label="Jenis diskon" className="flex flex-wrap gap-2">
         {([['none', 'Tanpa diskon'], ['percent', 'Persen (%)'], ['amount', 'Nominal (Rp)']] as const).map(([id, label]) =>
           <label key={id} className="qs-radio"><input type="radio" name={name} checked={draft.kind === id}
@@ -62,11 +80,5 @@ export function DiscountFields({ draft, lines, name, lineDiscounts = true }: {
       {draft.kind === 'amount' && <FormField label="Nominal diskon">{(props) =>
         <RupiahInput {...props} value={draft.value} onValueChange={draft.setValue} />}</FormField>}
     </fieldset>
-    <dl className="qs-totals qs-preview" role="status" aria-label="Ringkasan diskon">
-      <div><dt>Subtotal</dt><dd>{formatRupiahCents(draft.subtotal)}</dd></div>
-      {result.lineTotal > 0n && <div><dt>Diskon item</dt><dd>− {formatRupiahCents(result.lineTotal)}</dd></div>}
-      {result.order > 0n && <div><dt>Diskon total</dt><dd>− {formatRupiahCents(result.order)}</dd></div>}
-      <div className="qs-grand"><dt>Total setelah diskon</dt><dd>{formatRupiahCents(result.grand)}</dd></div>
-    </dl>
   </div>
 }

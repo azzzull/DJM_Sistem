@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_STATUS_SYNC !== 'true', 'Aktifkan flag status PKB otomatis (049).')
-
 const id = (n: number) => '04800000-0000-4000-a000-' + String(n).padStart(12, '0')
 const row = (n: number, status: string, number: string) => ({ id: id(n), order_number: number, status, checked_in_at: '2026-12-20T03:00:00Z',
   handover_requested: false, customer: 'Pelanggan Uji', plate: 'B 048 QA', vehicle: 'Pabrikan Uji Model Uji' })
@@ -31,7 +29,6 @@ test('Daftar Servis hanya PKB aktif dan Riwayat memuat yang selesai', async ({ p
   expect(scopes).toContain('history')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
 })
-
 
 test('Filter status memakai dropdown dan tidak meluber', async ({ page, context }) => {
   const statuses: unknown[] = []

@@ -3,13 +3,6 @@ import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
 import { parseConfiguration } from '../vehicle-catalog/configurationApi'
 import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
-import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
-import { finalBillEnabled } from './quoteReviewConfig'
-
-declare const __DJM_PKB_STOCK_ISSUE_API_ENABLED__: boolean
-declare const __DJM_PKB_COMPLETION_API_ENABLED__: boolean
-export const pkbStockIssueEnabled = __DJM_PKB_STOCK_ISSUE_API_ENABLED__
-export const pkbCompletionEnabled = __DJM_PKB_COMPLETION_API_ENABLED__
 
 export const approvalChannels = { whatsapp: 'WhatsApp', phone: 'Telepon', in_person: 'Tatap muka', other: 'Lainnya' } as const
 type Channel = keyof typeof approvalChannels
@@ -245,8 +238,8 @@ function createApi(token: string) {
       if (row.pkb_id !== pkbId) invalid()
       return { pkb_id: pkbId, model_id: nullable(row.model_id, uuid), year: nullable(row.year, integer),
         can_write: boolean(row.can_write), jobs: rows(row.jobs, job),
-        ...(registeredConfigurationEnabled ? { vehicle_id: uuid(row.vehicle_id), brand_id: nullable(row.brand_id, uuid),
-          configuration: nullable(row.configuration, parseConfiguration) } : {}) }
+        ...({ vehicle_id: uuid(row.vehicle_id), brand_id: nullable(row.brand_id, uuid),
+          configuration: nullable(row.configuration, parseConfiguration) }) }
     },
     async issueEstimate(pkbId: string, target: EstimateJob, requestKey: string, fields: {
       channel: string; configurationId: string | null; lines: QuoteLineInput[]
@@ -270,7 +263,7 @@ function createApi(token: string) {
     async decideReview(pkbId: string, reviewId: string, requestKey: string, fields: ReviewDecision, signal: AbortSignal) {
       // 048 mencabut overload 047; bila 048 aktif, keputusan selalu membawa daftar diskon item (boleh kosong).
       const row = await rpc('djm_decide_pkb_quote_review', { p_pkb_id: pkbId, p_review_id: reviewId, p_request_key: requestKey,
-        p_outcome: fields.outcome, ...(finalBillEnabled ? { p_line_discounts: fields.lineDiscounts ?? [] } : {}),
+        p_outcome: fields.outcome, p_line_discounts: fields.lineDiscounts ?? [],
         p_discount_type: fields.discountType, p_discount_value: fields.discountValue, p_note: fields.note }, signal)
       if (row.id !== reviewId) invalid()
       return reviewId
@@ -356,9 +349,12 @@ function createApi(token: string) {
 export function usePkbEstimation() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => token && pkbStockIssueEnabled ? createApi(token) : null, [token])
+  return useMemo(() => token ? createApi(token) : null, [token])
 }
 export type EstimateApi = NonNullable<ReturnType<typeof usePkbEstimation>>
+
+/** 060: tagihan aktual yang di-ACC mengunci pekerjaan dan barang PKB. */
+export const billLockedMessage = 'Tagihan aktual sudah disetujui Owner. Pekerjaan dan barang PKB ini tidak dapat diubah lagi; buat PKB baru untuk pekerjaan tambahan.'
 
 export function estimationError(error: unknown) {
   if (!(error instanceof Error)) return 'Penyimpanan belum terkonfirmasi. Ulangi dengan isian yang sama.'
@@ -366,6 +362,7 @@ export function estimationError(error: unknown) {
   if (!('code' in error)) return error.message
   if ('details' in error) {
     if (error.details === 'bill_stale') return 'Pemakaian atau pekerjaan berubah sejak tagihan diajukan. Kembalikan tagihan, lalu ajukan ulang.'
+    if (error.details === 'bill_approved') return billLockedMessage
     if (error.details === 'jobs_not_completed') return 'Semua pekerjaan harus selesai sebelum tagihan aktual diajukan.'
     if (error.details === 'bill_empty') return 'Belum ada item disetujui yang terpakai untuk ditagihkan.'
   }

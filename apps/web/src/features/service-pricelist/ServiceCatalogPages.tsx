@@ -9,11 +9,9 @@ import { DataToolbar, DetailHeader, DetailSection, Pagination, ResponsiveDataLis
 import type { DataColumn } from '../../shared/ui/management'
 import { Button, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
 import { SelectField } from '../../shared/ui/SelectField'
-import { oilReminderEnabled } from '../oil-reminder/oilReminder'
 import { OilServiceSection } from '../oil-reminder/OilServiceSection'
 import { useRead } from '../pkb/useRead'
 import { configurationLabel, useConfigurations } from '../vehicle-catalog/configurationApi'
-import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
 import { ServiceForm } from './ServiceForm'
 import { tariffLabels, useServicePricelist } from './servicePricelistApi'
 import type { ServiceDetail, ServicePricelistApi, ServiceSummary } from './servicePricelistApi'
@@ -101,7 +99,7 @@ export function ServiceCatalogPage() {
   const [creating, setCreating] = useState(false)
   return <>
     <DetailHeader title="Katalog & Pricelist Jasa" backTo={masterPath} backLabel="Master Data" alignActionWithTitle
-      action={isOwner && <Button onClick={() => setCreating(true)}><Plus size={17} aria-hidden="true" />Tambah Jasa</Button>} />
+      action={isOwner && <Button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />Tambah Jasa</Button>} />
     <ReadResult read={read} label="Katalog jasa">{(items) => <ServiceDirectory items={items} isOwner={isOwner} />}</ReadResult>
     {isOwner && creating && <ServiceForm api={api} onClose={() => setCreating(false)} onSaved={(item) => {
       setCreating(false)
@@ -116,7 +114,7 @@ function ServicePriceLookup({ api, item }: { api: ServicePricelistApi; item: Ser
   const { api: catalog } = useConfigurations()
   const models = useRead(api.models)
   const loadConfigurations = useCallback((signal: AbortSignal) => catalog?.list(signal, model) ?? Promise.resolve([]), [catalog, model])
-  const configurations = useRead(registeredConfigurationEnabled && model ? loadConfigurations : null)
+  const configurations = useRead(model ? loadConfigurations : null)
   const resolver = useCallback((signal: AbortSignal) => api.resolve(item.id, model, signal,
     configuration === 'model-default' ? null : configuration), [api, item.id, model, configuration])
   const price = useRead(model ? resolver : null)
@@ -127,7 +125,7 @@ function ServicePriceLookup({ api, item }: { api: ServicePricelistApi; item: Ser
         options={options} placeholder="Pilih model kendaraan" onValueChange={(id) => { setModel(id); setConfiguration('model-default') }} />}</FormField>
         : <EmptyState title="Belum ada model kendaraan aktif" />
     }}</ReadResult>
-    {registeredConfigurationEnabled && model && <ReadResult read={configurations} label="Konfigurasi kendaraan">{(choices) => {
+    {model && <ReadResult read={configurations} label="Konfigurasi kendaraan">{(choices) => {
       const active = choices.filter(({ catalog_active }) => catalog_active)
       return active.length ? <FormField label="Konfigurasi kendaraan">{(props) => <SelectField {...props} wrapLabels value={configuration}
         onValueChange={setConfiguration} options={[{ value: 'model-default', label: tariffLabels.MODEL_SPECIFIC }, ...active.map((entry) => ({
@@ -135,9 +133,8 @@ function ServicePriceLookup({ api, item }: { api: ServicePricelistApi; item: Ser
         }))]} />}</FormField> : <p className="field-hint">Belum ada konfigurasi aktif untuk model ini.</p>
     }}</ReadResult>}
     {model && <ReadResult read={price} label="Tarif kendaraan">{(result) => <p role="status" className="wrap-anywhere">
-      {result.source === 'UNAVAILABLE' ? (registeredConfigurationEnabled ? `${tariffLabels.UNAVAILABLE} · ${unavailable}` : unavailable)
-        : <><strong>{amount(result.tariff)}</strong>{' · '}{registeredConfigurationEnabled ? tariffLabels[result.source]
-          : result.source === 'GENERAL' ? 'Tarif umum' : 'Tarif khusus model'}</>}
+      {result.source === 'UNAVAILABLE' ? (`${tariffLabels.UNAVAILABLE} · ${unavailable}`)
+        : <><strong>{amount(result.tariff)}</strong>{' · '}{tariffLabels[result.source]}</>}
     </p>}</ReadResult>}
   </DetailSection>
 }
@@ -152,7 +149,7 @@ export function ServiceCatalogDetailPage({ id }: { id: string }) {
   return <>
     <DetailHeader title={item?.name ?? 'Detail Jasa'} backTo={serviceCatalogPath} backLabel="Katalog Jasa" alignActionWithTitle
       action={isOwner && item?.editVersion && <Button onClick={() => setEditing(true)}>Edit Jasa</Button>} />
-    <p role="status" className={notice ? 'field-hint pb-3' : 'sr-only'}>{notice}</p>
+    <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     <ReadResult read={read} label="Detail jasa">{(current) => current ? <div className="grid min-w-0 gap-4">
       <DetailSection title="Informasi Jasa">
         <dl className="grid min-w-0 gap-3 wrap-anywhere min-[550px]:grid-cols-2">
@@ -165,14 +162,14 @@ export function ServiceCatalogDetailPage({ id }: { id: string }) {
       <DetailSection title="Tarif Resmi">
         <dl className="grid min-w-0 gap-4 wrap-anywhere">
           <div><dt className="subheading">Tarif Umum</dt><dd>{current.generalTariff === null
-            ? 'Belum ditetapkan' : `${amount(current.generalTariff)}${registeredConfigurationEnabled ? '' : ' · Untuk model tanpa tarif khusus'}`}</dd></div>
-          <div><dt className="subheading">{registeredConfigurationEnabled ? tariffLabels.MODEL_SPECIFIC : 'Tarif Khusus per Model'} · {current.modelCount.toLocaleString('id-ID')} model</dt>
+            ? 'Belum ditetapkan' : amount(current.generalTariff)}</dd></div>
+          <div><dt className="subheading">{tariffLabels.MODEL_SPECIFIC} · {current.modelCount.toLocaleString('id-ID')} model</dt>
             <dd>{current.tariffs.length ? <ul className="grid gap-2" role="list">
               {current.tariffs.map((row) => <li key={row.modelId} className="flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-1 border-b border-[var(--color-line)] py-2">
                 <span>{row.brandName} {row.modelName}{!row.modelActive && ' (Nonaktif)'}</span><strong>{amount(row.tariff)}</strong>
               </li>)}
             </ul> : 'Belum ada tarif khusus'}</dd></div>
-          {registeredConfigurationEnabled && current.configurationTariffs.length > 0 && <div>
+          {(current.configurationTariffs.length > 0) && <div>
             <dt className="subheading">{tariffLabels.CONFIGURATION_SPECIFIC}</dt>
             <dd><ul className="grid gap-2">{current.configurationTariffs.map(({ configuration, tariff }) => (
               <li key={configuration.id} className="flex min-w-0 flex-wrap justify-between gap-x-4 gap-y-1 border-b border-line py-2">
@@ -181,7 +178,7 @@ export function ServiceCatalogDetailPage({ id }: { id: string }) {
           </div>}
         </dl>
       </DetailSection>
-      {oilReminderEnabled && <OilServiceSection serviceId={current.id} isOwner={isOwner} />}
+      <OilServiceSection serviceId={current.id} isOwner={isOwner} />
       {current.active && <ServicePriceLookup api={api} item={current} />}
       {editing && isOwner && current.editVersion && <ServiceForm api={api} item={current} onClose={() => setEditing(false)}
         onSaved={() => { setEditing(false); setNotice('Perubahan jasa tersimpan.'); read.retry() }} />}

@@ -2,11 +2,9 @@ import { useMemo } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
 import { listVehicleCatalog } from '../vehicle-catalog/catalogApi'
-import { parseLinkedConfiguration, vehicleConfigurationEnabled } from '../vehicle-catalog/configurationApi'
+import { parseLinkedConfiguration } from '../vehicle-catalog/configurationApi'
 import type { ConfigurationFitment, LinkedConfiguration } from '../vehicle-catalog/configurationApi'
-import { sparepartProductsEnabled } from './sparepartProducts'
 import type { ProductFields, SparepartProduct } from './sparepartProducts'
-import { sparepartVariantEnabled } from './sparepartVariant'
 import type { Fitment, ModelFitment, Variant } from './sparepartVariant'
 
 export const partStatuses = {
@@ -16,18 +14,6 @@ export const procurementMethods = { stock: 'Stok', by_order: 'By-Order' } as con
 type PartStatus = keyof typeof partStatuses
 export type ProcurementMethod = keyof typeof procurementMethods
 type PriceStatus = 'official' | 'missing' | 'zero_review' | 'legacy_unverified'
-declare const __DJM_SPAREPART_WORKFLOW_API_ENABLED__: boolean
-declare const __DJM_SPAREPART_EDIT_API_ENABLED__: boolean
-declare const __DJM_SPAREPART_REFERENCE_API_ENABLED__: boolean
-declare const __DJM_SPAREPART_REJECT_API_ENABLED__: boolean
-declare const __DJM_RACK_MASTER_API_ENABLED__: boolean
-declare const __DJM_SPAREPART_VARIANT_BATCH_API_ENABLED__: boolean
-export const sparepartWorkflowEnabled = __DJM_SPAREPART_WORKFLOW_API_ENABLED__
-export const sparepartEditEnabled = __DJM_SPAREPART_EDIT_API_ENABLED__
-export const sparepartReferencesEnabled = __DJM_SPAREPART_REFERENCE_API_ENABLED__
-export const sparepartRejectEnabled = __DJM_SPAREPART_REJECT_API_ENABLED__
-export const rackMasterEnabled = __DJM_RACK_MASTER_API_ENABLED__
-export const sparepartVariantBatchEnabled = __DJM_SPAREPART_VARIANT_BATCH_API_ENABLED__
 export const sparepartBatchLimit = 50
 export type SparepartReferenceKind = 'brand' | 'rack'
 
@@ -174,7 +160,7 @@ function part(value: unknown): Sparepart {
     id: uuid(row.id), name: text(row.name), sku: text(row.sku), ...variant(row),
     unit: text(row.unit), category: optional(row.category, text), minimumStock: optional(row.minimum_stock ?? null, amount),
     master_status: status, procurement_method: method, price_status: priceStatus, selling_price: optional(row.selling_price, amount),
-    catalog: sparepartWorkflowEnabled ? catalogFields(row) : null,
+    catalog: catalogFields(row),
     ...(row.product_id !== undefined && { product_id: uuid(row.product_id), series: optional(row.series ?? null, text),
       display_name: text(row.display_name) }),
   }
@@ -193,7 +179,7 @@ function variantRow(entry: PartRegistration) {
     brand_id: entry.brand, part_number: entry.partNumber, specification: entry.specification || null,
     unit: entry.unit, procurement_method: entry.method, rack_id: entry.rack,
     supplier_ids: entry.suppliers, model_ids: entry.models, fitments: entry.fitments ?? [],
-    ...(vehicleConfigurationEnabled && { configuration_fitments: entry.configurationFitments ?? [] }),
+    configuration_fitments: entry.configurationFitments ?? [],
     ...(entry.pricing && { unit_cost: entry.pricing.cost, selling_price: entry.pricing.price,
       confirm_free: entry.pricing.free, opening_stock: entry.opening, opening_verified: entry.verified }),
   }
@@ -273,7 +259,7 @@ function createInventoryApi(token: string, isOwner: boolean) {
       ...item,
       suppliers: list(row.suppliers, (entry) => reference(record(entry))),
       vehicleModels: item.catalog?.models ?? list(row.vehicle_models, vehicleModel),
-      reviewToken: sparepartWorkflowEnabled && isOwner && (item.master_status === 'pending' || item.master_status === 'draft')
+      reviewToken: isOwner && (item.master_status === 'pending' || item.master_status === 'draft')
         ? text(row.review_token) : null,
       ownerPricing: isOwner ? {
         cost: optional(row.unit_cost, amount), margin: optional(row.margin_amount, amount), version: version(row.price_version),
@@ -355,7 +341,7 @@ function createInventoryApi(token: string, isOwner: boolean) {
     async savePartEdit(key: string, item: SparepartEdit, fields: SparepartEditFields, signal: AbortSignal) {
       const identity = { p_request_key: key, p_sparepart_id: item.id, p_edit_token: item.token }
       const values = { ...partArgs(fields),
-        ...(sparepartVariantEnabled && variantArgs(fields)),
+        ...variantArgs(fields),
         ...priceArgs(fields.pricing), p_selling_price: fields.pricing.price || null,
         p_rack_id: fields.rackId, p_brand_id: fields.brandId, p_minimum_stock: fields.minimum,
         p_change_reason: fields.reason || null, p_counted_stock: fields.stock?.counted ?? null,
@@ -363,12 +349,8 @@ function createInventoryApi(token: string, isOwner: boolean) {
         p_opening_verified: fields.stock?.opening === true,
         p_reactivate_rejected: fields.reactivateRejected,
       }
-      const result = record(await (sparepartProductsEnabled
-        ? rpc('djm_save_product_variant', { ...identity, p_values: values, p_fitments: fields.configurationFitments ?? [],
-          p_series: fields.series?.trim() || null }, signal)
-        : vehicleConfigurationEnabled
-        ? rpc('djm_save_sparepart_configuration_edit', { ...identity, p_values: values, p_fitments: fields.configurationFitments ?? [] }, signal)
-        : rpc(sparepartVariantEnabled ? 'djm_save_sparepart_variant' : 'djm_save_sparepart_edit', { ...identity, ...values }, signal)))
+      const result = record(await rpc('djm_save_product_variant', { ...identity, p_values: values, p_fitments: fields.configurationFitments ?? [],
+          p_series: fields.series?.trim() || null }, signal))
       if (result.id !== item.id || result.sku !== item.sku) invalid()
       const opname = optional(result.opname_id, uuid)
       const movement = optional(result.movement_id, uuid)
@@ -389,25 +371,8 @@ function createInventoryApi(token: string, isOwner: boolean) {
         return { id: uuid(row.id), code: text(row.code), name: optional(row.name ?? null, text) }
       })
     },
-    async createDraft(key: string, fields: PartFields, signal: AbortSignal) {
-      return receipt(await rpc('djm_create_sparepart_draft', { p_request_key: key, ...partArgs(fields) }, signal), 'draft')
-    },
-    async registerPart(key: string, fields: PartFields, rack: string | null, brand: string | null, pricing: PriceFields | null,
-      opening: string | null, verified: boolean, signal: AbortSignal) {
-      const withBrand = sparepartVariantEnabled || (sparepartReferencesEnabled && isOwner)
-      const name = sparepartVariantEnabled ? 'djm_register_sparepart_variant'
-        : withBrand ? 'djm_register_inventory_sparepart_with_brand' : 'djm_register_inventory_sparepart'
-      const result = await rpc(name, {
-        p_request_key: key, ...partArgs(fields), p_rack_id: rack,
-        ...(withBrand && { p_brand_id: brand }),
-        ...(sparepartVariantEnabled && variantArgs(fields)),
-        ...(pricing && { ...priceArgs(pricing), p_opening_stock: opening, p_opening_verified: verified }),
-      }, signal)
-      if (withBrand && optional(record(result).brand_id, uuid) !== brand) invalid()
-      return receipt(result, isOwner ? 'active' : 'pending')
-    },
     async registerVariants(key: string, name: string, category: string, variants: PartRegistration[], signal: AbortSignal) {
-      const result = record(await rpc(vehicleConfigurationEnabled ? 'djm_register_sparepart_configurations' : 'djm_register_sparepart_variants', {
+      const result = record(await rpc('djm_register_sparepart_configurations', {
         p_request_key: key, p_name: name, p_category: category || null,
         p_variants: variants.map(variantRow),
       }, signal))
@@ -434,11 +399,6 @@ function createInventoryApi(token: string, isOwner: boolean) {
       if (result.product_id !== productId) invalid()
       return registeredVariants(result, variants)
     },
-    async approvePart(key: string, id: string, token: string, pricing: PriceFields, signal: AbortSignal) {
-      if (receipt(await rpc('djm_approve_inventory_sparepart', {
-        p_request_key: key, p_sparepart_id: id, p_review_token: token, ...priceArgs(pricing),
-      }, signal), 'active') !== id) invalid()
-    },
     async rejectPart(key: string, item: SparepartDetail, token: string, reason: string, signal: AbortSignal) {
       const result = record(await rpc('djm_reject_inventory_sparepart', {
         p_request_key: key, p_sparepart_id: item.id, p_review_token: token, p_reason: reason,
@@ -455,19 +415,6 @@ function createInventoryApi(token: string, isOwner: boolean) {
       if (result.id !== id || result.active !== fields.active || result.name !== fields.name
         || result.phone !== (fields.phone || null) || result.address !== (fields.address || null)) invalid()
       return result
-    },
-    async setPrices(id: string, expected: number, pricing: PriceFields, reason: string, signal: AbortSignal) {
-      const result = record(await rpc('djm_set_sparepart_prices', {
-        p_sparepart_id: id, p_expected_version: expected, ...priceArgs(pricing), p_reason: reason,
-      }, signal))
-      if (result.id !== id || result.price_status !== 'official' || result.selling_price !== Number(pricing.price)
-        || result.unit_cost !== (pricing.cost === null ? null : Number(pricing.cost))) invalid()
-    },
-    async setMethod(id: string, previous: ProcurementMethod | null, method: string, reason: string, signal: AbortSignal) {
-      const result = record(await rpc('djm_set_sparepart_procurement_method', {
-        p_sparepart_id: id, p_expected_method: previous, p_method: method, p_reason: reason,
-      }, signal))
-      if (result.id !== id || result.procurement_method !== method) invalid()
     },
   }
 }

@@ -2,9 +2,6 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_SPAREPART_PRODUCTS !== 'true' || process.env.DJM_E2E_SPAREPART_VARIANT_BATCH !== 'true',
-  'Aktifkan Master Sparepart Barang → Varian (055).')
-
 const uuid = (suffix: number) => '05500000-0000-4000-a000-' + String(suffix).padStart(12, '0')
 const master = '/lainnya/master-data/sparepart'
 const ok = (json: object | null) => ({ status: 200, json })
@@ -126,4 +123,51 @@ test('Halaman Barang menampilkan varian merek + seri dan detail memakai nama len
   await expect(page.getByRole('heading', { name: 'Oli Mesin 1L - Shell Helix HX7 - 10W-30', level: 1 })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Kembali ke Oli Mesin 1L' })).toBeVisible()
   if (process.env.DJM_SHOT) await page.screenshot({ path: process.env.DJM_SHOT + '/variant-detail.png' })
+})
+
+test('Admin mengusulkan dua varian, membetulkan yang ganda, lalu mengulang dengan kunci yang sama', async ({ page, context }) => {
+  const attempts: Record<string, unknown>[] = []
+  await stubSupabase(context, {
+    catalogManagement: () => ok([]),
+    inventory(rpc, args, account) {
+      expect(account.role).toBe('admin')
+      if (rpc === 'djm_list_sparepart_products') return ok([oil])
+      if (rpc === 'djm_list_inventory_spareparts') return ok(args.p_offset === 0 ? parts : [])
+      if (rpc === 'djm_list_sparepart_brands') return ok(brands)
+      if (rpc === 'djm_list_inventory_racks') return ok(racks)
+      if (rpc !== 'djm_register_product_variants') return ok([])
+      for (const entry of args.p_variants as object[]) {
+        for (const secret of ['selling_price', 'unit_cost', 'opening_stock']) expect(entry).not.toHaveProperty(secret)
+      }
+      attempts.push(args)
+      if (attempts.length === 1) return { status: 409, json: { code: '23505', message: 'Varian sama', details: 'variant_index=2' } }
+      if (attempts.length === 2) return { status: 503, json: { message: 'Respons terputus' } }
+      return ok({ product_id: oil.id, items: [0, 1].map((index) => ({ id: uuid(70 + index), sku: 'SP-07' + index,
+        brand_id: brands[index]!.id, master_status: 'pending' })) })
+    },
+  })
+  await login(page, accounts.admin, master + '?jenis=' + oil.id)
+  await expect(page.getByRole('button', { name: 'Ubah Barang' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Tambah Varian', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Tambah Varian' })
+  await dialog.getByRole('button', { name: 'Tambah Varian', exact: true }).click()
+  const card = (number: number) => dialog.getByRole('group', { name: 'Varian ' + number, exact: true })
+  await expect(card(2)).toBeFocused()
+  for (const number of [1, 2]) {
+    await choose(page, card(number), 'Merek sparepart', 'Shell')
+    await choose(page, card(number), 'Metode pengadaan', 'Stok')
+    await card(number).getByRole('textbox', { name: 'Nomor part / OEM' }).fill('OEM-1')
+  }
+  await expect(dialog.getByLabel(/Harga jual|Modal acuan|Stok awal/)).toHaveCount(0)
+  await noOverflow(page)
+  const submit = dialog.getByRole('button', { name: 'Ajukan Varian' })
+  await submit.click()
+  await expect(dialog.getByRole('alert')).toContainText('Varian 2')
+  await choose(page, card(2), 'Merek sparepart', 'Motul')
+  await submit.click()
+  await expect(dialog.getByRole('alert')).toContainText('Coba lagi dengan isian yang sama.')
+  await submit.click()
+  await expect(page.getByRole('dialog', { name: '2 varian diajukan' })).toContainText('Menunggu persetujuan Owner.')
+  expect(attempts[2]).toEqual(attempts[1])
+  expect(attempts[1]!.p_request_key).toBe(attempts[0]!.p_request_key)
 })

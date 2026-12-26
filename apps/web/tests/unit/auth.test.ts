@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import type { Session } from '@supabase/supabase-js'
 import { readSupabaseConfig } from '../../src/features/auth/config.ts'
 import { authReducer, profileFailure, readStaffProfile, routeAccess, sessionOf } from '../../src/features/auth/session-state.ts'
-import type { AuthState, Role } from '../../src/features/auth/session-state.ts'
+import type { AuthState, ProfileResult, Role } from '../../src/features/auth/session-state.ts'
 
 const timing = { now: 1_000, online: true }
 const initial: AuthState = { status: 'restoring', revision: 0 }
@@ -76,14 +76,26 @@ test('respon profil dan hasil restore lama diabaikan setelah ganti akun', () => 
   assert.equal(authReducer(adminCheck, { type: 'expired', session: ownerSession }), adminCheck)
 })
 
-test('rotasi token, offline, retry, dan logout membuang profil terverifikasi', () => {
+test('rotasi token dan offline mempertahankan halaman, lalu profil diperiksa ulang', () => {
   const owner = authenticated('owner')
+  assert.equal(authReducer(owner, { type: 'offline' }), owner)
   const refreshed = authReducer(owner, { type: 'session', session: session('owner', 'new-token'), ...timing })
-  assert.equal(routeAccess(refreshed, timing.now), 'checking')
-  assert.equal('staff' in refreshed, false)
-  const offline = authReducer(owner, { type: 'offline' })
+  assert.equal(routeAccess(refreshed, timing.now), 'authenticated')
+  assert.equal(sessionOf(refreshed)?.access_token, 'new-token')
+  const verify = (result: ProfileResult) => authReducer(refreshed, { type: 'verified', revision: refreshed.revision, now: timing.now, result })
+  assert.equal(routeAccess(verify({ status: 'error', issue: 'timeout' }), timing.now), 'authenticated')
+  assert.equal(routeAccess(verify({ status: 'denied' }), timing.now), 'denied')
+  assert.equal(routeAccess(verify({ status: 'anonymous' }), timing.now), 'anonymous')
+  assert.equal(routeAccess(verify({ status: 'authenticated', staff: profile('owner', 'admin') }), timing.now, true), 'forbidden')
+  const otherAccount = authReducer(owner, { type: 'session', session: session('admin'), ...timing })
+  assert.equal(routeAccess(otherAccount, timing.now), 'checking')
+  assert.equal('staff' in otherAccount, false)
+})
+
+test('offline saat pemeriksaan pertama, retry, dan logout tetap memblokir', () => {
+  const owner = authenticated('owner')
+  const offline = authReducer(authReducer(initial, { type: 'session', session: session('owner'), ...timing }), { type: 'offline' })
   assert.equal(routeAccess(offline, timing.now), 'error')
-  assert.equal('staff' in offline, false)
   const retry = authReducer(offline, { type: 'retry', ...timing })
   assert.equal(routeAccess(retry, timing.now), 'checking')
   const loggingOut = authReducer(owner, { type: 'logout-start' })

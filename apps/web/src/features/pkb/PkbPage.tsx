@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router'
@@ -15,8 +16,6 @@ import type { PkbDraft } from './pkbDraft'
 import type { PkbSelection } from './selection'
 import { useCommand } from './useCommand'
 
-declare const __DJM_VEHICLE_CUSTODY_FLOW_ENABLED__: boolean
-
 const steps = ['Pelanggan & Kendaraan', 'Data Masuk'] as const
 
 export default function PkbPage({ api = unavailableContextualApi }: { api?: ContextualApi }) {
@@ -28,7 +27,6 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
   const [leaveVehicle, setLeaveVehicle] = useState(false)
   const [step, setStep] = useState<1 | 2>(1)
   const ready = Boolean(selection.customer && selection.vehicleId)
-  const custodyFlow = __DJM_VEHICLE_CUSTODY_FLOW_ENABLED__
   const [failure, setFailure] = useState<{ message: string; unconfirmed?: boolean; terminal?: boolean }>()
   const attempt = useRef<{ key: string; draft: PkbDraft } | null>(null)
   const feedback = useRef<HTMLParagraphElement>(null)
@@ -57,7 +55,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
     const previouslyUnconfirmed = Boolean(failure?.unconfirmed)
     setFailure(undefined)
     void command.execute((signal) => pkb.create(draft, key, signal), ({ id }) => {
-      navigate(custodyFlow && leaveVehicle ? `/servis/${id}?titip=1` : `/servis/${id}`, { replace: true })
+      navigate(leaveVehicle ? `/servis/${id}?titip=1` : `/servis/${id}`, { replace: true })
     }, (error) => {
       const response = error as { code?: string; details?: string; status?: number } | null
       switch (response?.details) {
@@ -103,12 +101,12 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
       <ol className="stepper" aria-label="Langkah Buat PKB">
         {steps.map((label, index) => <li key={label} className="stepper-item"
           aria-current={step === index + 1 ? 'step' : undefined} data-done={step > index + 1 ? 'true' : undefined}>
-          <span className="stepper-dot" aria-hidden="true">{step > index + 1 ? '✓' : index + 1}</span>
+          <span className="stepper-dot" aria-hidden="true">{step > index + 1 ? <Check size={14} strokeWidth={2.5} /> : index + 1}</span>
           <span className="min-w-0 wrap-anywhere">{label}</span>
         </li>)}
       </ol>
       <div className="grid min-w-0 gap-4">
-        <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-6" inert={locked} hidden={step !== 1}>
+        <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-5" inert={locked} hidden={step !== 1}>
           <h2 className="font-bold">Pelanggan &amp; Kendaraan</h2>
           <CustomerVehicleFields api={api} customerDialogLayout="popup" selection={selection}
             setSelection={setSelection} refreshVersion={vehicleRevision} />
@@ -125,7 +123,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
               event.preventDefault()
             }
           }}>
-          <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-6" inert={locked}>
+          <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-5" inert={locked}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold">Informasi Kendaraan Masuk</h2>
               {selection.customer && <p className="subheading min-w-0 wrap-anywhere">{selection.customer.name}</p>}
@@ -144,12 +142,12 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
             <FormField label="Catatan tambahan">
               {(props) => <textarea {...props} className="field-control" name="note" rows={2} />}
             </FormField>
-            {custodyFlow && <label className="flex min-h-11 cursor-pointer items-start gap-2 text-sm">
+            <label className="flex min-h-11 cursor-pointer items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1 size-4 accent-action" checked={leaveVehicle}
                 onChange={(event) => setLeaveVehicle(event.target.checked)} />
               <span><span className="font-semibold">Kendaraan ditinggal di bengkel</span>
                 <span className="field-hint block">Setelah PKB tersimpan, form Catat Titip (ceklis barang di kendaraan) langsung terbuka.</span></span>
-            </label>}
+            </label>
           </Card>
           <div className="action-bar">
             <Button variant="ghost" disabled={command.pending} onClick={() => setStep(1)}>Kembali</Button>

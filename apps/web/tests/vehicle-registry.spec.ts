@@ -65,8 +65,6 @@ async function noOverflow(page: Page) {
     .every((el) => el.scrollWidth <= el.clientWidth))).toBe(true)
 }
 
-test.skip(process.env.DJM_E2E_VEHICLE_REGISTRY === 'false', 'Registri dinonaktifkan pada build ini.')
-
 test('daftar kendaraan memakai pagination, pencarian, filter dan urutan server; detail menampilkan identitas dan histori', async ({ page, context }, info) => {
   const rows = Array.from({ length: 22 }, (_, index) => ({ ...row, vehicle_id: idAt(index + 1),
     plate: index ? `B ${1200 + index} QA` : row.plate, is_active: index !== 21,
@@ -126,9 +124,7 @@ test('daftar kendaraan memakai pagination, pencarian, filter dan urutan server; 
     const corner = document.elementFromPoint(bounds.left + 1, bounds.bottom - 1)
     return !table.contains(corner) && parseFloat(getComputedStyle(frame).borderBottomLeftRadius) > 0
   })).toBe(true)
-  if (process.env.DJM_E2E_VEHICLE_MANAGEMENT === 'false') {
-    await expect(page.getByText('Layanan perubahan kendaraan belum tersedia.')).toBeVisible()
-  } else await expect(page.getByRole('button', { name: 'Edit Informasi Umum' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit Informasi Umum' })).toBeVisible()
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 })
     await noOverflow(page)
@@ -271,7 +267,7 @@ test('detail pelanggan memakai konteks tetap dan memuat ulang kendaraan setelah 
   expect(reads).toEqual([customerId, customerId])
 })
 
-test('PKB mempertahankan draft, memakai request key yang sama saat retry dan memilih UUID setelah refresh', async ({ page, context }) => {
+test('PKB memakai request key yang sama saat retry dan memilih UUID setelah refresh', async ({ page, context }) => {
   let key: unknown
   let completed = false
   let unblock = () => {}
@@ -300,9 +296,6 @@ test('PKB mempertahankan draft, memakai request key yang sama saat retry dan mem
       return { status: 200, json: { status: 'registered', customer_id: customerId, vehicle_id: vehicleId } }
     } })
   await login(page, accounts.admin, '/servis/baru')
-  await page.getByLabel('Kilometer masuk').fill('55555')
-  await page.getByLabel('Keluhan pelanggan').fill('Tes draft kendaraan')
-  await page.getByLabel('Catatan tambahan').fill('Dongkrak dititipkan')
   await keyboardChoose(page.getByRole('combobox', { name: 'Cari pelanggan' }), 'Pelanggan QA')
   await page.getByRole('button', { name: 'Tambah Kendaraan' }).click()
   const dialog = page.getByRole('dialog', { name: 'Tambah Kendaraan' })
@@ -317,11 +310,8 @@ test('PKB mempertahankan draft, memakai request key yang sama saat retry dan mem
   await expect(page.getByRole('radio')).toHaveCount(0)
   unblock()
   await expect(page.getByRole('radio', { name: 'Hyundai Trajet · B 1200 QA' })).toBeChecked()
-  await expect(page.getByText('Riwayat oli belum tersedia')).toBeVisible()
-  await expect(page.getByLabel('Kilometer masuk')).toHaveValue('55555')
-  await expect(page.getByLabel('Keluhan pelanggan')).toHaveValue('Tes draft kendaraan')
-  await expect(page.getByLabel('Catatan tambahan')).toHaveValue('Dongkrak dititipkan')
-  await expect(page.getByRole('button', { name: 'Simpan PKB' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Lanjut ke Data Masuk' }).click()
+  await expect(page.getByLabel('Kilometer masuk')).toBeVisible()
 })
 
 test('hasil bermasalah gagal tertutup, konflik server mengunci simpan, dan UUID existing bisa dipilih', async ({ page, context }) => {

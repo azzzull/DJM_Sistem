@@ -1,3 +1,5 @@
+import { billLockedMessage } from './pkbEstimationApi'
+
 export type WorkshopSaveFailure = { next: 'refresh' | 'retry' | 'edit' | 'close'; message: string }
 
 export function saveFailure(error: unknown): WorkshopSaveFailure {
@@ -14,6 +16,7 @@ export function saveFailure(error: unknown): WorkshopSaveFailure {
   if (code === 'DJ073') return { next: 'edit', message: 'Stok fisik tidak mencukupi atau satuan SKU sudah berubah.' }
   if (code === 'DJ079' || code === 'DJ085' || code === 'DJ071' || code === 'DJ074')
     return { next: 'refresh', message: 'Periksa status, persetujuan, dan kecocokan pada PKB terbaru.' }
+  if (details === 'bill_approved') return { next: 'refresh', message: billLockedMessage }
   if (details === 'job_approval_required')
     return { next: 'refresh', message: 'Persetujuan pelanggan untuk item estimasi pekerjaan ini belum tercatat.' }
   if (details === 'workshop_mechanic_ineligible' || details === 'job_mechanic_ineligible')

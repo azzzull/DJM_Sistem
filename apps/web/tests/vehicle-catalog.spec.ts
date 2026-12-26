@@ -39,6 +39,7 @@ async function catalogFixture(context: BrowserContext, failFirstBrand = false) {
         status: 200, json: brands.map((brand) => ({ ...brand, model_count: models.filter((model) => model.brand_id === brand.id).length })),
       }
       if (rpc === 'djm_list_vehicle_models') return { status: 200, json: models.filter((model) => model.brand_id === args.p_brand_id) }
+      if (rpc === 'djm_list_vehicle_configurations') return { status: 200, json: [] }
       writes.push({ rpc, args, role: account.role })
       const records = rpc.endsWith('_model') ? models : brands
       if (rpc.includes('_create_')) {
@@ -82,7 +83,6 @@ async function openVehicle(page: Page) {
 }
 
 test.describe('Manajemen katalog 011', () => {
-  test.skip(process.env.DJM_E2E_VEHICLE_CATALOG === 'false', 'Fixture rollout 011 diaktifkan untuk rangkaian ini.')
 
   test('Owner menambah, mengedit, dan menonaktifkan dari Master Data dengan fokus yang dapat dipulihkan', async ({ page, context }) => {
     const { writes } = await catalogFixture(context)
@@ -160,8 +160,6 @@ test.describe('Manajemen katalog 011', () => {
       if (new URL(request.url()).pathname.endsWith('/rpc/djm_create_service_order')) pkbWrites.push(request.url())
     })
     await login(page, accounts.admin, '/servis/baru')
-    const complaint = page.getByRole('textbox', { name: 'Keluhan pelanggan' })
-    await complaint.fill('Mesin bergetar saat dingin')
     const vehicle = await openVehicle(page)
     const plate = vehicle.getByRole('textbox', { name: 'Plat Nomer', exact: true })
     await plate.fill('B 2026 QA')
@@ -197,9 +195,8 @@ test.describe('Manajemen katalog 011', () => {
     await expect(vehicle.getByRole('button', { name: 'Periksa Kendaraan' })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await vehicle.getByRole('button', { name: 'Buang perubahan' }).click()
-    await expect(complaint).toHaveValue('Mesin bergetar saat dingin')
-    await page.getByRole('button', { name: 'Simpan PKB' }).click()
-    await expect(page.getByRole('alert')).toHaveText('Pilih pelanggan dan kendaraan yang akan masuk.')
+    await expect(page.getByText('Pelanggan Katalog', { exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Lanjut ke Data Masuk' })).toBeDisabled()
     expect(pkbWrites).toHaveLength(0)
 
     await page.goto(path)

@@ -1,2 +1,0 @@
-declare const __DJM_PROCUREMENT_API_ENABLED__: boolean
-export const procurementEnabled = __DJM_PROCUREMENT_API_ENABLED__

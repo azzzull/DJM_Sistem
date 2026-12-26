@@ -1,3 +1,0 @@
-declare const __DJM_INVENTORY_STOCK_API_ENABLED__: boolean
-
-export const inventoryStockEnabled = __DJM_INVENTORY_STOCK_API_ENABLED__

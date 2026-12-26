@@ -11,7 +11,7 @@ import { InventoryDirectory, InventoryFields, InventoryRead } from './InventoryU
 import { RackForm, rackStatuses } from './RackForm'
 import { useInventory } from './inventoryApi'
 import type { Rack, RackPart } from './inventoryApi'
-import { fitmentSummary, sparepartVariantEnabled, variantLabel } from './sparepartVariant'
+import { fitmentSummary, variantLabel } from './sparepartVariant'
 
 type RackListItem = Rack & { name: string; area: string | null }
 const quantity = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 })
@@ -35,7 +35,7 @@ export function RackDirectoryPage({ path }: { path: string }) {
   ]
   return <>
     <DetailHeader title="Master Rak" backTo={masterPath} backLabel="Master Data" alignActionWithTitle
-      action={<Button onClick={() => setCreating(true)}><Plus size={17} aria-hidden="true" />Tambah Rak</Button>} />
+      action={<Button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />Tambah Rak</Button>} />
     <InventoryRead read={read} label="Daftar rak">{(items) => <InventoryDirectory
       items={items.map((item) => ({ ...item, area: item.name, name: item.code }))} label="Rak" path={path}
       columns={columns} options={rackStatuses} statusOf={(item) => item.active ? 'active' : 'inactive'}
@@ -60,19 +60,19 @@ export function RackDetailPage({ path, sparepartPath, id }: { path: string; spar
   const columns: DataColumn<RackPart>[] = [
     { key: 'name', label: 'Sparepart', rowHeader: true, render: (part) => <>
       <Link className="management-row-link whitespace-normal wrap-anywhere" to={`${sparepartPath}/${part.id}`}>{part.name}</Link>
-      {sparepartVariantEnabled && <p className="subheading text-xs wrap-anywhere">{variantLabel(part)}</p>}
+      <p className="subheading text-xs wrap-anywhere">{variantLabel(part)}</p>
     </> },
     { key: 'sku', label: 'SKU', width: showModels ? '19%' : '24%', render: (part) => <span className="wrap-anywhere">{part.sku}</span> },
     { key: 'stock', label: 'Stok tersedia', width: showModels ? '20%' : '27%', render: (part) => <span className="wrap-anywhere">{rackStock(part)}</span> },
   ]
   if (showModels) columns.push({
-    key: 'models', label: sparepartVariantEnabled ? 'Kompatibilitas' : 'Model kompatibel', width: '32%',
+    key: 'models', label: 'Kompatibilitas', width: '32%',
     render: (part) => <span className="wrap-anywhere">{rackModels(part)}</span>,
   })
   return <>
     <DetailHeader title={item?.code ?? 'Detail Rak'} backTo={path} backLabel="Daftar Rak" alignActionWithTitle
       action={item && isOwner && item.editToken && <Button onClick={() => setEditing(true)}>Edit Rak</Button>} />
-    <p role="status" className={notice ? 'field-hint pb-3' : 'sr-only'}>{notice}</p>
+    <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     <InventoryRead read={read} label="Detail rak">{(current) => current ? <div className="grid min-w-0 gap-4">
       <DetailSection title="Informasi rak">
         <InventoryFields values={[
@@ -85,8 +85,8 @@ export function RackDetailPage({ path, sparepartPath, id }: { path: string; spar
           renderCard={(part) => <Link to={`${sparepartPath}/${part.id}`} className="management-list-card">
             <div className="min-w-0 wrap-anywhere"><strong>{part.name}</strong>
               <div className="management-list-meta subheading"><span>{part.sku}</span><span>{rackStock(part)}</span></div>
-              {sparepartVariantEnabled && <p className="subheading">{variantLabel(part)}</p>}
-              {showModels && <p className="subheading mt-1">{sparepartVariantEnabled ? 'Kompatibilitas' : 'Model kompatibel'} · {rackModels(part)}</p>}
+              <p className="subheading">{variantLabel(part)}</p>
+              {showModels && <p className="subheading mt-1">{'Kompatibilitas'} · {rackModels(part)}</p>}
             </div>
           </Link>} /> : <EmptyState title="Belum ada sparepart terkait" />}
       </DetailSection>
@@ -105,6 +105,6 @@ function rackStock(part: RackPart) {
 }
 
 function rackModels(part: RackPart) {
-  if (sparepartVariantEnabled) return fitmentSummary(part.models ?? undefined)
+  return fitmentSummary(part.models ?? undefined)
   return part.models?.map(({ brand, name, active }) => `${brand} ${name}${active ? '' : ' (Nonaktif)'}`).join(', ') || '—'
 }

@@ -13,7 +13,6 @@ import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { catalogWriteError, useVehicleCatalogManagement } from '../vehicle-catalog/catalogApi'
 import type { CatalogBrand, CatalogModel, CatalogRecord } from '../vehicle-catalog/catalogApi'
-import { vehicleConfigurationEnabled } from '../vehicle-catalog/configurationApi'
 import { VehicleConfigurationDialog } from '../vehicle-catalog/VehicleConfigurationDialog'
 
 type CatalogApi = NonNullable<ReturnType<typeof useVehicleCatalogManagement>['api']>
@@ -114,7 +113,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
     if (!canEdit || !record.active) return null
     const buttonClass = compact ? 'management-icon-action' : ''
     return <div className={compact ? 'flex' : 'flex flex-wrap gap-1'}>
-      <Button variant="text" className={`${buttonClass} ${target.kind === 'model' && !vehicleConfigurationEnabled ? 'management-row-trigger' : 'management-row-action'}`}
+      <Button variant="text" className={`${buttonClass} ${'management-row-action'}`}
         aria-label={`Edit ${record.name}`} onClick={() => openEditor({ ...target, action: 'update', record })}>
         {compact ? <Pencil size={16} aria-hidden="true" /> : 'Edit'}
       </Button>
@@ -132,7 +131,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
       aria-label={brand.name} aria-describedby={countId}
       aria-expanded={expanded} aria-controls={expanded ? `${modelsId}-${layout}` : undefined}
       onClick={() => setSelected(expanded ? '' : brand.id)}>
-      <ChevronRight size={15} aria-hidden="true" className={expanded ? 'rotate-90' : undefined} />
+      <ChevronRight size={16} aria-hidden="true" className={expanded ? 'rotate-90' : undefined} />
       <span>
         {brand.name}
         {countId && <span id={countId} className="subheading block font-normal">{brand.modelCount.toLocaleString('id-ID')} model</span>}
@@ -145,7 +144,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
     { key: 'count', label: 'Jumlah model', width: '20%', render: (brand) => brand.modelCount.toLocaleString('id-ID') },
   ]
   if (canEdit) brandColumns.push({ key: 'actions', label: 'Aksi', width: '28%', render: (brand) => actions({ kind: 'brand' }, brand) })
-  const modelName = (model: CatalogModel) => vehicleConfigurationEnabled && selectedBrand
+  const modelName = (model: CatalogModel) => selectedBrand
     ? <Button variant="text" className="management-row-trigger min-w-0 justify-start text-start wrap-anywhere"
       aria-haspopup="dialog" aria-label={`Konfigurasi ${model.name}`}
       onClick={() => setConfiguration({ model, brand: selectedBrand })}>{model.name}</Button>
@@ -187,7 +186,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
       <DetailHeader title="Merek & Model Kendaraan" description="Kelola katalog yang dipakai saat memilih kendaraan."
         backTo={masterPath} backLabel="Kembali ke Master Data"
         action={<Button onClick={() => openEditor({ kind: 'brand', action: 'create' })}><Plus size={16} aria-hidden="true" />Tambah Merek</Button>} />
-      <p className={notice ? 'field-hint pb-3' : 'sr-only'} role="status">{notice}</p>
+      <p className={notice ? 'notice' : 'sr-only'} role="status">{notice}</p>
       <Card role="region" aria-labelledby={brandsId}>
         <div className="grid min-w-0 gap-3 border-b border-line p-4">
           <h2 id={brandsId} ref={brandsHeading} tabIndex={-1} className="font-bold">Daftar merek</h2>

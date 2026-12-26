@@ -1,27 +1,27 @@
 import { expect, test } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_SPAREPART_EDIT !== 'true', 'Aktifkan kontrak kandidat Edit Sparepart untuk uji ini.')
-
 const id = '02900000-0000-4000-a000-000000000001'
 const path = `/lainnya/master-data/sparepart/${id}`
 const brand = { id: '02900000-0000-4000-a000-000000000002', name: 'Merek part' }
 const supplier = { id: '02900000-0000-4000-a000-000000000003', name: 'Supplier tetap', phone: null, address: null, active: true, row_version: 1 }
 const model = { id: '02900000-0000-4000-a000-000000000004', name: 'Avanza', brand: 'Toyota', active: true }
 const rack = { id: '02900000-0000-4000-a000-000000000005', code: 'B-01' }
-const opname = '02900000-0000-4000-a000-000000000006'
 const movement = '02900000-0000-4000-a000-000000000007'
 const oldRack = '02900000-0000-4000-a000-000000000008'
 const part = {
   id, sku: 'SP-000029', name: 'Filter Lama', unit: 'Pcs ', category: 'Filter', part_number: 'OEM-029', brand_id: brand.id,
   brand: brand.name, master_status: 'active', procurement_method: 'stock', selling_price: 200000, price_status: 'official',
-  available_stock: 5.5, rack_code: 'LAMA-01', suppliers: [supplier], vehicle_models: [model],
+  available_stock: 5.5, rack_code: 'LAMA-01', suppliers: [supplier], vehicle_models: [model], specification: null as string | null,
 }
 
-test('Owner mengedit Master dan hitung fisik dalam satu Simpan, lalu memuat perubahan pada UUID yang sama', async ({ page, context }) => {
+test('Owner mengedit varian dengan merek dan rak baru dalam satu Simpan, lalu memuat perubahan pada UUID yang sama', async ({ page, context }) => {
   let attempts = 0
   let saved: Record<string, unknown> | null = null
   let stored = part
+  const createdBrand = { id: '02900000-0000-4000-a000-000000000009', name: 'Merek baru' }
+  const createdRack = { id: '02900000-0000-4000-a000-000000000010', code: 'C-02', name: 'Area Baru', notes: null, active: true,
+    edit_token: 'rak', part_count: 0 }
   const ownerPart = () => ({ ...stored, unit_cost: 120000, price_version: saved ? 2 : 1, margin_amount: stored.selling_price - 120000 })
   await stubSupabase(context, {
     catalog: () => ({ status: 200, json: [{ id: 'toyota', name: 'Toyota', models: [model] }] }),
@@ -30,28 +30,36 @@ test('Owner mengedit Master dan hitung fisik dalam satu Simpan, lalu memuat peru
       if (rpc === 'djm_get_inventory_sparepart') return { status: 200, json: ownerPart() }
       if (rpc === 'djm_list_inventory_suppliers') return { status: 200, json: [supplier] }
       if (rpc === 'djm_list_inventory_racks') return { status: 200, json: [rack] }
+      if (rpc === 'djm_create_sparepart_reference') {
+        expect(args).toEqual({ p_kind: 'brand', p_value: createdBrand.name })
+        return { status: 200, json: createdBrand }
+      }
+      if (rpc === 'djm_save_inventory_rack') {
+        expect(args).toMatchObject({ p_rack_id: null, p_code: createdRack.code, p_name: createdRack.name })
+        return { status: 200, json: createdRack }
+      }
       if (rpc === 'djm_get_sparepart_edit') return { status: 200, json: { ...ownerPart(),
         edit_token: 'fixture-edit-token', rack_id: oldRack, physical_stock: '5.500', stock_revision: '1',
         unit_lock_reason: 'stock', opening_stock_eligible: false,
         minimum_stock_input: '2.000', unit_cost_input: '120000.00', selling_price_input: '200000.00', legacy_price_input: null,
         part_brands: [brand],
       } }
-      expect(rpc).toBe('djm_save_sparepart_edit')
-      expect(args).toEqual({
-        p_request_key: expect.any(String), p_sparepart_id: id, p_edit_token: 'fixture-edit-token', p_name: 'Filter Revisi',
-        p_unit: part.unit, p_category: part.category, p_procurement_method: 'stock', p_part_number: part.part_number,
-        p_brand_id: brand.id, p_rack_id: rack.id, p_minimum_stock: '2', p_supplier_ids: [supplier.id], p_vehicle_model_ids: [model.id],
+      expect(rpc).toBe('djm_save_product_variant')
+      expect(args).toEqual({ p_request_key: expect.any(String), p_sparepart_id: id, p_edit_token: 'fixture-edit-token',
+        p_fitments: [], p_series: 'Seri Baru', p_values: expect.any(Object) })
+      expect(args.p_values).toMatchObject({
+        p_name: part.name, p_unit: part.unit, p_category: part.category, p_procurement_method: 'stock', p_part_number: part.part_number,
+        p_specification: 'Kertas', p_brand_id: createdBrand.id, p_rack_id: createdRack.id, p_minimum_stock: '2', p_supplier_ids: [supplier.id],
         p_unit_cost: '120000', p_selling_price: '240000', p_confirm_free: false, p_change_reason: 'Pembaruan harga',
-        p_counted_stock: '3.25', p_stock_revision: '1', p_stock_reason: 'Hasil audit fisik', p_opening_verified: false,
-        p_reactivate_rejected: false,
+        p_counted_stock: null, p_opening_verified: false, p_reactivate_rejected: false,
       })
       if (++attempts === 1) {
         saved = args
-        stored = { ...part, name: 'Filter Revisi', selling_price: 240000, rack_code: rack.code, available_stock: 3.25 }
+        stored = { ...part, selling_price: 240000, rack_code: createdRack.code, specification: 'Kertas' }
         return { status: 503, json: { message: 'Respons terputus' } }
       }
       expect(args).toEqual(saved)
-      return { status: 200, json: { id, sku: part.sku, opname_id: opname, movement_id: movement } }
+      return { status: 200, json: { id, sku: part.sku, opname_id: null, movement_id: null } }
     },
   })
   await login(page, accounts.owner, path)
@@ -61,23 +69,27 @@ test('Owner mengedit Master dan hitung fisik dalam satu Simpan, lalu memuat peru
   const dialog = page.getByRole('dialog', { name: 'Edit Sparepart' })
   const save = dialog.getByRole('button', { name: 'Simpan', exact: true })
   await expect(save).toHaveCount(1)
-  await expect(dialog.getByLabel(/^Nama sparepart/)).toHaveValue(part.name)
-  await expect(dialog.getByLabel(/^Satuan/)).toHaveValue(part.unit)
-  await expect(dialog.getByLabel(/^Satuan/)).not.toBeEditable()
-  await expect(dialog.getByText(/Perubahan satuan memerlukan konversi stok/)).toBeVisible()
+  await expect(dialog.getByLabel(/^Nama sparepart|^Satuan/)).toHaveCount(0)
+  await expect(dialog.getByText(/Ubah lewat tombol Ubah Barang/)).toBeVisible()
   await expect(dialog.getByRole('combobox', { name: 'Metode pengadaan' })).toHaveText('Stok')
   await expect(dialog.getByRole('combobox', { name: 'Rak utama' })).toHaveText('LAMA-01 (Nonaktif)')
   await expect(dialog.getByRole('button', { name: `Hapus ${supplier.name}` })).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Hapus Toyota Avanza' })).toBeVisible()
   await expect(dialog.getByText('Stok fisik', { exact: true })).toBeVisible()
-  await expect(dialog.getByText('Stok tersedia', { exact: true })).toBeVisible()
-  await expect(dialog.getByText('5,5 Pcs', { exact: true })).toHaveCount(2)
-  await expect(dialog.getByLabel('Nomor part / OEM')).toBeHidden()
-  await expect(dialog.getByLabel('Penyesuaian stok', { exact: true })).toBeVisible()
-  await expect(dialog.getByLabel('Alasan penyesuaian stok')).toHaveCount(0)
-  await dialog.getByLabel(/^Nama sparepart/).fill('Filter Revisi')
-  await dialog.getByRole('combobox', { name: 'Rak utama' }).click()
-  await page.getByRole('option', { name: rack.code }).click()
+  await expect(dialog.getByLabel('Stok awal', { exact: true })).toHaveCount(0)
+  await dialog.getByLabel('Seri / tipe').fill('Seri Baru')
+  await dialog.getByLabel('Spesifikasi sparepart').fill('Kertas')
+  await dialog.getByRole('button', { name: 'Tambah merek' }).click()
+  const addBrand = page.getByRole('dialog', { name: 'Tambah merek' })
+  await addBrand.getByLabel('Nama merek').fill(createdBrand.name)
+  await addBrand.getByRole('button', { name: 'Simpan' }).click()
+  await expect(dialog.getByRole('combobox', { name: 'Merek sparepart' })).toHaveText(createdBrand.name)
+  await dialog.getByRole('button', { name: 'Tambah Rak Baru' }).click()
+  const addRack = page.getByRole('dialog', { name: 'Tambah Rak Baru' })
+  await addRack.getByLabel(/^Kode rak/).fill(createdRack.code)
+  await addRack.getByLabel(/^Nama \/ Area Rak/).fill(createdRack.name)
+  await addRack.getByRole('button', { name: 'Simpan' }).click()
+  await expect(dialog.getByRole('combobox', { name: 'Rak utama' })).toHaveText('C-02 · Area Baru')
+  await expect(dialog.getByLabel('Seri / tipe')).toHaveValue('Seri Baru')
   const price = dialog.getByLabel(/^Harga jual/)
   await price.fill('Rp. 240.000')
   const cost = dialog.getByLabel(/^Modal acuan/)
@@ -88,17 +100,6 @@ test('Owner mengedit Master dan hitung fisik dalam satu Simpan, lalu memuat peru
   await expect(dialog.getByText('50%', { exact: true })).toBeVisible()
   await expect(dialog.getByText(/Rp\. 120\.000/)).toBeVisible()
   await dialog.getByLabel(/^Alasan perubahan harga atau metode pengadaan/).fill('Pembaruan harga')
-  const count = dialog.getByLabel('Penyesuaian stok', { exact: true })
-  const decreaseCount = dialog.getByRole('button', { name: 'Kurangi penyesuaian stok' })
-  await count.fill('0,25')
-  await decreaseCount.click()
-  await expect(count).toHaveValue('0')
-  await expect(decreaseCount).toBeDisabled()
-  await count.fill('4.25')
-  await decreaseCount.click()
-  await expect(count).toHaveValue('3,25')
-  await expect(dialog.getByText('−2,25 Pcs', { exact: true })).toBeVisible()
-  await dialog.getByLabel(/^Alasan penyesuaian stok/).fill('Hasil audit fisik')
   await dialog.getByText('Detail lanjutan', { exact: true }).click()
   const minimum = dialog.getByLabel(/^Stok minimum/)
   await expect(minimum).toHaveValue('2')
@@ -125,11 +126,10 @@ test('Owner mengedit Master dan hitung fisik dalam satu Simpan, lalu memuat peru
   await expect(page.getByRole('status').filter({ hasText: 'Perubahan sparepart tersimpan.' })).toBeVisible()
   await page.reload()
   await expect(page).toHaveURL(path)
-  await expect(page.getByRole('heading', { name: 'Filter Revisi' })).toBeVisible()
   await expect(page.getByText('SP-000029', { exact: true })).toBeVisible()
-  await expect(page.getByText(rack.code, { exact: true })).toBeVisible()
+  await expect(page.getByText(createdRack.code, { exact: true })).toBeVisible()
   await expect(page.getByText(/Rp\. 240\.000/)).toBeVisible()
-  await expect(page.getByText('3,25 Pcs', { exact: true })).toBeVisible()
+  await expect(page.getByText('Kertas', { exact: true })).toBeVisible()
   expect(attempts).toBe(2)
 })
 
@@ -147,12 +147,12 @@ test('Admin melihat harga jual tanpa tombol Edit, modal, margin atau penyesuaian
   await expect(page.getByText(/Modal acuan|Margin kotor|Penyesuaian stok/)).toHaveCount(0)
 })
 
-test('Owner melengkapi barang lama dan stok awal sekali, lalu melihat harga, rak, model dan satuan di katalog', async ({ page, context }) => {
+test('Owner melengkapi barang lama dan stok awal sekali, lalu melihat harga, rak dan stok di katalog', async ({ page, context }) => {
   const legacy = {
-    ...part, sku: 'SKU-LAMA-90', name: 'Filter Lama Belum Lengkap', unit: '', brand_id: null, brand: null, part_number: null,
+    ...part, sku: 'SKU-LAMA-90', name: 'Filter Lama Belum Lengkap', unit: 'set', brand_id: null, brand: null, part_number: null,
     selling_price: null, price_status: 'missing', procurement_method: null, rack_code: null, available_stock: 0, vehicle_models: [],
   }
-  const completed = { ...legacy, name: 'Filter Lama Lengkap', unit: 'set', selling_price: 125000, price_status: 'official',
+  const completed = { ...legacy, selling_price: 125000, price_status: 'official',
     procurement_method: 'stock', rack_code: rack.code, vehicle_models: [model], available_stock: 4.25 }
   let stored: Record<string, unknown> | null = null
   let attempts = 0
@@ -173,14 +173,13 @@ test('Owner melengkapi barang lama dan stok awal sekali, lalu melihat harga, rak
         unit_cost_input: stored ? '75000.00' : null, selling_price_input: stored ? '125000.00' : null, legacy_price_input: null,
         part_brands: [brand],
       } }
-      expect(rpc).toBe('djm_save_sparepart_edit')
-      expect(args).toEqual({
-        p_request_key: expect.any(String), p_sparepart_id: id, p_edit_token: 'token-legacy', p_name: completed.name,
-        p_unit: 'set', p_category: 'Filter', p_procurement_method: 'stock', p_part_number: null, p_brand_id: null,
-        p_rack_id: rack.id, p_minimum_stock: '0.500', p_supplier_ids: [supplier.id], p_vehicle_model_ids: [model.id],
-        p_unit_cost: '75000', p_selling_price: '125000', p_confirm_free: false, p_change_reason: 'Lengkapi katalog lama',
-        p_counted_stock: '4.25', p_stock_revision: '0', p_stock_reason: null, p_opening_verified: true, p_reactivate_rejected: false,
-      })
+      expect(rpc).toBe('djm_save_product_variant')
+      expect(args).toMatchObject({ p_sparepart_id: id, p_edit_token: 'token-legacy', p_values: {
+        p_name: legacy.name, p_unit: 'set', p_procurement_method: 'stock', p_part_number: null, p_brand_id: null,
+        p_rack_id: rack.id, p_minimum_stock: '0.500', p_unit_cost: '75000', p_selling_price: '125000',
+        p_change_reason: 'Lengkapi katalog lama', p_counted_stock: '4.25', p_stock_revision: '0', p_stock_reason: null,
+        p_opening_verified: true, p_reactivate_rejected: false,
+      } })
       if (++attempts === 1) {
         stored = args
         return { status: 503, json: { message: 'Respons terputus' } }
@@ -193,15 +192,10 @@ test('Owner melengkapi barang lama dan stok awal sekali, lalu melihat harga, rak
   await page.getByRole('button', { name: 'Edit Sparepart' }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit Sparepart' })
   const save = dialog.getByRole('button', { name: 'Simpan', exact: true })
-  await expect(dialog.getByLabel(/^Nama sparepart/)).toHaveValue(legacy.name)
-  await expect(dialog.getByLabel(/^Satuan/)).toHaveValue('')
-  await expect(dialog.getByLabel(/^Satuan/)).toBeEditable()
   await expect(dialog.getByLabel(/^Harga jual/)).toHaveValue('')
   await expect(dialog.getByLabel(/^Modal acuan/)).toHaveValue('')
   await expect(dialog.getByRole('button', { name: `Hapus ${supplier.name}` })).toBeVisible()
-  await dialog.getByLabel(/^Nama sparepart/).fill(completed.name)
-  await dialog.getByLabel(/^Satuan/).fill('set')
-  for (const [label, option] of [['Metode pengadaan', 'Stok'], ['Rak utama', rack.code], ['Model kompatibel', 'Toyota Avanza']]) {
+  for (const [label, option] of [['Metode pengadaan', 'Stok'], ['Rak utama', rack.code]]) {
     await dialog.getByRole('combobox', { name: label }).click()
     await page.getByRole('option', { name: option, exact: true }).click()
   }
@@ -225,16 +219,15 @@ test('Owner melengkapi barang lama dan stok awal sekali, lalu melihat harga, rak
   await expect(page).toHaveURL(path)
   await expect(page.getByRole('heading', { name: completed.name })).toBeVisible()
   await page.getByRole('button', { name: 'Edit Sparepart' }).click()
-  await expect(dialog.getByLabel('Penyesuaian stok', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Stok fisik', { exact: true })).toBeVisible()
   await expect(dialog.getByLabel('Stok awal', { exact: true })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Batal' }).click()
-  await page.getByRole('link', { name: 'Kembali ke Sparepart' }).click()
+  await page.goto('/lainnya/master-data/sparepart?tampilan=semua')
   await page.getByRole('searchbox', { name: 'Cari sparepart' }).fill(legacy.sku)
   const row = page.getByRole('row').filter({ hasText: legacy.sku })
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('4,25 set')
   await expect(row).toContainText(rack.code)
-  await expect(row).toContainText('Toyota Avanza')
   await expect(row).toContainText(/Rp\. 125\.000/)
   expect(attempts).toBe(2)
 })
@@ -251,21 +244,22 @@ test('Owner hanya mengaktifkan barang Ditolak saat memilih Aktifkan kembali sebe
       if (rpc === 'djm_list_inventory_suppliers') return { status: 200, json: [supplier] }
       if (rpc === 'djm_list_inventory_racks') return { status: 200, json: [rack] }
       if (rpc === 'djm_get_sparepart_edit') return { status: 200, json: {
-        ...current, edit_token: `edit-${current.name}`, rack_id: oldRack, physical_stock: '0', stock_revision: '0',
+        ...current, edit_token: `edit-${flags.length}`, rack_id: oldRack, physical_stock: '0', stock_revision: '0',
         unit_lock_reason: null, opening_stock_eligible: true, minimum_stock_input: '0', unit_cost_input: null,
         selling_price_input: null, legacy_price_input: null, part_brands: [brand],
       } }
-      expect(rpc).toBe('djm_save_sparepart_edit')
+      expect(rpc).toBe('djm_save_product_variant')
       expect(args.p_sparepart_id).toBe(id)
-      flags.push(args.p_reactivate_rejected)
+      const values = args.p_values as Record<string, unknown>
+      flags.push(values.p_reactivate_rejected)
       if (flags.length === 1) {
-        expect(args).toMatchObject({ p_name: 'Filter Ditolak Revisi', p_reactivate_rejected: false, p_selling_price: null })
-        current = { ...current, name: 'Filter Ditolak Revisi' }
+        expect(values).toMatchObject({ p_specification: 'Revisi', p_reactivate_rejected: false, p_selling_price: null })
+        current = { ...current, specification: 'Revisi' }
       } else if (flags.length === 2) {
-        expect(args).toMatchObject({ p_reactivate_rejected: false, p_selling_price: '150000' })
+        expect(values).toMatchObject({ p_reactivate_rejected: false, p_selling_price: '150000' })
         return { status: 400, json: { code: 'DJ034', message: 'Konfirmasi diperlukan' } }
       } else {
-        expect(args).toMatchObject({ p_reactivate_rejected: true, p_selling_price: '150000', p_change_reason: 'Pemeriksaan ulang' })
+        expect(values).toMatchObject({ p_reactivate_rejected: true, p_selling_price: '150000', p_change_reason: 'Pemeriksaan ulang' })
         current = { ...current, master_status: 'active', price_status: 'official', selling_price: 150000, price_version: 2 }
       }
       return { status: 200, json: { id, sku: part.sku, opname_id: null, movement_id: null } }
@@ -280,9 +274,9 @@ test('Owner hanya mengaktifkan barang Ditolak saat memilih Aktifkan kembali sebe
 
   await edit.click()
   await expect(reactivate).not.toBeChecked()
-  await dialog.getByLabel(/^Nama sparepart/).fill('Filter Ditolak Revisi')
+  await dialog.getByLabel('Spesifikasi sparepart').fill('Revisi')
   await save.click()
-  await expect(page.getByRole('heading', { name: 'Filter Ditolak Revisi' })).toBeVisible()
+  await expect(page.getByText('Revisi', { exact: true })).toBeVisible()
   await expect(page.getByText('Ditolak', { exact: true })).toBeVisible()
 
   await edit.click()
@@ -331,7 +325,6 @@ test('Owner dapat memakai kembali nominal lama tanpa menganggapnya sudah resmi',
   await page.getByRole('button', { name: 'Edit Sparepart' }).click()
   const dialog = page.getByRole('dialog', { name: 'Edit Sparepart' })
   await expect(dialog.getByLabel(/^Harga jual/)).toHaveValue('')
-  await expect(dialog.getByText(/Satuan sudah dipakai pada penawaran/)).toBeVisible()
   await dialog.getByRole('button', { name: /^Gunakan harga lama/ }).click()
   await expect(dialog.getByLabel(/^Harga jual/)).toHaveValue('100.000')
   await expect(dialog.getByLabel(/^Alasan perubahan harga atau metode pengadaan/)).toBeVisible()

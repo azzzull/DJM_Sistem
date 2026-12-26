@@ -50,7 +50,6 @@ for (const path of ['/', '/servis', '/servis/baru', '/servis/riwayat', '/stok', 
 }
 
 test('penawaran dengan nama pekerjaan, jasa, dan barang sangat panjang tetap selebar layar', async ({ page, context }) => {
-  test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true' || process.env.DJM_E2E_PHASE_A !== 'true', 'Aktifkan fixture penawaran PKB.')
   const jobs = [1, 2, 3].map((number) => ({ id: id(number), description: `${number} ${long}` }))
   const item = { id: id(20), label: long, qty: '1.000', unit: 'pcs', version: 2, state: 'authorized', selling_price: '9999999999.00', budget: null,
     refund: null, unit_cost: null, seller: null, purchase_date: null, purchase_reference: null, audit: [], sourcing: 'direct', proposed_cost: null,

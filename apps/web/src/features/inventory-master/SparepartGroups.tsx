@@ -43,7 +43,7 @@ function ProductCard({ group, to }: { group: SparepartGroup; to: string }) {
   const pending = parts.filter(({ master_status: status }) => status === 'pending').length
   return <Link to={to} className="card module-card product-card">
     <div className="module-card-top">
-      <span className="management-icon"><Package size={22} aria-hidden="true" /></span>
+      <span className="management-icon"><Package size={20} aria-hidden="true" /></span>
       <ArrowRight className="module-arrow" size={18} aria-hidden="true" />
     </div>
     <h2>{group.name}</h2>
@@ -58,18 +58,6 @@ function ProductCard({ group, to }: { group: SparepartGroup; to: string }) {
       {pending > 0 && <span className="status-badge status-badge--amber">{pending} menunggu ACC</span>}
     </p>}
   </Link>
-}
-
-export function groupSpareparts(parts: Sparepart[]) {
-  const groups = new Map<string, SparepartGroup>()
-  for (const part of parts) {
-    const name = part.name.trim().replace(/\s+/g, ' ') || 'Nama belum dicatat'
-    const key = name.toLocaleLowerCase('id-ID')
-    const group = groups.get(key)
-    if (group) group.parts.push(part)
-    else groups.set(key, { key, name, parts: [part] })
-  }
-  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'id-ID'))
 }
 
 export function stockWarning(part: Sparepart) {

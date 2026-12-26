@@ -1,15 +1,16 @@
+import { Check } from 'lucide-react'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { Button, Input, StatusBadge } from '../../shared/ui/primitives'
-import { estimateMoney, estimateSum, quantityText } from './PkbEstimationForms'
+import { estimateMoney, quantityText } from './PkbEstimationForms'
 import type { EstimationFlow } from './PkbEstimationSection'
 import { estimationError } from './pkbEstimationApi'
 import type { EstimateJob, QuotedLine, QuoteReview, QuoteReviewContext } from './pkbEstimationApi'
 import type { PkbDetail } from './pkbApi'
-import { finalBillEnabled, quoteOwnerReviewEnabled } from './quoteReviewConfig'
 import { formatRupiahCents } from '../../shared/rupiah'
-import { DiscountFields, useDiscountDraft } from './DiscountEditor'
-import type { EditorLine } from './DiscountEditor'
+import { BillTotals, DiscountFields, useDiscountDraft } from './DiscountEditor'
+import type { DiscountDraft, EditorLine } from './DiscountEditor'
 import { toCents } from './discountMath'
 import { DeferDialog, DeferredBadge } from './PkbDeferred'
 import { useCommand } from './useCommand'
@@ -40,7 +41,7 @@ function Timeline({ phase }: { phase: Phase }) {
   return <ol className="qs-steps" aria-label="Status penawaran">
     {steps.map((step, position) => <li key={step.id} className="qs-step" data-state={position < index || phase === 'decided' ? 'done' : position === index ? 'current' : 'todo'}
       data-warn={position === index && (phase === 'returned' || phase === 'revise') ? 'true' : undefined} aria-current={position === index ? 'step' : undefined}>
-      <span className="qs-dot" aria-hidden="true">{position < index || phase === 'decided' ? '✓' : position + 1}</span>
+      <span className="qs-dot" aria-hidden="true">{position < index || phase === 'decided' ? <Check size={14} strokeWidth={2.5} /> : position + 1}</span>
       <span>{step.id === 'owner' && phase === 'returned' ? 'Dikembalikan' : step.id === 'decided' && phase === 'revise' ? 'Ada yang ditolak' : step.label}</span>
     </li>)}
   </ol>
@@ -58,7 +59,10 @@ function reviewLines(jobs: readonly EstimateJob[], review: QuoteReview): EditorL
       amount: toCents(line.amount) }))))
 }
 
-function OwnerDecision({ flow, pkbId, review, jobs }: { flow: EstimationFlow; pkbId: string; review: QuoteReview; jobs: readonly EstimateJob[] }) {
+/** Owner mengisi diskon lebih dulu; bon di bawahnya langsung menampilkan hasil yang akan diterima pelanggan. */
+function OwnerDecision({ flow, pkbId, review, jobs, paper }: {
+  flow: EstimationFlow; pkbId: string; review: QuoteReview; jobs: readonly EstimateJob[]; paper: (draft: DiscountDraft) => ReactNode
+}) {
   const lines = reviewLines(jobs, review)
   const draft = useDiscountDraft(toCents(review.subtotal), lines)
   const [note, setNote] = useState('')
@@ -76,10 +80,11 @@ function OwnerDecision({ flow, pkbId, review, jobs }: { flow: EstimationFlow; pk
       (failure) => setError(estimationError(failure)))
   }
   return <section aria-label="Persetujuan Owner" className="qs-owner">
-    <h3 className="font-bold">Persetujuan Owner</h3>
-    <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
+    <h3>Diskon</h3>
+    <fieldset disabled={command.pending} className="grid min-w-0 gap-5 border-0 p-0">
       <legend className="sr-only">Diskon dan catatan</legend>
-      <DiscountFields draft={draft} lines={lines} name="discount-kind" lineDiscounts={finalBillEnabled} />
+      <DiscountFields draft={draft} lines={lines} name="discount-kind" lineDiscounts />
+      {paper(draft)}
       <label className="grid gap-1 text-sm font-semibold">Catatan (wajib bila dikembalikan)
         <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} /></label>
     </fieldset>
@@ -93,19 +98,18 @@ function OwnerDecision({ flow, pkbId, review, jobs }: { flow: EstimationFlow; pk
 
 /** Tahap 3 PKB: lembar penawaran (bill) dengan status ACC Owner → pelanggan. */
 export function QuoteBill({ pkb, flow, jobs, children }: {
-  pkb: PkbDetail; flow: EstimationFlow; jobs: readonly EstimateJob[]; children: (job: EstimateJob) => React.ReactNode
+  pkb: PkbDetail; flow: EstimationFlow; jobs: readonly EstimateJob[]; children: (job: EstimateJob) => ReactNode
 }) {
   const [error, setError] = useState('')
   const [key] = useState(() => crypto.randomUUID())
   const command = useCommand()
-  const reviewOn = quoteOwnerReviewEnabled && flow.review !== null
+  const reviewOn = flow.review !== null
   const quoted = jobs.filter((job) => job.quotes.length > 0)
   const latest = flow.review?.reviews[0] ?? null
   const phase = quotePhase(quoted, flow.review, reviewOn)
   const version = Math.max(1, ...quoted.map((job) => job.quotes[0]!.version))
   const rejectedJob = quoted.find((job) => job.quotes[0]!.lines.some((line) => line.decision?.outcome === 'rejected'))
   const canAct = Boolean(flow.context?.can_write)
-  const subtotal = estimateSum(quoted.map((job) => job.quotes[0]!.total))
   const subtotalRaw = quoted.reduce((sum, job) => sum + toCents(job.quotes[0]!.total), 0n)
   const unsubmitted = flow.review?.unsubmitted ?? []
   const canSubmit = reviewOn && flow.context?.can_write && unsubmitted.length > 0
@@ -117,7 +121,6 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
   const lineDiscountTotal = quoted.flatMap((job) => job.quotes[0]!.lines).reduce((sum, line) => sum + toCents(lineDiscount.get(line.id) ?? '0'), 0n)
   const orderDiscountTotal = approvedReviews.reduce((sum, item) => sum + toCents(item.discount_amount) - toCents(item.line_discount_amount), 0n)
   const singlePercent = approvedReviews.length === 1 && approvedReviews[0]!.discount_type === 'percent' ? approvedReviews[0]!.discount_value : null
-  const discounted = lineDiscountTotal + orderDiscountTotal > 0n
   const [deferring, setDeferring] = useState<QuotedLine | null>(null)
   const rejectedCount = quoted.flatMap((job) => job.quotes[0]!.lines).filter((line) => line.decision?.outcome === 'rejected').length
   const deferredByLine = new Map(flow.deferred.map((item) => [item.line_id, item]))
@@ -129,6 +132,40 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
     void command.execute((signal) => flow.api!.submitReview(pkb.id, key, unsubmitted, signal),
       () => flow.saved('Penawaran diajukan ke Owner untuk disetujui.'), (failure) => setError(estimationError(failure)))
   }
+  const itemDiscount = (id: string, draft?: DiscountDraft) => toCents(lineDiscount.get(id) ?? '0') + (draft?.lineCents(id) ?? 0n)
+  const paper = (draft?: DiscountDraft) => (
+  <article className="qb-quote-paper qs-paper" aria-label="Lembar penawaran">
+    <header>
+      <div><strong>Diant Jaya Motor</strong><p className="field-hint">PKB {pkb.number} · Penawaran v{version}</p></div>
+      <div className="text-end text-sm">{[pkb.plate, pkb.vehicle].filter(Boolean).join(' · ')}</div>
+    </header>
+    <ul className="qs-jobs" aria-label="Penawaran per pekerjaan">
+      {quoted.map((job) => {
+        const quote = job.quotes[0]!
+        return <li key={job.id} className="qs-job">
+          <p className="font-semibold wrap-anywhere">{job.description}</p>
+          <ul className="qs-lines">
+            {quote.lines.map((line) => <li key={line.id} className="qs-line">
+              <span className="wrap-anywhere">{[line.label, line.brand, line.part_number].filter(Boolean).join(' ')}
+                {line.kind !== 'labor' && <span className="field-hint"> × {line.qty.replace(/\.0+$/, '')} {line.unit}</span>}
+                {line.sku && <span className="field-hint block">{line.sku}</span>}
+                {line.stock && toCents(line.stock.issued) > 0n && <span className="field-hint block">Keluar bersih {quantityText(line.stock.issued, line.unit)}</span>}
+                {line.decision && <span className="field-hint block">{line.decision.outcome === 'approved' ? 'Disetujui pelanggan' : 'Ditolak pelanggan'}</span>}
+                {itemDiscount(line.id, draft) > 0n && <span className="field-hint qs-line-discount block">Diskon item − {formatRupiahCents(itemDiscount(line.id, draft))}</span>}
+                {(line.decision?.outcome === 'rejected') && (deferredByLine.has(line.id)
+                  ? <DeferredBadge item={deferredByLine.get(line.id)!} />
+                  : canAct && <Button variant="ghost" className="mt-1" onClick={() => setDeferring(line)}>Lain kali</Button>)}</span>
+              <span>{estimateMoney(line.amount)}</span>
+            </li>)}
+          </ul>
+        </li>
+      })}
+    </ul>
+    <BillTotals subtotal={subtotalRaw} lineDiscount={lineDiscountTotal} orderDiscount={orderDiscountTotal}
+      orderLabel={singlePercent ? ` ${Number(singlePercent)}%` : ''} draft={draft} />
+  </article>
+  )
+  const deciding = reviewOn && flow.review?.can_decide && latest?.status === 'pending' ? latest : null
   return <div className="qs">
     <div className="qs-head">
       <Timeline phase={phase} />
@@ -138,43 +175,7 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
     {reviewOn && latest?.status === 'approved' && <p className="field-hint">Disetujui Owner{latest.decided_by ? ' (' + latest.decided_by + ')' : ''}
       {latest.decided_at ? ' · ' + formatWorkshopTimestamp(latest.decided_at) : ''}. Kirim ke pelanggan lalu catat keputusannya.</p>}
     {reviewOn && latest?.status === 'pending' && !flow.review?.can_decide && <p className="field-hint">Menunggu Owner menyetujui dan menentukan diskon.</p>}
-    <article className="qb-quote-paper qs-paper" aria-label="Lembar penawaran">
-      <header>
-        <div><strong>Diant Jaya Motor</strong><p className="field-hint">PKB {pkb.number} · Penawaran v{version}</p></div>
-        <div className="text-end text-sm">{[pkb.plate, pkb.vehicle].filter(Boolean).join(' · ')}</div>
-      </header>
-      <ul className="qs-jobs" aria-label="Penawaran per pekerjaan">
-        {quoted.map((job) => {
-          const quote = job.quotes[0]!
-          return <li key={job.id} className="qs-job">
-            <p className="font-semibold wrap-anywhere">{job.description}</p>
-            <ul className="qs-lines">
-              {quote.lines.map((line) => <li key={line.id} className="qs-line">
-                <span className="wrap-anywhere">{[line.label, line.brand, line.part_number].filter(Boolean).join(' ')}
-                  {line.kind !== 'labor' && <span className="field-hint"> × {line.qty.replace(/\.0+$/, '')} {line.unit}</span>}
-                  {line.sku && <span className="field-hint block">{line.sku}</span>}
-                  {line.stock && toCents(line.stock.issued) > 0n && <span className="field-hint block">Keluar bersih {quantityText(line.stock.issued, line.unit)}</span>}
-                  {line.decision && <span className="field-hint block">{line.decision.outcome === 'approved' ? 'Disetujui pelanggan' : 'Ditolak pelanggan'}</span>}
-                  {lineDiscount.has(line.id) && <span className="field-hint qs-line-discount block">Diskon item − {estimateMoney(lineDiscount.get(line.id)!)}</span>}
-                  {finalBillEnabled && line.decision?.outcome === 'rejected' && (deferredByLine.has(line.id)
-                    ? <DeferredBadge item={deferredByLine.get(line.id)!} />
-                    : canAct && <Button variant="ghost" className="mt-1" onClick={() => setDeferring(line)}>Lain kali</Button>)}</span>
-                <span>{estimateMoney(line.amount)}</span>
-              </li>)}
-            </ul>
-          </li>
-        })}
-      </ul>
-      <dl className="qs-totals">
-        <div><dt>Subtotal</dt><dd>{subtotal}</dd></div>
-        {lineDiscountTotal > 0n && <div><dt>Diskon item</dt><dd>− {formatRupiahCents(lineDiscountTotal)}</dd></div>}
-        {orderDiscountTotal > 0n && <div><dt>Diskon{singlePercent ? ` ${Number(singlePercent)}%` : ''}</dt>
-          <dd>− {formatRupiahCents(orderDiscountTotal)}</dd></div>}
-        <div className="qs-grand"><dt>Total</dt><dd>{discounted ? formatRupiahCents(subtotalRaw - lineDiscountTotal - orderDiscountTotal) : subtotal}</dd></div>
-      </dl>
-    </article>
-    {reviewOn && flow.review?.can_decide && latest?.status === 'pending' &&
-      <OwnerDecision flow={flow} pkbId={pkb.id} review={latest} jobs={quoted} />}
+    {deciding ? <OwnerDecision flow={flow} pkbId={pkb.id} review={deciding} jobs={quoted} paper={paper} /> : paper()}
     {phase === 'customer' && canAct && <div className="qs-cta">
       <p className="field-hint">{reviewOn ? 'Owner sudah menyetujui. Kirim ke pelanggan, lalu catat jawabannya.' : 'Catat jawaban pelanggan atas penawaran ini.'}</p>
       <Button className="justify-self-start" onClick={() => flow.open({ action: 'decision' })}>Pelanggan Menyetujui Penawaran</Button>
@@ -186,7 +187,7 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
     {phase === 'decided' && (rejectedCount === 0
       ? <p className="field-hint">Semua item disetujui pelanggan. Pekerjaan dapat dikerjakan.</p>
       : <p className="field-hint">Pelanggan menyetujui sebagian. Item yang disetujui dapat dikerjakan; {rejectedCount} item ditolak tidak
-        ditagihkan{finalBillEnabled ? ' dan dapat ditandai "Lain kali"' : ''}. Revisi penawaran hanya bila harga atau isi item berubah.</p>)}
+        ditagihkan{' dan dapat ditandai "Lain kali"'}. Revisi penawaran hanya bila harga atau isi item berubah.</p>)}
     {canSubmit && <div className="grid gap-2">
       <Button className="justify-self-start" disabled={command.pending} onClick={submit}>Ajukan ke Owner</Button>
       {error && <p role="alert" className="field-error">{error}</p>}

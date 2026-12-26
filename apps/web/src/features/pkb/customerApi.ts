@@ -4,12 +4,6 @@ import { supabase } from '../auth/supabase'
 import type { ContextualApi, CustomerDetail, CustomerDraft } from './contextualApi'
 import type { Customer } from './selection'
 
-declare const __DJM_CUSTOMER_API_ENABLED__: boolean
-declare const __DJM_CUSTOMER_LIST_ENABLED__: boolean
-
-export function customerApiEnabled() { return __DJM_CUSTOMER_API_ENABLED__ }
-export function customerListEnabled() { return __DJM_CUSTOMER_LIST_ENABLED__ }
-
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Respons pelanggan tidak valid.')
   return value as Record<string, unknown>
@@ -104,7 +98,7 @@ export function useCustomerListApi() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
   return useMemo(() => {
-    if (!customerListEnabled() || !token) return null
+    if (!token) return null
     const rpc = rpcFor(token)
     return async ({ query, status, sort, offset }: {
       query: string; status: CustomerStatusFilter; sort: CustomerSort; offset: number
@@ -126,5 +120,5 @@ export function useCustomerListApi() {
 export function useCustomerApi(base: ContextualApi) {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => customerApiEnabled() && token && !base.searchCustomers ? { ...base, ...createCustomerApi(token) } : base, [base, token])
+  return useMemo(() => token && !base.searchCustomers ? { ...base, ...createCustomerApi(token) } : base, [base, token])
 }

@@ -2,9 +2,6 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_WORKSHOP_PLAN !== 'true' || process.env.VITE_DJM_WORKSHOP_RECORD_API !== 'true',
-  'Aktifkan fixture 057 (Catat Pengecekan per rekomendasi).')
-
 const id = (n: number) => `05700000-0000-4000-a000-${String(n).padStart(12, '0')}`
 const pkbId = id(10)
 const timestamp = '2026-12-21T03:00:00Z'
@@ -136,7 +133,6 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
 })
 
 test('Penawaran terisi awal dari rekomendasi: jasa Master Jasa, SKU komponen, dan pengingat komponen bebas', async ({ page, context }) => {
-  test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true', 'Memerlukan form penawaran 040.')
   const jobId = id(80)
   const issued: Record<string, unknown>[] = []
   await stubSupabase(context, {

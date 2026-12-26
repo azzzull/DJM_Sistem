@@ -27,7 +27,7 @@ export function SelectField({
       {portalHost !== null && (
         <Select.Portal container={portalHost}>
           <Select.Content className="select-menu" position="popper" sideOffset={5} collisionPadding={8}>
-            <Select.ScrollUpButton className="select-scroll"><ChevronUp size={15} aria-hidden="true" /></Select.ScrollUpButton>
+            <Select.ScrollUpButton className="select-scroll"><ChevronUp size={16} aria-hidden="true" /></Select.ScrollUpButton>
             <Select.Viewport className="select-viewport">
               {options.map(({ value, label, disabled }) => (
                 <Select.Item key={value} value={value} disabled={disabled} className="select-option">
@@ -36,7 +36,7 @@ export function SelectField({
                 </Select.Item>
               ))}
             </Select.Viewport>
-            <Select.ScrollDownButton className="select-scroll"><ChevronDown size={15} aria-hidden="true" /></Select.ScrollDownButton>
+            <Select.ScrollDownButton className="select-scroll"><ChevronDown size={16} aria-hidden="true" /></Select.ScrollDownButton>
           </Select.Content>
         </Select.Portal>
       )}

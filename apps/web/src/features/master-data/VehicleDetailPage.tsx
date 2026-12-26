@@ -4,14 +4,11 @@ import { useLocation } from 'react-router'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { DetailHeader, DetailSection, ResponsiveDataList } from '../../shared/ui/management'
 import { Button } from '../../shared/ui/primitives'
-import { oilReminderEnabled } from '../oil-reminder/oilReminder'
 import { VehicleOilSection } from '../oil-reminder/OilHistory'
 import { useRead } from '../pkb/useRead'
 import { useVehicleRegistry } from '../vehicles/vehicleApi'
 import type { IdentityHistory } from '../vehicles/vehicleApi'
-import { vehicleManagementEnabled } from '../vehicles/managementConfig'
 import { RegisteredConfigurationSummary } from '../vehicle-catalog/RegisteredConfigurationField'
-import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
 import { vehicleMake, vehiclePath, VehicleStatusBadge } from './VehicleDirectoryPage'
 import { VehicleManagementDialog } from './VehicleManagementDialog'
 import type { VehicleManagementAction } from './VehicleManagementDialog'
@@ -52,7 +49,7 @@ export function VehicleDetailPage({ id }: { id: string }) {
   }, [id, registry])
   const { result, retry } = useRead(registry ? read : null)
   const vehicle = result.status === 'ready' ? result.data : null
-  const canManage = vehicleManagementEnabled() && vehicle !== null && vehicle.version !== null && vehicle.active
+  const canManage = (vehicle !== null) && vehicle.version !== null && vehicle.active
   function open(action: VehicleManagementAction) {
     setNotice('')
     setEditing(action)
@@ -68,15 +65,15 @@ export function VehicleDetailPage({ id }: { id: string }) {
     {result.status === 'loading' && <LoadingState label="Memuat detail kendaraan…" />}
     {result.status === 'error' && <ErrorState title="Detail kendaraan gagal dimuat" description={result.description} onRetry={retry} />}
     {vehicle && <div className="stack">
-      {(notice || state?.registered === true) && <p role="status" className="card p-4">{notice || 'Kendaraan berhasil didaftarkan.'}</p>}
+      {(notice || state?.registered === true) && <p role="status" className="notice">{notice || 'Kendaraan berhasil didaftarkan.'}</p>}
       <DetailSection title="Identitas kendaraan" action={<VehicleStatusBadge active={vehicle.active} />}>
         <dl className="management-details">
           <div><dt>Nomor polisi</dt><dd>{vehicle.plate || '—'}</dd></div>
           <div><dt>Merek &amp; model</dt><dd>{vehicleMake(vehicle)}</dd></div>
           <div><dt>Tahun</dt><dd>{vehicle.year ?? '—'}</dd></div>
-          {registeredConfigurationEnabled && <div><dt>Konfigurasi kendaraan</dt><dd>
+          <div><dt>Konfigurasi kendaraan</dt><dd>
             <RegisteredConfigurationSummary value={vehicle.configuration} />
-          </dd></div>}
+          </dd></div>
           <div><dt>Warna</dt><dd>{vehicle.color || '—'}</dd></div>
           <div><dt>Nomor rangka / VIN</dt><dd>{vehicle.chassis || '—'}
             {vehicle.chassis && <p className="subheading">{vehicle.chassisVerified ? 'Terverifikasi' : 'Menunggu verifikasi'}</p>}
@@ -93,7 +90,7 @@ export function VehicleDetailPage({ id }: { id: string }) {
         </dl>
         <p className="subheading mt-3">Riwayat dan penyelesaian kepemilikan menunggu P2-04.</p>
       </DetailSection>
-      {oilReminderEnabled && <VehicleOilSection vehicleId={id} active={vehicle.active} />}
+      <VehicleOilSection vehicleId={id} active={vehicle.active} />
       <HistorySection title="Riwayat nomor polisi" history={vehicle.plateHistory} />
       <HistorySection title="Riwayat nomor mesin" history={vehicle.engineHistory} />
       <DetailSection title="Riwayat servis"><p className="subheading">Riwayat servis menunggu integrasi PKB.</p></DetailSection>

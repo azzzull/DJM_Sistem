@@ -1,3 +1,0 @@
-declare const __DJM_OWNER_INBOX_API_ENABLED__: boolean
-
-export const ownerInboxEnabled = __DJM_OWNER_INBOX_API_ENABLED__

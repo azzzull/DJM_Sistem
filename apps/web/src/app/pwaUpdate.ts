@@ -41,7 +41,8 @@ function publish(available: boolean) {
 }
 
 async function inspectWorker() {
-  if (registration?.waiting) { publish(true); return }
+  // Pemasangan pertama juga sempat `waiting`; itu pembaruan hanya bila sudah ada versi aktif.
+  if (registration?.waiting && registration.active) { publish(true); return }
   const active = navigator.serviceWorker.controller
   if (!active) return
   const build = await send(active, 'DJM_RELEASE').catch(() => null)

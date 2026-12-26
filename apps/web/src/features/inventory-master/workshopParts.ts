@@ -1,12 +1,8 @@
 import { fitsConfiguration } from '../vehicle-catalog/configurationApi'
 import type { Sparepart } from './inventoryApi'
-import { variantLabel } from './sparepartVariant'
-
-declare const __DJM_WORKSHOP_PARTS_API_ENABLED__: boolean
-export const workshopPartsEnabled = __DJM_WORKSHOP_PARTS_API_ENABLED__
 
 export function isPackagedOil(category?: string | null) {
-  return workshopPartsEnabled && category?.trim().replace(/\s+/g, ' ').toLowerCase() === 'oli kemasan'
+  return category?.trim().replace(/\s+/g, ' ').toLowerCase() === 'oli kemasan'
 }
 
 type VehicleScope = { configurationId?: string | null; modelId?: string | null; year?: number | null; universal?: ReadonlySet<string> }
@@ -31,13 +27,4 @@ export function partFitment(part: Sparepart, { configurationId, modelId, year, u
     return { status: 'incompatible', rank: 2, label: 'Tidak cocok untuk kendaraan ini' } as const
   }
   return { status: 'unknown', rank: 1, label: 'Kecocokan belum terverifikasi' } as const
-}
-
-export function workshopPartOptions(parts: Sparepart[], scope: VehicleScope, stockLabel?: (part: Sparepart) => string) {
-  return parts.map((part) => {
-    const fitment = partFitment(part, scope)
-    return { id: part.id, rank: fitment.rank, search: [part.sku, part.name, part.brand, part.part_number, part.specification],
-      label: [part.sku, part.name, isPackagedOil(part.category) ? [part.brand, part.specification].filter(Boolean).join(' · ') : variantLabel(part),
-        stockLabel?.(part), fitment.label].filter(Boolean).join(' · ') }
-  }).sort((a, b) => a.rank - b.rank)
 }

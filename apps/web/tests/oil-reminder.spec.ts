@@ -3,8 +3,6 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_OIL_REMINDER !== 'true', 'Aktifkan fixture 059 (Pengingat Oli, Beranda, Laporan).')
-
 const ok = (json: object | number | null) => ({ status: 200, json })
 const id = (number: number) => '05900000-0000-4000-a000-' + String(number).padStart(12, '0')
 const base = { version: 3, customer_id: id(90), phone: '0812-3456-7890', wa_number: '6281234567890', last_actual_date: '2026-05-20', source: 'djm',
@@ -183,7 +181,6 @@ test('ringkasan Beranda gagal dimuat lalu pulih, tanpa menyembunyikan servis', a
 })
 
 test('kartu Stok menipis membuka daftar yang tersaring', async ({ page, context }) => {
-  test.skip(process.env.DJM_E2E_INVENTORY_STOCK !== 'true', 'Aktifkan fixture stok.')
   await stubSupabase(context, { inventory: () => ok([]), oil: () => ok(null) })
   await login(page, accounts.admin, '/stok?stok=menipis')
   await expect(page.getByText('Hanya stok menipis · 0 barang')).toBeVisible()

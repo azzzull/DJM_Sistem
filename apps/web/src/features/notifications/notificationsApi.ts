@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
-import { notificationsEnabled } from './notificationsConfig'
 import { parseNotifications, parseOwnerLinks } from './notificationsParse'
 
 export type { AppNotification, NotificationFeed, OwnerLink } from './notificationsParse'
@@ -40,7 +39,7 @@ export type NotificationsApi = ReturnType<typeof createNotificationsApi>
 export function useNotificationsApi() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => notificationsEnabled && token && supabase ? createNotificationsApi(token) : null, [token])
+  return useMemo(() => token && supabase ? createNotificationsApi(token) : null, [token])
 }
 
 // Jumlah belum dibaca dibagikan ke lonceng di topbar dan sidebar.
