@@ -2,6 +2,17 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Perbaikan hasil audit · 26 Desember 2026
+
+- **Status: kode di branch, migration 060 BELUM diterapkan ke produksi.** Terapkan 060 sebelum merilis frontend ini; tanpa 060 tombol Batalkan Nota dan Batalkan Belanja menampilkan pesan gagal. Langkahnya di [MIGRATION_STATUS](../supabase/MIGRATION_STATUS.md).
+- **PKB terkunci setelah tagihan aktual di-ACC.** Tambah pekerjaan, barang keluar, dan retur ditolak server dan disembunyikan di layar. Serah terima memerlukan semua pekerjaan selesai.
+- **Pembatalan oleh Owner.** Nota langsung yang di-ACC tetapi belum dibayar (`djm_cancel_counter_sale`) dan belanja yang sudah diterima (`djm_void_material_purchase`).
+- **Isian form tidak hilang** saat offline sebentar atau token diperbarui; profil diperiksa ulang di belakang layar.
+- **Pembersihan.** Semua flag `VITE_DJM_*`, alur lama yang tidak terjangkau, `apps/web-v2`, dan `Claude outputs/` dihapus. Catatan flag di bagian bawah dokumen ini tinggal riwayat.
+- **Tampilan.** Rencana 001–006 di [`plans/`](../plans/README.md) dikerjakan (Rute A untuk 002, 005, 006).
+- **Uji.** Suite Playwright memakai konfigurasi yang sama dengan produksi. `supabase/tests/run_local.sh` menjalankan uji SQL 73, 75–85. Keduanya dijalankan CI (`.github/workflows/ci.yml`). Hasil 26 Desember 2026: lint, typecheck, 52 unit test, build, dan uji SQL lulus. Playwright 191 dari 192 lulus dalam satu putaran penuh; satu gagal karena pembantu uji kalender (`tests/date-picker.ts`) dan lulus setelah pembantu itu diperbaiki. CI belum pernah berjalan di GitHub. Lebar 320–1440 px dan ukuran tombol sentuh diperiksa di Chromium, bukan di HP nyata.
+- **Berikutnya.** Izin penerapan 060; uji di HP nyata; rekonsiliasi ledger 050–060.
+
 ## Pengingat Ganti Oli, kartu Beranda, dan Laporan Owner · 25 Desember 2026
 
 - **Status: migration 059 diterapkan ke produksi 25 Desember 2026 20.38 WIB** dan flag `VITE_DJM_OIL_REMINDER_API` dinyalakan di profil rilis. Lihat [MIGRATION_STATUS](../supabase/MIGRATION_STATUS.md). Rancangan: [P5-01](database/P5_01_OIL_REMINDER_DASHBOARD_ANALYTICS.md).
