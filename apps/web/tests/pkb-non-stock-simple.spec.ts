@@ -142,6 +142,10 @@ test('Barang non-stok yang sudah di-ACC otomatis masuk total estimasi dan bisa d
   await page.getByRole('button', { name: 'Buat Penawaran', exact: true }).first().click()
   const form = page.getByRole('form', { name: 'Buat Penawaran' })
   const total = form.getByRole('status').filter({ hasText: 'Total estimasi' })
+  // Satu judul dan satu tombol kembali; subtotal per pekerjaan hanya bila pekerjaannya lebih dari satu.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Buat Penawaran')
+  await expect(page.getByRole('link', { name: 'Kembali ke Servis' })).toBeHidden()
+  await expect(form.getByText('Subtotal pekerjaan')).toHaveCount(0)
   await expect(total).toContainText('Rp. 94.000')
   await expect(form.getByText(/Engsel pintu.*belum dihitung/)).toBeVisible()
   await form.getByRole('button', { name: 'Keluarkan Karet pintu' }).click()
