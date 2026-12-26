@@ -1,13 +1,20 @@
 {
+  "enabledPlugins": {
+    "ponytail@ponytail": true,
+    "unslop@unslop": true
+  },
   "extraKnownMarketplaces": {
     "ponytail": {
       "source": {
         "source": "github",
         "repo": "DietrichGebert/ponytail"
       }
+    },
+    "unslop": {
+      "source": {
+        "source": "github",
+        "repo": "0design/unslop-skill"
+      }
     }
-  },
-  "enabledPlugins": {
-    "ponytail@ponytail": true
   }
 }
