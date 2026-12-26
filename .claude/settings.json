@@ -1,7 +1,8 @@
 {
   "enabledPlugins": {
     "ponytail@ponytail": true,
-    "unslop@unslop": true
+    "unslop@unslop": true,
+    "egm@egm": true
   },
   "extraKnownMarketplaces": {
     "ponytail": {
@@ -14,6 +15,12 @@
       "source": {
         "source": "github",
         "repo": "0design/unslop-skill"
+      }
+    },
+    "egm": {
+      "source": {
+        "source": "github",
+        "repo": "google/elephant-goldfish-model"
       }
     }
   }
