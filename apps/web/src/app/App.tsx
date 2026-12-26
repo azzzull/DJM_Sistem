@@ -10,6 +10,7 @@ import { MorePage } from '../features/more/MorePage'
 import { EmptyState, ErrorState, LoadingState } from '../shared/ui/feedback'
 import { PageHeader } from '../shared/ui/PageHeader'
 import { ButtonLink, Card } from '../shared/ui/primitives'
+import { usePageHistory } from '../shared/pageHistory'
 import { AppShell } from './AppShell'
 import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections, settingsPath } from './navigation'
 import { materialPurchasePath } from '../features/material-purchase/materialPurchaseApi'
@@ -112,6 +113,7 @@ function OperationalRoutes() {
 }
 
 export function App() {
+  usePageHistory()
   return (
     <Routes>
       <Route path="/masuk" element={<LoginPage />} />

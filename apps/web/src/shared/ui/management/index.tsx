@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { PageHeader } from '../PageHeader'
-import { PageBackLink } from '../PageBackLink'
 import { Button, StatusBadge } from '../primitives'
 
 export function ModuleCard({ title, description, icon: Icon, to, status }: {
@@ -92,10 +91,8 @@ export function Pagination({ offset, limit, count, total, maxOffset, onChange }:
 export function DetailHeader({ title, description, backTo, backLabel, action, alignActionWithTitle }: {
   title: string; description?: string; backTo: string; backLabel: string; action?: ReactNode; alignActionWithTitle?: boolean
 }) {
-  return <>
-    <PageBackLink to={backTo}>{backLabel}</PageBackLink>
-    <PageHeader title={title} description={description} action={action} alignActionWithTitle={alignActionWithTitle} />
-  </>
+  return <PageHeader title={title} description={description} action={action} alignActionWithTitle={alignActionWithTitle}
+    back={{ to: backTo, label: backLabel }} />
 }
 
 export function DetailSection({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {

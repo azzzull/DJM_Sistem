@@ -401,7 +401,7 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
   if (screenshots) await page.screenshot({ path: `${screenshots}/06-hub-mobile.png`, fullPage: true })
   const back = page.getByRole('link', { name: 'Kembali ke Lainnya' })
   const hubHeading = page.getByRole('heading', { name: 'Master Data', exact: true })
-  expect((await back.boundingBox())!.y).toBeLessThan((await hubHeading.boundingBox())!.y)
+  expect((await back.boundingBox())!.x).toBeLessThan((await hubHeading.boundingBox())!.x)
   await back.hover()
   await expect(back).toHaveCSS('text-decoration-line', 'none')
   await back.click()

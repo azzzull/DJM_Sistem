@@ -1,6 +1,6 @@
-import { ArrowLeft } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { formatRupiahCents, rupiahInputCents } from '../../shared/rupiah'
+import { PageBackButton } from '../../shared/ui/PageBackLink'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -159,7 +159,7 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
   const read = useCallback((signal: AbortSignal) => api.getPkb(id, signal), [api, id])
   const { result, retry } = useRead(read, 0, revision)
   const reload = () => setRevision((value) => value + 1)
-  const back = <Button variant="text" className="page-back-link" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Kembali ke daftar</Button>
+  const back = <PageBackButton label="Kembali ke daftar" onClick={onBack} />
   if (result.status === 'idle' || result.status === 'loading') return <>{back}<LoadingState label="Memuat tagihan…" /></>
   if (result.status === 'error') return <>{back}<ErrorState title="Tagihan gagal dimuat" description={result.description} onRetry={retry} /></>
   const pkb = result.data
@@ -170,13 +170,12 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
   const header = { number: pkb.order_number, plate: pkb.plate, vehicle: pkb.vehicle }
   const invoiceReady = pkb.bill?.status === 'approved'
   return <div className="grid min-w-0 gap-4">
-    <div>{back}</div>
     <Card className="checkout-header">
-      <div className="min-w-0">
+      <div className="flex min-w-0 items-start gap-2">{back}<div className="min-w-0">
         <p className="eyebrow">Tagihan servis</p>
         <h2 className="text-lg font-bold">{pkb.order_number}</h2>
         <p className="subheading wrap-anywhere">{pkb.customer}{pkb.plate && ` · ${pkb.plate}`}{pkb.vehicle && ` · ${pkb.vehicle}`}</p>
-      </div>
+      </div></div>
       <StatusBadge tone={pkbStatusTone(pkb.status)}>{pkbStatusLabels[pkb.status]}</StatusBadge>
       <dl className="cashier-summary">
         <div><dt>Total tagihan</dt><dd>{pkb.bill ? money(pkb.bill.grand_total) : '—'}</dd></div>

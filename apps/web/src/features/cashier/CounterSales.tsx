@@ -1,7 +1,8 @@
 import { useCallback, useId, useRef, useState } from 'react'
-import { ArrowLeft, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { SearchableCombobox } from '../../shared/ui/Combobox'
+import { PageBackButton } from '../../shared/ui/PageBackLink'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -259,7 +260,7 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
   const [notice, setNotice] = useState('')
   const read = useCallback((signal: AbortSignal) => api.getSale(id, signal), [api, id])
   const { result, retry } = useRead(read, 0, revision)
-  const back = <Button variant="text" className="page-back-link" onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Kembali ke daftar nota</Button>
+  const back = <PageBackButton label="Kembali ke daftar nota" onClick={onBack} />
   if (result.status === 'idle' || result.status === 'loading') return <>{back}<LoadingState label="Memuat nota…" /></>
   if (result.status === 'error') return <>{back}<ErrorState title="Nota gagal dimuat" description={result.description} onRetry={retry} /></>
   const sale = result.data
@@ -267,13 +268,12 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
   const saved = (message: string) => { setNotice(message); setDialog(null); setRevision((value) => value + 1); onChanged() }
   const sideNeeded = sale.status === 'approved' || sale.status === 'paid' || (sale.status === 'pending' && sale.can_decide)
   return <div className="grid min-w-0 gap-4">
-    <div>{back}</div>
     <Card className="checkout-header">
-      <div className="min-w-0">
+      <div className="flex min-w-0 items-start gap-2">{back}<div className="min-w-0">
         <p className="eyebrow">Penjualan langsung</p>
         <h2 className="text-lg font-bold wrap-anywhere">{sale.sale_number ?? 'Nota penjualan'}</h2>
         <p className="subheading wrap-anywhere">{sale.buyer_name ?? 'Pembeli umum'}{sale.buyer_phone && ` · ${sale.buyer_phone}`}</p>
-      </div>
+      </div></div>
       <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
       {sale.status === 'paid' && <div className="checkout-docs"><PrintButton label="Cetak Nota" build={() => saleDocument(sale)} /></div>}
     </Card>

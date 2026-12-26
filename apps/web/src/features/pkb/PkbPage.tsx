@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { DateTimePicker } from '../../shared/ui/DateTimePicker'
-import { PageBackLink } from '../../shared/ui/PageBackLink'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { workshopTimeZone } from '../../shared/ui/dateTime'
 import { Button, Card, FormField, Input } from '../../shared/ui/primitives'
@@ -95,8 +94,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
 
   return (
     <>
-      <PageBackLink to="/servis">Kembali ke Servis</PageBackLink>
-      <PageHeader title="Buat PKB" description="Catat kendaraan masuk dan pilih pelanggan serta kendaraannya." />
+      <PageHeader back={{ to: '/servis', label: 'Kembali ke Servis' }} title="Buat PKB" description="Catat kendaraan masuk dan pilih pelanggan serta kendaraannya." />
       {failure && <p ref={feedback} tabIndex={-1} className="field-error mb-4 min-w-0" role="alert">{failure.message}</p>}
       <ol className="stepper" aria-label="Langkah Buat PKB">
         {steps.map((label, index) => <li key={label} className="stepper-item"

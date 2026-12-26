@@ -30,9 +30,10 @@ async function expectBackLink(link: Locator, heading: Locator, href: string) {
   await expect(link).toHaveAttribute('href', href)
   const [back, title] = await Promise.all([link.boundingBox(), heading.boundingBox()])
   if (!back || !title) throw new Error('Tombol kembali atau judul Rak tidak tampil.')
-  expect(Math.abs(back.x - title.x)).toBeLessThanOrEqual(4)
-  expect(back.y + back.height).toBeLessThanOrEqual(title.y)
-  expect(back.width).toBeLessThan(160)
+  // Panah sebaris di kiri judul dengan bidang sentuh 44px.
+  expect(back.x + back.width).toBeLessThanOrEqual(title.x + 1)
+  expect(Math.abs(back.y + back.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(3)
+  expect(Math.min(back.width, back.height)).toBeGreaterThanOrEqual(44)
 }
 
 test('Owner memakai form Rak yang sama di Master dan Sparepart, mengedit, dan menjaga draft serta tautan', async ({ page, context }) => {

@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { Button, ButtonLink, StatusBadge } from '../../shared/ui/primitives'
 import { useCurrentStaff } from '../auth/AuthProvider'
@@ -24,9 +25,17 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
   const reviewReader = useCallback((signal: AbortSignal) => api!.loadReview(pkb.id, signal), [api, pkb.id])
   const { result: reviewResult, retry: retryReview } = useRead(api ? reviewReader : null, 0, revision)
   const review = reviewResult.status === 'ready' ? reviewResult.data : null
-  const [selected, setSelected] = useState<EstimateSelection | null>(null)
+  // Halaman Buat Penawaran punya entri riwayat sendiri, jadi tombol back HP kembali ke PKB, bukan ke luar PKB.
+  const navigate = useNavigate()
+  const location = useLocation()
+  const quotePage = (location.state as { quote?: boolean } | null)?.quote === true
+  const [selection, setSelected] = useState<EstimateSelection | null>(null)
+  const selected = selection?.action === 'quote' && !quotePage ? null : selection
   const [notice, setNotice] = useState('')
-  const close = () => setSelected(null)
+  const close = () => {
+    setSelected(null)
+    if (selected?.action === 'quote') void navigate(-1)
+  }
   const saved = (message: string) => {
     close()
     setNotice(message)
@@ -35,6 +44,7 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
   const open = (selection: EstimateSelection) => {
     setNotice('')
     setSelected(selection)
+    if (selection.action === 'quote') void navigate(location, { state: { quote: true } })
   }
   const context = result.status === 'ready' ? result.data : null
   // 048: rekomendasi "lain kali" milik kendaraan PKB ini (termasuk dari PKB sebelumnya).
