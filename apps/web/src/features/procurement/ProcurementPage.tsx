@@ -109,8 +109,9 @@ function RequestDetails({ item }: { item: Procurement }) {
       ['Catatan pengajuan', item.note],
       ['Perkiraan pembelian', item.estimated !== null ? showMoney(item.estimated) : null],
       ['Batas anggaran', item.budget !== null ? showMoney(item.budget) : null],
-      ['Petugas pembelian', item.buyer],
-      ['Petugas penerimaan', item.receiver],
+      // Penugasan petugas dihapus dari alur (054); hanya pengadaan lama yang memilikinya.
+      ...(item.buyer ? [['Petugas pembelian', item.buyer] as [string, string]] : []),
+      ...(item.receiver ? [['Petugas penerimaan', item.receiver] as [string, string]] : []),
       ['Diputuskan oleh', item.decided_by],
       ['Waktu keputusan', item.decided_at && date(item.decided_at)],
       [item.decision === 'rejected' ? 'Alasan penolakan' : 'Catatan keputusan', item.decision_note],

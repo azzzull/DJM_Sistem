@@ -119,6 +119,7 @@ test('Owner membuat satu jasa dengan dua tarif, mengulang simpan yang sama, meng
   await rowB.getByRole('combobox', { name: 'Model kendaraan' }).click()
   await expect(page.getByRole('option', { name: first.name })).toHaveAttribute('aria-disabled', 'true')
   await page.getByRole('option', { name: second.name }).click()
+  await expect(rowB.getByRole('combobox', { name: 'Model kendaraan' })).toBeFocused()
   const secondTariff = rowB.getByRole('textbox', { name: 'Tarif Default Model' })
   await secondTariff.pressSequentially('190000,25')
   await expect(secondTariff).toHaveValue('190.000,25')

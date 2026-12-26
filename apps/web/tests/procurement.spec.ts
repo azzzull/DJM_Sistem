@@ -193,6 +193,7 @@ test('Owner menetapkan ACC dan penugasan Admin, lalu mengesahkan pengajuan sendi
   await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveAttribute('scope', 'col')
   await fit(page)
   await page.getByRole('link', { name: 'PR-36', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Setujui pengajuan' })).toBeVisible()
   await expect(page.getByText('Petugas pembelian')).toHaveCount(0)
   await page.getByRole('button', { name: 'Setujui pengajuan' }).click()
   await expect(page.getByText('ACC Owner tersimpan.')).toBeVisible()
