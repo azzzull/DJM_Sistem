@@ -146,6 +146,11 @@ test('Barang non-stok yang sudah di-ACC otomatis masuk total estimasi dan bisa d
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Buat Penawaran')
   await expect(page.getByRole('link', { name: 'Kembali ke Servis' })).toBeHidden()
   await expect(form.getByText('Subtotal pekerjaan')).toHaveCount(0)
+  // Back HP menutup Buat Penawaran dan tetap di PKB.
+  await page.goBack()
+  await expect(form).toBeHidden()
+  await expect(page).toHaveURL(`/servis/${pkbId}`)
+  await page.getByRole('button', { name: 'Buat Penawaran', exact: true }).first().click()
   await expect(total).toContainText('Rp. 94.000')
   await expect(form.getByText(/Engsel pintu.*belum dihitung/)).toBeVisible()
   await form.getByRole('button', { name: 'Keluarkan Karet pintu' }).click()

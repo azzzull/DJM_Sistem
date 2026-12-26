@@ -153,7 +153,7 @@ export function RequestForm({ api, item, ownerId, prefill }: {
     key: row.id, id: row.sparepart_id, qty: row.requested,
   })) ?? [{ key: crypto.randomUUID(), id: prefill?.id ?? '', qty: prefill?.qty ?? '' }])
   const command = useProcurementCommand(api.save, (id) => void navigate(procurementPath + '/' + id + (direct && accNow ? '/pembelian' : ''), {
-    state: { message: accNow ? 'Permintaan dan ACC Owner tersimpan.' : 'Permintaan dikirim untuk ACC Owner.' },
+    replace: true, state: { message: accNow ? 'Permintaan dan ACC Owner tersimpan.' : 'Permintaan dikirim untuk ACC Owner.' },
   }))
 
   if (catalog.result.status === 'error') return <CatalogState error={catalog.result.description} retry={catalog.retry} />

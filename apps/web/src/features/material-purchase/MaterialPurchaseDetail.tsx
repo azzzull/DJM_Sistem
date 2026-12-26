@@ -5,7 +5,6 @@ import { formatRupiahCents } from '../../shared/rupiah'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
-import { PageBackLink } from '../../shared/ui/PageBackLink'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Button, ButtonLink, Card, FormField, StatusBadge } from '../../shared/ui/primitives'
 import { quantityText } from '../pkb/PkbEstimationForms'
@@ -30,17 +29,17 @@ export default function MaterialPurchaseDetail({ id }: { id: string }) {
   const [action, setAction] = useState<PurchaseAction | null>(null)
   const read = useCallback((signal: AbortSignal) => api.detail(id, signal), [api, id])
   const { result, retry } = useRead(read, 0, revision)
-  const back = <PageBackLink to={materialPurchasePath}>Belanja Material</PageBackLink>
-  if (result.status === 'idle' || result.status === 'loading') return <>{back}<LoadingState label="Memuat belanja…" /></>
-  if (result.status === 'error') return <>{back}<Card className="p-4"><ErrorState title="Belanja gagal dimuat" description={result.description} onRetry={retry} /></Card></>
+  const back = { to: materialPurchasePath, label: 'Belanja Material' }
+  const header = <PageHeader title="Detail Belanja" back={back} />
+  if (result.status === 'idle' || result.status === 'loading') return <>{header}<LoadingState label="Memuat belanja…" /></>
+  if (result.status === 'error') return <>{header}<Card className="p-4"><ErrorState title="Belanja gagal dimuat" description={result.description} onRetry={retry} /></Card></>
   const purchase = result.data
-  if (!purchase) return <>{back}<Card className="p-4"><ErrorState title="Belanja tidak ditemukan" /></Card></>
+  if (!purchase) return <>{header}<Card className="p-4"><ErrorState title="Belanja tidak ditemukan" /></Card></>
   const status = purchaseStatusText[purchase.status]
   const pendingNew = purchase.lines.some((line) => line.master_status === 'pending' || line.master_status === 'draft')
 
   return <>
-    {back}
-    <PageHeader title={purchase.number} description={`${formatPurchaseDate(purchase.purchase_date, true)} · ${purchase.supplier_name ?? 'Toko tidak dicatat'}`}
+    <PageHeader back={back} title={purchase.number} description={`${formatPurchaseDate(purchase.purchase_date, true)} · ${purchase.supplier_name ?? 'Toko tidak dicatat'}`}
       action={<StatusBadge tone={status.tone}>{status.label}</StatusBadge>} />
     {notice && <p role="status" className="notice">{notice}</p>}
     <div className="grid min-w-0 gap-4">

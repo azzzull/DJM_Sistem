@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { useSearchParams } from 'react-router'
+import { sections } from '../../app/navigation'
+import { useGoBack } from '../../shared/pageHistory'
 import { EmptyState } from '../../shared/ui/feedback'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Button, Card, FormField, Input } from '../../shared/ui/primitives'
@@ -73,6 +75,8 @@ export default function CashierPage() {
   const tab: Tab = params.get('tab') === 'nota' ? 'nota' : 'servis'
   const id = params.get('id')
   const open = id && uuidPattern.test(id) ? id : null
+  const goBack = useGoBack()
+  const path = sections.cashier.path
   const go = (next: Tab, nextId: string | null) => setParams(nextId ? { tab: next, id: nextId } : { tab: next }, { replace: false })
   return <>
     <PageHeader title="Kasir" description="Terima pembayaran servis dan penjualan sparepart langsung." />
@@ -81,7 +85,7 @@ export default function CashierPage() {
         <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => go(key, null)}>{text}</button>)}
     </div>
     {!api ? <Card><EmptyState title="Kasir belum tersedia" description="Sesi atau konfigurasi server belum siap." /></Card>
-      : tab === 'servis' ? <ServiceTab key="servis" api={api} open={open} onOpen={(next) => go('servis', next)} />
-      : <SaleTab key="nota" api={api} open={open} onOpen={(next) => go('nota', next)} />}
+      : tab === 'servis' ? <ServiceTab key="servis" api={api} open={open} onOpen={(next) => next ? go('servis', next) : goBack(path)} />
+      : <SaleTab key="nota" api={api} open={open} onOpen={(next) => next ? go('nota', next) : goBack(`${path}?tab=nota`)} />}
   </>
 }

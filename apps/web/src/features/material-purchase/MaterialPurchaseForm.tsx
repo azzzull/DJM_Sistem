@@ -5,7 +5,6 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { CatalogPicker, SearchableCombobox } from '../../shared/ui/Combobox'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
-import { PageBackLink } from '../../shared/ui/PageBackLink'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { RupiahInput } from '../../shared/ui/RupiahInput'
 import { Button, Card, FormField, Input } from '../../shared/ui/primitives'
@@ -40,8 +39,7 @@ export default function MaterialPurchaseForm({ id }: { id?: string }) {
   const detail = useRead(id ? detailRead : null)
   const back = id ? `${materialPurchasePath}/${id}` : materialPurchasePath
   const header = <>
-    <PageBackLink to={back}>{id ? 'Kembali ke nota' : 'Belanja Material'}</PageBackLink>
-    <PageHeader title={id ? 'Ubah Belanja' : 'Catat Belanja'}
+    <PageHeader back={{ to: back, label: id ? 'Kembali ke nota' : 'Belanja Material' }} title={id ? 'Ubah Belanja' : 'Catat Belanja'}
       description="Daftar barang yang dibeli, jumlah, dan harga beli per satuan. Total mengikuti harga beli." />
   </>
   if (parts.result.status === 'idle' || parts.result.status === 'loading' || detail.result.status === 'loading')

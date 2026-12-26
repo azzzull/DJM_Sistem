@@ -30,5 +30,7 @@ Styling responsif berada di `styles/management.css`. Gunakan tautan asli untuk n
 - Deret angka memakai satu bidang bersekat garis, bukan beberapa kartu.
 - Satu tombol utama merah per kelompok aksi; aksi lain putih bergaris. Judul memakai huruf kalimat, bukan kapital semua.
 - Ikon Lucide 14/16/18/20/24 px, tebal garis dari `index.css`. Jangan pakai karakter `←` atau `✓` sebagai ikon.
+- Tombol kembali berupa panah 44px di kiri judul (`back` pada `PageHeader`, atau `DetailHeader`), tanpa baris teks sendiri. Ini menggantikan pola tautan teks di atas judul. `useGoBack` mundur di riwayat dan tidak menambah entri.
+- Layar penuh yang dibuka dari dalam halaman (contoh: Buat Penawaran) memakai entri riwayat sendiri agar tombol back HP menutupnya.
 - Masukan mendahului hasil: diskon diisi dulu, lalu `BillTotals` di bon menampilkan akibatnya.
 - Pesan berhasil memakai `.notice`; peringatan memakai warna `warning`.

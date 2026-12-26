@@ -2,6 +2,13 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## UI · Panah kembali dan tombol back HP · 26 Desember 2026
+
+- **Status: kode selesai, belum dirilis.** Tidak ada perubahan RPC atau migration.
+- **Panah kembali.** Baris teks "Kembali ke …" diganti panah di samping judul. Nama tujuannya tetap dibaca pembaca layar.
+- **Tombol back HP** (`src/shared/pageHistory.ts`). Panah kembali tidak lagi menambah riwayat; Buat Penawaran punya entri riwayat sendiri; aplikasi terpasang yang dibuka langsung di halaman dalam mendapat Beranda di belakangnya. Setelah pengajuan pengadaan tersimpan, back tidak kembali ke form kosong. Back di halaman pertama tetap menutup aplikasi, sesuai perilaku Android.
+- **Uji.** `tests/back-navigation.spec.ts` dan `tests/pkb-non-stock-simple.spec.ts` menguji riwayat di browser. Hasil lokal: 194 uji Playwright, lint, dan pemeriksaan tipe lulus. Belum diuji di HP Android atau iPhone nyata, termasuk back saat dialog terbuka.
+
 ## UI · Perapian desain dan alur diskon · 26 Desember 2026
 
 - **Status: PR #2 di-merge ke master 26 Desember 2026 dan build produksi Cloudflare berhasil.** Tidak ada perubahan RPC atau migration.

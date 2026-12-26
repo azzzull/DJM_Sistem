@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowLeft, Check, Minus, Plus, Search, Trash2 } from 'lucide-react'
+import { Check, Minus, Plus, Search, Trash2 } from 'lucide-react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
+import { PageBackButton } from '../../shared/ui/PageBackLink'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Button, ButtonLink, FormField, Input } from '../../shared/ui/primitives'
@@ -77,9 +78,8 @@ function OperationForm({ title, submit, notice, save, children, ready = true, pa
   }
   if (page) return <form id={form} method="post" aria-label={title} className="quote-page" onSubmit={submitForm}>
     <div className="quote-page-head">
-      <Button variant="text" type="button" className="page-back-link" disabled={command.pending} onClick={onClose}>
-        <ArrowLeft size={16} aria-hidden="true" />Kembali ke PKB</Button>
-      <h1 className="quote-page-title">{title}</h1>
+      <div className="page-title"><PageBackButton label="Kembali ke PKB" disabled={command.pending} onClick={onClose} />
+        <h1 className="quote-page-title">{title}</h1></div>
       {page.heading}
     </div>
     <fieldset disabled={command.pending} className="quote-page-main grid min-w-0 content-start gap-3">
