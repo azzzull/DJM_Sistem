@@ -79,7 +79,7 @@ function OperationForm({ title, submit, notice, save, children, ready = true, pa
     <div className="quote-page-head">
       <Button variant="text" type="button" className="page-back-link" disabled={command.pending} onClick={onClose}>
         <ArrowLeft size={16} aria-hidden="true" />Kembali ke PKB</Button>
-      <h2 className="quote-page-title">{title}</h2>
+      <h1 className="quote-page-title">{title}</h1>
       {page.heading}
     </div>
     <fieldset disabled={command.pending} className="quote-page-main grid min-w-0 content-start gap-3">
@@ -138,11 +138,11 @@ function planQty(value: string) { return value.includes('.') ? value.replace(/0+
 type QuoteCollector = (values: FormData) => QuoteDraft
 
 /** Bagian penawaran untuk satu pekerjaan. Dipakai di dalam form penawaran PKB yang memuat beberapa pekerjaan sekaligus. */
-function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSaved, onLines, active, tab, query, slot, included }: {
+function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSaved, onLines, active, tab, query, slot, included, showSubtotal }: {
   api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; catalog: QuoteCatalog
   register: (jobId: string, collector: QuoteCollector | null) => void; onSaved: (message: string) => void
   onLines: (jobId: string, lines: EditorLine[]) => void
-  active: boolean; tab: 'service' | 'part' | 'nonstock'; query: string; slot: HTMLElement | null; included: boolean
+  active: boolean; tab: 'service' | 'part' | 'nonstock'; query: string; slot: HTMLElement | null; included: boolean; showSubtotal: boolean
 }) {
   const term = query.trim().toLocaleLowerCase('id-ID')
   const latest = job.quotes[0]
@@ -341,7 +341,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
       {waitingNonStock.map((item) => <p key={item.id} className="qb-hint wrap-anywhere">
         {item.label} · {quantityText(item.qty, item.unit)} · menunggu ACC harga Owner, belum dihitung</p>)}
       {service === none && parts.length === 0 && quotedNonStock.length === 0 && <p className="qb-hint">Belum ada item. Pilih dari daftar di sebelah kiri.</p>}
-      {editorLines.length > 0 && <p className="flex justify-between gap-3 text-sm font-semibold"><span>Subtotal</span><span>{formatRupiahCents(subtotal)}</span></p>}
+      {showSubtotal && editorLines.length > 0 && <p className="flex justify-between gap-3 text-sm font-semibold"><span>Subtotal pekerjaan</span><span>{formatRupiahCents(subtotal)}</span></p>}
       {unpriced && <p className="qb-hint">Ada item tanpa harga atau jumlah, belum dihitung.</p>}
     </fieldset>
   </div>
@@ -707,7 +707,7 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
           value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
       {list.map((entry) => <QuoteJobSection key={entry.id} api={api} context={context} job={entry} pkbNumber={pkbNumber} catalog={catalogData}
         register={register} onSaved={onSaved} onLines={onLines} active={entry.id === activeId} tab={tab} query={query}
-        slot={slots[entry.id] ?? null} included={included.has(entry.id) && !saved.current.has(entry.id)} />)}
+        slot={slots[entry.id] ?? null} included={included.has(entry.id) && !saved.current.has(entry.id)} showSubtotal={included.size > 1} />)}
     </section>}
   </OperationForm>
 }

@@ -4,7 +4,8 @@
 
 ## UI · Perapian desain dan alur diskon · 26 Desember 2026
 
-- **Status: kode selesai di PR #2, belum di-merge.** Tidak ada perubahan RPC atau migration.
+- **Status: PR #2 di-merge ke master 26 Desember 2026 dan build produksi Cloudflare berhasil.** Tidak ada perubahan RPC atau migration.
+- **Susulan "Buat Penawaran".** Kepala PKB disembunyikan sehingga hanya ada satu judul dan satu tombol kembali. Subtotal per pekerjaan tampil hanya bila pekerjaannya lebih dari satu.
 - **Alur diskon.** Owner mengisi diskon lebih dulu; bon di bawahnya langsung menampilkan diskon item, diskon total, dan total akhir. Berlaku di ACC penawaran, ACC tagihan aktual, keputusan nota langsung, dan saat Owner menyusun penawaran.
 - **Kasir di HP.** Bon tampil sebelum panel pembayaran. Pesan berhasil memakai satu gaya hijau (`.notice`) di semua halaman.
 - **Sistem desain.** Sudut `--radius-control`/`--radius-card`, garis 1px tanpa bayangan (bayangan hanya untuk popover, menu, dialog), baris bersekat pengganti kotak di dalam kartu, warna literal dipindah ke token. Merah merek, merah aksi, dan warna panel "Pekerjaan Servis" tidak berubah. Aturan ada di [SHARED_MANAGEMENT_UI](uiux/SHARED_MANAGEMENT_UI.md).
