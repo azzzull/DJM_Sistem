@@ -40,6 +40,8 @@ async function checkLayout(page: Page, dialog: Locator) {
   await page.setViewportSize({ width: 320, height: 720 })
 }
 
+test.use({ hasTouch: true })
+
 test('Admin mengutip rekomendasi, mencatat keputusan nyata, dan menyelesaikan pekerjaan dengan pemakaian aktual', async ({ page, context }) => {
   const writes: string[] = []
   let quote: Quote | null = null
@@ -202,6 +204,19 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, dan menyelesaikan pe
   await search.fill('SP-040-P')
   await addPart('SP-040-P')
   await expect(offer.getByRole('article', { name: 'Pratinjau penawaran' })).toContainText('SP-040-P')
+  // Tombol jumlah 44px di layar sentuh tidak boleh mendorong harga keluar dari kartu.
+  const desktop = page.viewportSize()!
+  await offer.getByRole('textbox', { name: 'Jumlah 1', exact: true }).fill('100')
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const sheet = (await offer.getByRole('article', { name: 'Pratinjau penawaran' }).boundingBox())!
+    for (const part of await offer.locator('.qb-stepper-row .qb-money, .qb-icon-remove').all()) {
+      const box = (await part.boundingBox())!
+      expect(box.x + box.width, `${width}px`).toBeLessThanOrEqual(sheet.x + sheet.width - 8)
+    }
+    if (process.env.DJM_SHOT) await page.screenshot({ path: `${process.env.DJM_SHOT}/stepper-${width}.png` })
+  }
+  await page.setViewportSize(desktop)
   await offer.getByRole('textbox', { name: 'Jumlah 1', exact: true }).fill('3')
   await expect(offer.getByRole('status').filter({ hasText: 'Total estimasi' })).toContainText(offerAmount)
   await choose(page, offer, 'Kanal penyampaian', 'WhatsApp')

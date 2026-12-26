@@ -622,7 +622,8 @@
   .qb-quote-total { display: flex; justify-content: space-between; gap: 1rem; border-block-start: 2px solid var(--color-ink, #1f232b); padding-block-start: 0.5rem; }
   .qb-icon-remove { display: grid; place-items: center; flex: none; inline-size: 2rem; block-size: 2rem; border-radius: 0.5rem; border: 1px solid var(--color-line); background: #fff; color: #4b505b; }
   .qb-icon-remove:hover { color: var(--color-action); border-color: var(--color-action); }
-  .qb-stepper-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+  .qb-stepper-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; min-inline-size: 0; }
+  .qb-stepper-row .qb-money { margin-inline-start: auto; }
   .qb-stepper { display: inline-flex; align-items: center; gap: 0.25rem; }
   .qb-stepper button { display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; border-radius: 0.5rem; border: 1px solid var(--color-line); background: #fff; color: #4b505b; }
   .qb-stepper button:disabled { opacity: 0.4; }
