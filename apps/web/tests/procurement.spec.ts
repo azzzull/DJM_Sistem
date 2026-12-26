@@ -2,13 +2,8 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import type { Procurement, RequestedItem } from '../src/features/procurement/procurementApi'
 import { accounts, login, stubSupabase } from './supabase-mock'
-
-test.skip(process.env.DJM_E2E_PROCUREMENT !== 'true', 'Aktifkan kontrak Pengadaan untuk uji ini.')
-const workshopParts = process.env.DJM_E2E_WORKSHOP_PARTS === 'true'
-const phaseA = process.env.DJM_E2E_PHASE_A === 'true'
 // 054: tanpa penugasan petugas; batas anggaran opsional.
-const simple = process.env.VITE_DJM_PROCUREMENT_SIMPLE_API === 'true'
-const budgetLabel = simple ? 'Batas anggaran (opsional)' : 'Batas anggaran disetujui'
+const budgetLabel = 'Batas anggaran (opsional)'
 
 const uuid = (suffix: string) => '03600000-0000-4000-a000-0000000000' + suffix
 const partId = uuid('11')
@@ -73,7 +68,7 @@ test('Admin mengajukan dua sparepart lewat Master dengan PKB yang sudah ada dan 
       if (rpc === 'djm_save_procurement_request') {
         expect(args).toMatchObject({
           p_id: null, p_expected_version: null, p_supplier: supplierId, p_pkb_number: 'PKB-036',
-          p_reason: 'Permintaan gudang', p_estimate: phaseA ? null : '100000', p_authorization: null,
+          p_reason: 'Permintaan gudang', p_estimate: null, p_authorization: null,
           p_items: [{ sparepart_id: partId, qty: '10', unit: 'pcs' }, { sparepart_id: otherPart, qty: '1.125', unit: 'liter' }],
         })
         saved = true
@@ -90,8 +85,7 @@ test('Admin mengajukan dua sparepart lewat Master dengan PKB yang sudah ada dan 
   await page.getByRole('link', { name: 'Buat Permintaan Pembelian' }).click()
   await page.getByLabel('Nomor PKB terkait').fill('PKB-036')
   await page.getByLabel('Alasan pengadaan').fill('Permintaan gudang')
-  if (phaseA) await expect(page.getByLabel('Perkiraan total pembelian')).toHaveCount(0)
-  else await page.getByLabel('Perkiraan total pembelian').pressSequentially('100000')
+  await expect(page.getByLabel('Perkiraan total pembelian')).toHaveCount(0)
   await select(page, 'Supplier', supplierName)
   await fit(page, [320])
   const partPicker = page.getByRole('button', { name: 'Pilih sparepart 1' })
@@ -121,7 +115,6 @@ test.describe('Picker Pengadaan di perangkat sentuh', () => {
   test.use({ hasTouch: true })
 
   test('Pengajuan cepat mempertahankan UUID, PKB dan jumlah kemasan serta mencari di dalam picker', async ({ page, context }) => {
-    test.skip(!workshopParts, 'Aktifkan fixture 042.')
     const oil = { ...secondary, name: 'Oli Formula Sangat Panjang ' + 'KEMASAN-UNTUK-PENGUJIAN'.repeat(4),
       sku: 'SP-042-4L', unit: 'botol', category: 'Oli Kemasan', specification: '5W-30 API SP 4 L' }
     const oneLitre = { ...oil, id: partId, sku: 'SP-042-1L', specification: '5W-30 API SP 1 L' }
@@ -182,13 +175,13 @@ test('Owner menetapkan ACC dan penugasan Admin, lalu mengesahkan pengajuan sendi
       if (rpc === 'djm_decide_procurement') {
         decisionCount++
         expect(args).toMatchObject({ p_id: requestId, p_version: 1, p_approve: true, p_budget: '100000.00',
-          p_buyer: simple ? null : accounts.admin.id, p_receiver: simple ? null : accounts.owner.id })
+          p_buyer: null, p_receiver: null })
         stage = approved
         return ok({ id: requestId })
       }
       expect(rpc).toBe('djm_save_procurement_request')
       expect(args).toMatchObject({ p_estimate: null, p_authorization: { budget: '120000',
-        buyer_id: simple ? null : accounts.owner.id, receiver_id: simple ? null : accounts.owner.id },
+        buyer_id: null, receiver_id: null },
       })
       stage = { ...approved, requester: 'Owner Uji', budget: '120000.00' }
       return ok({ id: requestId })
@@ -200,12 +193,7 @@ test('Owner menetapkan ACC dan penugasan Admin, lalu mengesahkan pengajuan sendi
   await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveAttribute('scope', 'col')
   await fit(page)
   await page.getByRole('link', { name: 'PR-36', exact: true }).click()
-  if (simple) {
-    await expect(page.getByText('Petugas pembelian')).toHaveCount(0)
-  } else {
-    await select(page, 'Petugas pembelian', 'Admin Uji')
-    await select(page, 'Petugas penerimaan', 'Owner Uji')
-  }
+  await expect(page.getByText('Petugas pembelian')).toHaveCount(0)
   await page.getByRole('button', { name: 'Setujui pengajuan' }).click()
   await expect(page.getByText('ACC Owner tersimpan.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Catat pembelian' })).toBeVisible()
@@ -215,7 +203,6 @@ test('Owner menetapkan ACC dan penugasan Admin, lalu mengesahkan pengajuan sendi
   await select(page, 'Pilih sparepart 1', /SP-036/)
   await page.getByRole('textbox', { name: 'Jumlah (pcs)', exact: true }).fill('2')
   // 054: pengajuan Owner selalu langsung disetujui, tanpa centang.
-  if (phaseA && !simple) await page.getByRole('checkbox', { name: 'Catat ACC Owner sekarang' }).check()
   await page.getByLabel(budgetLabel).pressSequentially('120000')
   await page.getByRole('button', { name: 'Simpan dan ACC' }).click()
   await expect(page.getByText('Permintaan dan ACC Owner tersimpan.')).toBeVisible()
@@ -224,7 +211,6 @@ test('Owner menetapkan ACC dan penugasan Admin, lalu mengesahkan pengajuan sendi
 })
 
 test('Owner melanjutkan pembelian langsung dari SKU dan jumlah PKB tanpa isi ulang', async ({ page, context }) => {
-  test.skip(!phaseA, 'Aktifkan fixture Phase A.')
   const purchase = { ...approved, buyer_id: accounts.owner.id, receiver_id: accounts.owner.id, estimated: null,
     items: [{ ...requestLine, requested: '2.000' }] }
   await stubSupabase(context, {
@@ -237,7 +223,7 @@ test('Owner melanjutkan pembelian langsung dari SKU dan jumlah PKB tanpa isi ula
       expect(rpc).toBe('djm_save_procurement_request')
       expect(args).toMatchObject({ p_estimate: null, p_pkb_number: 'PKB-036', p_reason: 'Pembelian langsung untuk PKB',
         p_items: [{ sparepart_id: partId, qty: '2', unit: 'pcs' }],
-        p_authorization: { budget: '45000', buyer_id: simple ? null : accounts.owner.id, receiver_id: simple ? null : accounts.owner.id } })
+        p_authorization: { budget: '45000', buyer_id: null, receiver_id: null } })
       return ok({ id: requestId })
     },
   })
@@ -256,8 +242,8 @@ test('Admin membeli dari ACC, menerima 8 lalu 2, dan retry tanpa memposting dua 
   let purchased = false
   let received = 0
   const sent = new Map<unknown, object>()
-  const seller = workshopParts ? 'Bengkel Tetangga' : supplierName
-  const terms = workshopParts ? { ...approved, supplier_id: null, supplier: null } : approved
+  const seller = 'Bengkel Tetangga'
+  const terms = { ...approved, supplier_id: null, supplier: null }
 
   function current(): Procurement {
     if (!purchased) return terms
@@ -285,7 +271,7 @@ test('Admin membeli dari ACC, menerima 8 lalu 2, dan retry tanpa memposting dua 
       }
       if (rpc === 'djm_record_procurement_purchase') {
         expect(args).toMatchObject({ p_id: requestId, p_supplier: terms.supplier_id, p_reference: 'F-036',
-          ...(workshopParts ? { p_occasional_supplier: seller } : {}),
+          p_occasional_supplier: seller,
           p_evidence_type: 'application/pdf', p_evidence_base64: 'JVBERi0=',
           p_items: [{ item_id: requestLine.id, qty: '10.000', unit_price: '10000' }],
         })
@@ -307,10 +293,8 @@ test('Admin membeli dari ACC, menerima 8 lalu 2, dan retry tanpa memposting dua 
   })
   await login(page, accounts.admin, path)
   await page.getByRole('link', { name: 'Catat pembelian' }).click()
-  if (workshopParts) {
-    await select(page, 'Supplier aktual', 'Bengkel sekitar / penjual insidental')
+  await select(page, 'Supplier aktual', 'Bengkel sekitar / penjual insidental')
     await page.getByLabel('Nama penjual aktual').fill(seller)
-  }
   await expect(page.getByLabel('Jumlah dibeli · pcs', { exact: true })).toHaveValue('10.000')
   await page.getByLabel('Harga beli per satuan').pressSequentially('10000')
   await page.getByLabel('Nomor nota atau invoice').fill('F-036')
@@ -373,4 +357,3 @@ test('Tautan langsung penerimaan mengikuti izin dan kegagalan baca dapat dicoba 
   await expect(page.getByText('Aksi ini tidak tersedia')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Simpan penerimaan' })).toHaveCount(0)
 })
-

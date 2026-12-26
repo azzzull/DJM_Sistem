@@ -5,10 +5,6 @@ import { supabase } from '../auth/supabase'
 import { listVehicleCatalog } from '../vehicle-catalog/catalogApi'
 import { parseConfiguration } from '../vehicle-catalog/configurationApi'
 import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
-import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
-
-declare const __DJM_SERVICE_PRICELIST_API_ENABLED__: boolean
-export const servicePricelistEnabled = __DJM_SERVICE_PRICELIST_API_ENABLED__
 
 export type ServiceSummary = {
   id: string; code: string; name: string; category: string | null; active: boolean
@@ -65,11 +61,11 @@ function detail(value: unknown): ServiceDetail {
     || (editVersion !== null && (typeof editVersion !== 'number' || !Number.isSafeInteger(editVersion) || editVersion < 1))) {
     throw new Error('Detail jasa tidak valid.')
   }
-  if (registeredConfigurationEnabled && !Array.isArray(configurations)) throw new Error('Tarif konfigurasi tidak valid.')
-  const configurationTariffs = registeredConfigurationEnabled && Array.isArray(configurations) ? configurations.map((entry) => {
+  if (!Array.isArray(configurations)) throw new Error('Tarif konfigurasi tidak valid.')
+  const configurationTariffs = configurations.map((entry) => {
     const row = record(entry)
     return { configuration: parseConfiguration(row.configuration), tariff: tariff(row.tariff) }
-  }) : []
+  })
   return { ...item, notes, editVersion, tariffs: models.map(modelTariff), configurationTariffs }
 }
 
@@ -88,7 +84,7 @@ export function serviceSaveError(error: unknown) {
 
 function createApi(token: string) {
   async function rpc(name: string, args: Record<string, unknown> | undefined, signal: AbortSignal) {
-    if (!supabase || !token || !servicePricelistEnabled) throw new Error('API katalog jasa belum tersedia.')
+    if (!supabase || !token) throw new Error('API katalog jasa belum tersedia.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
       .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan jasa gagal.'), { code: error.code, status })
@@ -110,7 +106,7 @@ function createApi(token: string) {
     models: (signal: AbortSignal) => listVehicleCatalog(token, signal),
     async resolve(id: string, modelId: string, signal: AbortSignal, configurationId: string | null = null) {
       const result = record(await rpc('djm_resolve_service_tariff', { p_service_id: id, p_model_id: modelId,
-        ...(registeredConfigurationEnabled ? { p_configuration_id: configurationId } : {}),
+        p_configuration_id: configurationId,
       }, signal))
       switch (result.source) {
         case 'UNAVAILABLE':
@@ -127,7 +123,7 @@ function createApi(token: string) {
         p_request_key: key, p_service_id: item?.id ?? null, p_expected_version: item?.editVersion ?? null,
         p_name: fields.name, p_category: fields.category, p_notes: fields.notes, p_active: fields.active,
         p_general_tariff: fields.generalTariff, p_general_confirmed_free: fields.generalFree, p_model_tariffs: fields.models,
-        ...(registeredConfigurationEnabled ? { p_configuration_tariffs: fields.configurations } : {}),
+        p_configuration_tariffs: fields.configurations,
       }, signal))
       if ((item && saved.id !== item.id) || saved.editVersion === null) throw new Error('Penyimpanan jasa tidak terkonfirmasi.')
       return saved

@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_MATERIAL_PURCHASE !== 'true', 'Aktifkan fixture 058 (Belanja Material).')
-
 const id = (n: number) => `05800000-0000-4000-a000-${String(n).padStart(12, '0')}`
 const ok = (json: unknown) => ({ status: 200, json: json as object | null })
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
@@ -56,8 +54,10 @@ async function stub(page: Page, saves: Record<string, unknown>[], statuses: Reco
         return ok(row)
       }
       statuses.push(args)
+      const voiding = rpc === 'djm_void_material_purchase'
       const current = purchases.get(String(args.p_id))!
-      const row = { ...current, status: args.p_status, version: Number(current.version) + 1, received_at: `${today}T04:00:00Z`,
+      const row = { ...current, status: voiding ? 'cancelled' : args.p_status, version: Number(current.version) + 1, received_at: `${today}T04:00:00Z`,
+        cancelled_at: voiding ? `${today}T05:00:00Z` : null, cancel_note: voiding ? args.p_note : null,
         received_by: account.fullName, lines: (current.lines as Line[]).map((line) => ({ ...line, cost_before: '50000.00', cost_after: '56000.00' })) }
       purchases.set(String(args.p_id), row)
       return ok(row)
@@ -179,8 +179,35 @@ test('Owner: pesan dulu dengan harga jual barang baru, lalu terima barang', asyn
   expect(statuses).toEqual([expect.objectContaining({ p_status: 'received', p_version: 1, p_note: null })])
   await expect(page.locator('header .status-badge')).toHaveText('Diterima')
 
+  await page.goto(page.url())
+  await page.getByRole('button', { name: 'Batalkan Belanja' }).click()
+  const undo = page.getByRole('dialog', { name: 'Batalkan belanja?' })
+  await expect(undo).toContainText('harga modal dihitung ulang')
+  await undo.getByRole('button', { name: 'Batalkan Belanja' }).click()
+  await expect(undo.getByRole('alert')).toHaveText('Isi alasan pembatalan minimal 3 karakter.')
+  await undo.getByRole('button', { name: 'Kembali' }).click()
+
   await page.locator('#konten').getByRole('link', { name: 'Belanja Material' }).click()
   await expect(page.locator('.belanja-summary')).toContainText('Rp. 990.000')
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.screenshot({ path: test.info().outputPath('belanja-daftar-desktop.png'), fullPage: true })
+})
+
+test('Hanya Owner membatalkan belanja yang sudah diterima, dengan alasan dan versi nota', async ({ page }) => {
+  const statuses: Record<string, unknown>[] = []
+  await stub(page, [], statuses)
+  await login(page, accounts.owner, `/belanja/baru?sku=${oil.id}`)
+  await page.getByRole('textbox', { name: `Jumlah ${oil.name}` }).fill('6')
+  await page.getByRole('button', { name: 'Simpan & Masukkan Stok' }).click()
+  await expect(page.locator('header .status-badge')).toHaveText('Diterima')
+  const url = page.url()
+  await page.getByRole('button', { name: 'Batalkan Belanja' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Batalkan belanja?' })
+  await dialog.getByLabel('Alasan').fill('Salah catat')
+  await dialog.getByRole('button', { name: 'Batalkan Belanja' }).click()
+  await expect(page.getByText('Belanja dibatalkan. Stok dan harga modal sudah dikembalikan.')).toBeVisible()
+  await expect(page.locator('header .status-badge')).toHaveText('Dibatalkan')
+  await expect(page.getByRole('button', { name: 'Batalkan Belanja' })).toHaveCount(0)
+  expect(statuses).toEqual([{ p_request_key: expect.any(String), p_id: id(201), p_version: 1, p_note: 'Salah catat' }])
+  expect(url).toContain(id(201))
 })

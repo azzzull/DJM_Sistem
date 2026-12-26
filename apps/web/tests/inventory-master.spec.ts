@@ -8,12 +8,10 @@ const suppliers = `${master}/supplier`
 const supplier = {
   id: 'ec9cc810-71fe-4aba-8cbc-f59d6191b04e', name: 'Supplier Uji', phone: '+6281234567', address: 'Alamat Uji', active: true, row_version: 1,
 }
-const model = { id: 'eee71900-99c2-4619-b186-e70b056aa962', name: 'Avanza' }
-const fitment = { ...model, brand: 'Toyota', active: true }
-const brand = { id: '8fcced43-8f44-4feb-a11d-ee1fff988106', name: 'Toyota', models: [model] }
 const active = {
   id: 'aeb70c37-0906-4049-98dd-37836acfafc6', name: 'Filter Oli', sku: 'SP-000002', part_number: 'OEM-123', brand: 'DJM',
   unit: 'pcs', category: 'Filter', master_status: 'active', procurement_method: 'stock', selling_price: 85000, price_status: 'official',
+  available_stock: 3, rack_code: null, vehicle_models: [],
 }
 const draft = {
   ...active, id: '933ee76a-24a5-4d95-9c6a-907fc6de6896', name: 'Filter Kabin', sku: 'SP-000003', master_status: 'draft',
@@ -36,114 +34,6 @@ async function noOverflow(page: Page, dialogs = false) {
     }
   }
 }
-
-test('Admin memakai satu draft idempoten dan UUID referensi yang sudah ada', async ({ page, context }) => {
-  let write: Record<string, unknown> | undefined
-  let attempts = 0
-  await stubSupabase(context, {
-    catalog: () => ({ status: 200, json: [brand] }),
-    inventory(rpc, args, account) {
-      expect(account.role).toBe('admin')
-      if (rpc === 'djm_list_inventory_spareparts') return { status: 200, json: [active] }
-      if (rpc === 'djm_list_inventory_suppliers') return { status: 200, json: [supplier] }
-      if (rpc === 'djm_get_inventory_sparepart') {
-        expect(args).toEqual({ p_sparepart_id: draft.id })
-        return { status: 200, json: { ...draft, suppliers: [supplier], vehicle_models: [fitment] } }
-      }
-      expect(rpc).toBe('djm_create_sparepart_draft')
-      expect(args).toEqual({ p_request_key: expect.any(String), p_name: draft.name, p_unit: 'pcs',
-        p_procurement_method: 'stock', p_category: 'Filter', p_part_number: 'OEM-123',
-        p_supplier_ids: [supplier.id], p_vehicle_model_ids: [model.id] })
-      if (++attempts === 1) {
-        write = args
-        return { status: 503, json: { message: 'Respons terputus' } }
-      }
-      expect(args).toEqual(write)
-      return { status: 200, json: { id: draft.id, sku: draft.sku, master_status: 'draft' } }
-    },
-  })
-  await login(page, accounts.admin, master)
-  await page.getByRole('link', { name: /^Sparepart/ }).click()
-  await page.getByRole('button', { name: 'Buat Draft Sparepart' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Buat Draft Sparepart' })
-  await expect(dialog.getByLabel(/Modal|Harga jual/)).toHaveCount(0)
-  await dialog.getByLabel(/^Nama sparepart/).fill(draft.name)
-  await dialog.getByLabel(/^Satuan/).fill('pcs')
-  await dialog.getByLabel('Nomor part / OEM').fill('OEM-123')
-  await dialog.getByLabel('Kategori').fill('Filter')
-  await select(page, dialog.getByRole('combobox', { name: /^Metode pengadaan/ }), 'Stok')
-  await select(page, dialog.getByRole('combobox', { name: 'Supplier referensi' }), supplier.name)
-  await select(page, dialog.getByRole('combobox', { name: 'Model kompatibel' }), 'Toyota Avanza')
-  await noOverflow(page, true)
-  const save = dialog.getByRole('button', { name: 'Simpan Draft' })
-  await save.click()
-  await expect(dialog.getByRole('alert')).toHaveText(/belum terkonfirmasi/)
-  await expect(dialog.getByLabel(/^Nama sparepart/)).toHaveValue(draft.name)
-  await save.click()
-  await expect(page).toHaveURL(`${parts}/${draft.id}`)
-  await expect(page.getByText('Draft', { exact: true })).toBeVisible()
-  await expect(page.getByText('Belum ditetapkan', { exact: true })).toBeVisible()
-  await expect(page.getByText(/Modal acuan|Margin|Gratis/)).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /Aktifkan|Setujui|Harga Resmi/ })).toHaveCount(0)
-  await expect(page.getByText('Toyota Avanza')).toBeVisible()
-  await noOverflow(page)
-  await page.getByRole('link', { name: supplier.name }).click()
-  await expect(page).toHaveURL(`${suppliers}/${supplier.id}`)
-  await expect(page.getByText(supplier.phone)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Edit Supplier' })).toHaveCount(0)
-  expect(attempts).toBe(2)
-})
-
-test('Owner membaca modal dari server dan menetapkan harga atau metode pada UUID yang sama', async ({ page, context }) => {
-  let item = { ...active, unit_cost: 60000, margin_amount: 25000, price_version: 2, suppliers: [], vehicle_models: [] }
-  let priceCalls = 0
-  await stubSupabase(context, { inventory(rpc, args, account) {
-    expect(account.role).toBe('owner')
-    if (rpc === 'djm_get_inventory_sparepart') return { status: 200, json: args.p_sparepart_id === draft.id
-      ? { ...draft, unit_cost: null, margin_amount: null, price_version: 1, suppliers: [], vehicle_models: [] } : item }
-    if (rpc === 'djm_set_sparepart_prices') {
-      priceCalls++
-      expect(args).toEqual({ p_sparepart_id: item.id, p_expected_version: 2, p_unit_cost: '60000',
-        p_selling_price: '0', p_reason: 'Garansi bengkel', p_confirm_free: true })
-      item = { ...item, selling_price: 0, margin_amount: -60000, price_version: 3 }
-      return { status: 200, json: item }
-    }
-    expect(rpc).toBe('djm_set_sparepart_procurement_method')
-    expect(args).toEqual({ p_sparepart_id: item.id, p_expected_method: 'stock', p_method: 'by_order', p_reason: 'Dipesan sesuai kebutuhan' })
-    item = { ...item, procurement_method: 'by_order' }
-    return { status: 200, json: { id: item.id, procurement_method: item.procurement_method } }
-  } })
-  await login(page, accounts.owner, `${parts}/${active.id}`)
-  await expect(page.getByText('Modal acuan', { exact: true })).toBeVisible()
-  await expect(page.getByText(/Rp\. 85\.000/)).toBeVisible()
-  await expect(page.getByText(/Rp\. 60\.000/)).toBeVisible()
-  await expect(page.getByText(/Rp\. 25\.000/)).toBeVisible()
-  const priceAction = page.getByRole('button', { name: 'Tetapkan Harga Resmi' })
-  await priceAction.click()
-  await page.keyboard.press('Escape')
-  await expect(priceAction).toBeFocused()
-  await priceAction.click()
-  const dialog = page.getByRole('dialog', { name: 'Tetapkan Harga Resmi' })
-  await dialog.getByLabel(/^Harga jual/).fill('0')
-  await dialog.getByLabel(/^Alasan penetapan/).fill('Garansi bengkel')
-  await dialog.getByRole('button', { name: 'Simpan' }).click()
-  expect(priceCalls).toBe(0)
-  await dialog.getByRole('checkbox', { name: 'Tetapkan barang ini sebagai gratis' }).check()
-  await dialog.getByRole('button', { name: 'Simpan' }).click()
-  await expect(page.getByText('Harga resmi tersimpan.')).toBeVisible()
-  await expect(page.getByText('Gratis (Rp. 0)', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'Ubah Metode Pengadaan' }).click()
-  const procurement = page.getByRole('dialog', { name: 'Ubah Metode Pengadaan' })
-  await select(page, procurement.getByRole('combobox', { name: /^Metode pengadaan/ }), 'By-Order')
-  await procurement.getByLabel(/^Alasan perubahan/).fill('Dipesan sesuai kebutuhan')
-  await procurement.getByRole('button', { name: 'Simpan' }).click()
-  await expect(page.getByText('Metode pengadaan tersimpan.')).toBeVisible()
-  await expect(page.getByText('By-Order', { exact: true })).toBeVisible()
-  await page.goto(`${parts}/${draft.id}`)
-  await expect(page.getByRole('heading', { name: draft.name })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Setujui|Tolak|Tetapkan Harga Resmi/ })).toHaveCount(0)
-  expect(priceCalls).toBe(1)
-})
 
 test('Owner menyimpan supplier sekali, mengulang dengan UUID yang sama, lalu mengedit versi terkonfirmasi', async ({ page, context }) => {
   let item: typeof supplier | null = null
@@ -203,12 +93,13 @@ test('Katalog mencari semua batch, menyaring status, dan membedakan hasil kosong
   let failed = false
   await stubSupabase(context, { inventory(rpc, args, account) {
     expect(account.role).toBe('admin')
+    if (rpc === 'djm_list_sparepart_products') return { status: 200, json: [] }
     expect(rpc).toBe('djm_list_inventory_spareparts')
     expect(args.p_limit).toBe(100)
     if (!failed) { failed = true; return { status: 403, json: { code: '42501' } } }
     return { status: 200, json: args.p_offset === 0 ? first : [draft, free] }
   } })
-  await login(page, accounts.admin, parts)
+  await login(page, accounts.admin, `${parts}?tampilan=semua`)
   await expect(page.getByRole('alert')).toHaveText(/Akses ditolak/)
   await page.getByRole('button', { name: 'Muat ulang' }).click()
   await expect(page.getByRole('navigation', { name: 'Halaman hasil' })).toBeVisible()

@@ -1,8 +1,5 @@
 import { pkbIdPattern, procurementPath } from '../../app/navigation'
 
-declare const __DJM_PHASE_A_API_ENABLED__: boolean
-export const phaseAEnabled = __DJM_PHASE_A_API_ENABLED__
-
 export function procurementForPart(skuId: string, qty: string, pkbNumber?: string, direct = false) {
   const params = new URLSearchParams({ sku: skuId, qty: qty || '1' })
   if (pkbNumber) params.set('pkb', pkbNumber)

@@ -13,13 +13,10 @@ import type { DashboardPkbCounts, PkbSummary } from '../pkb/pkbApi'
 import { useRead } from '../pkb/useRead'
 import { formatPlainDate } from '../../shared/plainDate'
 import { formatRupiahCents } from '../../shared/rupiah'
-import { oilReminderEnabled, oilReminderPath } from '../oil-reminder/oilReminder'
+import { oilReminderPath } from '../oil-reminder/oilReminder'
 import type { DashboardSummary } from '../oil-reminder/oilReminder'
 import { useOilReminder } from '../oil-reminder/oilReminderApi'
 import { signedCents } from '../reports/reportMath'
-
-declare const __DJM_DASHBOARD_KPI_API_ENABLED__: boolean
-declare const __DJM_DASHBOARD_RECENT_PKB_API_ENABLED__: boolean
 
 type Metric = { title: string; icon: LucideIcon; note: string; to?: string } & (
   { key: keyof DashboardPkbCounts; empty: string }
@@ -48,13 +45,6 @@ const connectedMetrics: Record<Role, Metric[]> = {
     { title: 'Servis aktif', icon: Wrench, key: 'active', note: 'Semua tanggal', empty: 'Belum ada PKB aktif', to: '/servis' },
     oilMetric],
 }
-
-const ownerMetrics: Metric[] = [
-  { title: 'Omzet hari ini', icon: ChartNoAxesColumn, note: 'Menunggu invoice dan pembayaran' },
-  { title: 'Menunggu persetujuan', icon: ShieldCheck, note: 'Persetujuan Owner belum terhubung' },
-  { title: 'Servis aktif', icon: Wrench, key: 'active', note: 'Semua tanggal', empty: 'Belum ada PKB aktif' },
-  { title: 'Pengingat oli', icon: Bell, note: 'Ringkasan pengingat belum terhubung' },
-]
 
 function RecentPkb({ result, onRetry }: {
   result: ReturnType<typeof useRead<PkbSummary[]>>['result']; onRetry: () => void
@@ -115,27 +105,23 @@ function SummaryPanels({ owner, result, onRetry }: { owner: boolean; result: Ret
 export function Dashboard({ role }: { role: Role }) {
   const owner = role === 'owner'
   const api = usePkbApi()
-  const enabled = __DJM_DASHBOARD_KPI_API_ENABLED__ && Boolean(api)
-  const recentEnabled = __DJM_DASHBOARD_RECENT_PKB_API_ENABLED__ && Boolean(api)
-  const refreshEnabled = enabled || recentEnabled || oilReminderEnabled
   const [revision, setRevision] = useState(0)
   const read = useCallback((signal: AbortSignal) => {
     if (!api) throw new Error('Layanan KPI PKB belum aktif.')
     return api.dashboardKpis(role, signal)
   }, [api, role])
-  const { result } = useRead(enabled ? read : null, 0, revision)
+  const { result } = useRead(api ? read : null, 0, revision)
   const readRecent = useCallback((signal: AbortSignal) => {
     if (!api) throw new Error('Layanan PKB terbaru belum aktif.')
     return api.recent(signal)
   }, [api])
-  const { result: recent, retry: retryRecent } = useRead(recentEnabled ? readRecent : null, 0, revision)
+  const { result: recent, retry: retryRecent } = useRead(api ? readRecent : null, 0, revision)
 
   const oilApi = useOilReminder()
   const readSummary = useCallback((signal: AbortSignal) => oilApi.summary(role, signal), [oilApi, role])
-  const { result: summary, retry: retrySummary } = useRead(oilReminderEnabled ? readSummary : null, 0, revision)
+  const { result: summary, retry: retrySummary } = useRead(readSummary, 0, revision)
 
   useEffect(() => {
-    if (!refreshEnabled) return
     const refreshWhenVisible = () => {
       if (!document.hidden) setRevision((current) => current + 1)
     }
@@ -147,7 +133,7 @@ export function Dashboard({ role }: { role: Role }) {
       document.removeEventListener('visibilitychange', refreshWhenVisible)
       window.removeEventListener('online', refreshWhenVisible)
     }
-  }, [refreshEnabled])
+  }, [])
 
   const error = result.status === 'error' ? `KPI PKB gagal dimuat. ${result.description}` : ''
   const pendingNote = result.status === 'error' ? 'Gagal dimuat' : result.status === 'loading' ? 'Memuat…' : 'KPI PKB belum aktif'
@@ -169,8 +155,8 @@ export function Dashboard({ role }: { role: Role }) {
         )}
       />
       <span className="sr-only" role="status">{error}</span>
-      <div className={oilReminderEnabled && !owner ? 'metrics metrics--five' : 'metrics'} aria-busy={result.status === 'loading' || summary.status === 'loading'}>
-        {(oilReminderEnabled ? connectedMetrics[role] : owner ? ownerMetrics : adminMetrics).map((metric) => {
+      <div className={!owner ? 'metrics metrics--five' : 'metrics'} aria-busy={result.status === 'loading' || summary.status === 'loading'}>
+        {connectedMetrics[role].map((metric) => {
           const { title, icon, to } = metric
           if (metric.key) {
             const value = result.status === 'ready' ? result.data[metric.key] : undefined
@@ -197,20 +183,7 @@ export function Dashboard({ role }: { role: Role }) {
             <RecentPkb result={recent} onRetry={retryRecent} />
           </Card>
         </div>
-        {oilReminderEnabled ? <SummaryPanels owner={owner} result={summary} onRetry={retrySummary} /> : <div className="stack">
-          <section className="alert-card">
-            <div className="alert-label"><Bell size={17} aria-hidden="true" /> Pengingat Ganti Oli</div>
-            <h2>Pengingat belum tersedia</h2>
-            <ButtonLink variant="ghost" to="/lainnya">Buka Lainnya <ArrowRight size={15} aria-hidden="true" /></ButtonLink>
-          </section>
-          <Card>
-            <div className="card-heading"><h2>{owner ? 'Persetujuan Owner' : 'Aktivitas penting'}</h2></div>
-            <EmptyState
-              icon={owner ? ShieldCheck : ClipboardList}
-              title="Belum ada aktivitas yang dapat ditampilkan"
-            />
-          </Card>
-        </div>}
+        <SummaryPanels owner={owner} result={summary} onRetry={retrySummary} />
       </div>
     </>
   )

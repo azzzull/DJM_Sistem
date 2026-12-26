@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { accounts, login, logout, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_CASHIER !== 'true', 'Aktifkan flag kasir (051).')
-
 const id = (n: number) => '05100000-0000-4000-a000-' + String(n).padStart(12, '0')
 const at = '2026-12-21T03:00:00Z'
 const pkbId = id(1)
@@ -197,5 +195,51 @@ test('Nota langsung: Admin mengajukan, Owner ACC dengan diskon, lalu dibayar tun
   expect(notaFile.suggestedFilename()).toBe('nota-NT-2026-00001.pdf')
   if (process.env.DJM_PDF_DIR) await notaFile.saveAs(process.env.DJM_PDF_DIR + '/nota.pdf')
   await page.screenshot({ path: process.env.DJM_SHOT_NOTA ?? 'test-results/kasir-nota.png', fullPage: true })
+  await noOverflow(page)
+})
+
+test('Owner membatalkan nota yang sudah disetujui; Admin tidak melihat aksinya', async ({ page, context }) => {
+  const line = { line_no: 1, sparepart_id: id(40), sku: 'BSI-01', label: 'Busi Iridium', unit: 'pcs', qty: '2.000', price: '25000.00', amount: '50000.00', discount: '0.00', stock: '3.000' }
+  const sale = { id: id(41), status: 'approved', sale_number: null, buyer_name: 'Andi', buyer_phone: null, note: null, subtotal: '50000.00',
+    line_discount_amount: '0.00', discount_type: null, discount_value: null, order_discount_amount: '0.00', grand_total: '50000.00', created_at: at,
+    created_by: 'Admin Uji', decided_at: at, decided_by: 'Owner Uji', decision_note: null, payment_method: null, payment_reference: null,
+    cash_tendered: null, change: null, paid_at: null, paid_by: null, cancelled_at: null as string | null, cancelled_by: null as string | null,
+    cancel_note: null as string | null, lines: [line] }
+  const cancels: Record<string, unknown>[] = []
+  await stubSupabase(context, {
+    cashier(rpc, args, account) {
+      if (rpc === 'djm_list_counter_sales') return { status: 200, json: { total: 1, can_decide: account.role === 'owner', pending: 0,
+        items: [{ id: sale.id, status: sale.status, sale_number: null, buyer_name: 'Andi', subtotal: '50000.00', grand_total: '50000.00', created_at: at, lines: 1 }] } }
+      if (rpc === 'djm_get_counter_sale') return { status: 200, json: { ...sale, can_decide: account.role === 'owner' } }
+      if (rpc !== 'djm_cancel_counter_sale') return { status: 200, json: { total: 0, items: [] } }
+      cancels.push(args)
+      if (cancels.length === 1) return { status: 503, json: { message: 'Respons terputus' } }
+      Object.assign(sale, { status: 'cancelled', cancelled_at: at, cancelled_by: 'Owner Uji', cancel_note: 'Pembeli batal' })
+      return { status: 200, json: { id: sale.id, status: 'cancelled' } }
+    },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, accounts.admin, '/kasir?tab=nota')
+  await page.locator('.pkb-list-card').filter({ hasText: 'Andi' }).click()
+  await expect(page.getByRole('region', { name: 'Pembayaran' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Batalkan Nota' })).toHaveCount(0)
+  await logout(page)
+  await login(page, accounts.owner, '/kasir?tab=nota')
+  await page.locator('.pkb-list-card').filter({ hasText: 'Andi' }).click()
+  await page.getByRole('button', { name: 'Batalkan Nota' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Batalkan nota?' })
+  const send = dialog.getByRole('button', { name: 'Batalkan Nota' })
+  await send.click()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  expect(cancels).toHaveLength(0)
+  await dialog.getByLabel('Alasan').fill('Pembeli batal')
+  await send.click()
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await send.click()
+  await expect(page.getByText('Nota dibatalkan. Stok sudah dikembalikan.')).toBeVisible()
+  expect(cancels[1]).toEqual(cancels[0])
+  expect(cancels[0]).toMatchObject({ p_sale_id: sale.id, p_note: 'Pembeli batal', p_request_key: expect.any(String) })
+  await expect(page.getByRole('region', { name: 'Pembayaran' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Batalkan Nota' })).toHaveCount(0)
   await noOverflow(page)
 })

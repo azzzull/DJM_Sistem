@@ -1,9 +1,4 @@
 import { formatPlainDate } from '../../shared/plainDate.ts'
-
-declare const __DJM_OIL_REMINDER_API_ENABLED__: boolean
-
-/** Pengingat Ganti Oli, ringkasan Beranda, dan Laporan Owner (migration 059). */
-export const oilReminderEnabled = typeof __DJM_OIL_REMINDER_API_ENABLED__ !== 'undefined' && __DJM_OIL_REMINDER_API_ENABLED__
 export const oilReminderPath = '/pengingat-oli'
 
 export const reminderViews = ['due', 'upcoming', 'snoozed', 'inactive'] as const

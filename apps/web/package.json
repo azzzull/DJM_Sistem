@@ -14,7 +14,7 @@
     "release:build": "tsc --noEmit && vite build --mode release",
     "release:check": "node --experimental-strip-types release/check.mjs",
     "preview": "vite preview",
-    "test:unit": "node --experimental-strip-types --test tests/unit/auth.test.ts tests/unit/jobFlow.test.ts tests/unit/quoteSheet.test.ts tests/unit/pkb.test.ts tests/unit/release-flags.test.ts tests/unit/rupiah.test.ts tests/unit/universalIds.test.ts tests/unit/discountMath.test.ts tests/unit/terbilang.test.ts tests/unit/notifications-parse.test.ts tests/unit/jobWorkState.test.ts tests/unit/inspectionSheet.test.ts tests/unit/materialPurchase.test.ts tests/unit/oilReminder.test.ts",
+    "test:unit": "node --experimental-strip-types --test tests/unit/auth.test.ts tests/unit/jobFlow.test.ts tests/unit/quoteSheet.test.ts tests/unit/pkb.test.ts tests/unit/rupiah.test.ts tests/unit/universalIds.test.ts tests/unit/discountMath.test.ts tests/unit/terbilang.test.ts tests/unit/notifications-parse.test.ts tests/unit/jobWorkState.test.ts tests/unit/inspectionSheet.test.ts tests/unit/materialPurchase.test.ts tests/unit/oilReminder.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

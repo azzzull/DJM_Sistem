@@ -3,17 +3,10 @@ import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../auth/supabase'
 import type { CatalogCreate } from '../pkb/contextualApi'
 import type { Brand } from '../pkb/selection'
-import { vehicleManagementEnabled } from '../vehicles/managementConfig'
 
 export type CatalogRecord = { id: string; name: string; active: boolean; version: number }
 export type CatalogBrand = CatalogRecord & { modelCount: number }
 export type CatalogModel = CatalogRecord & { brandId: string }
-
-declare const __DJM_VEHICLE_CATALOG_API_ENABLED__: boolean
-
-export function vehicleCatalogManagementEnabled() {
-  return __DJM_VEHICLE_CATALOG_API_ENABLED__
-}
 
 function row(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Format katalog tidak valid.')
@@ -126,8 +119,8 @@ function createCatalogApi(token: string) {
 export function useVehicleCatalogManagement() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  const api = useMemo(() => token && vehicleCatalogManagementEnabled() ? createCatalogApi(token) : null, [token])
+  const api = useMemo(() => token ? createCatalogApi(token) : null, [token])
   const owner = state.status === 'authenticated' && state.staff.role === 'owner'
-  return { api, canEdit: owner || (state.status === 'authenticated' && vehicleManagementEnabled()),
-    canDeactivate: owner && vehicleManagementEnabled() }
+  return { api, canEdit: owner || Boolean(state.status === 'authenticated'),
+    canDeactivate: Boolean(owner) }
 }

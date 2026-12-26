@@ -6,7 +6,6 @@ import type { EstimationFlow } from './PkbEstimationSection'
 import { estimationError } from './pkbEstimationApi'
 import type { EstimateJob, QuotedLine, QuoteReview, QuoteReviewContext } from './pkbEstimationApi'
 import type { PkbDetail } from './pkbApi'
-import { finalBillEnabled, quoteOwnerReviewEnabled } from './quoteReviewConfig'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { DiscountFields, useDiscountDraft } from './DiscountEditor'
 import type { EditorLine } from './DiscountEditor'
@@ -79,7 +78,7 @@ function OwnerDecision({ flow, pkbId, review, jobs }: { flow: EstimationFlow; pk
     <h3 className="font-bold">Persetujuan Owner</h3>
     <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
       <legend className="sr-only">Diskon dan catatan</legend>
-      <DiscountFields draft={draft} lines={lines} name="discount-kind" lineDiscounts={finalBillEnabled} />
+      <DiscountFields draft={draft} lines={lines} name="discount-kind" lineDiscounts />
       <label className="grid gap-1 text-sm font-semibold">Catatan (wajib bila dikembalikan)
         <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} /></label>
     </fieldset>
@@ -98,7 +97,7 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
   const [error, setError] = useState('')
   const [key] = useState(() => crypto.randomUUID())
   const command = useCommand()
-  const reviewOn = quoteOwnerReviewEnabled && flow.review !== null
+  const reviewOn = flow.review !== null
   const quoted = jobs.filter((job) => job.quotes.length > 0)
   const latest = flow.review?.reviews[0] ?? null
   const phase = quotePhase(quoted, flow.review, reviewOn)
@@ -156,7 +155,7 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
                   {line.stock && toCents(line.stock.issued) > 0n && <span className="field-hint block">Keluar bersih {quantityText(line.stock.issued, line.unit)}</span>}
                   {line.decision && <span className="field-hint block">{line.decision.outcome === 'approved' ? 'Disetujui pelanggan' : 'Ditolak pelanggan'}</span>}
                   {lineDiscount.has(line.id) && <span className="field-hint qs-line-discount block">Diskon item − {estimateMoney(lineDiscount.get(line.id)!)}</span>}
-                  {finalBillEnabled && line.decision?.outcome === 'rejected' && (deferredByLine.has(line.id)
+                  {(line.decision?.outcome === 'rejected') && (deferredByLine.has(line.id)
                     ? <DeferredBadge item={deferredByLine.get(line.id)!} />
                     : canAct && <Button variant="ghost" className="mt-1" onClick={() => setDeferring(line)}>Lain kali</Button>)}</span>
                 <span>{estimateMoney(line.amount)}</span>
@@ -186,7 +185,7 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
     {phase === 'decided' && (rejectedCount === 0
       ? <p className="field-hint">Semua item disetujui pelanggan. Pekerjaan dapat dikerjakan.</p>
       : <p className="field-hint">Pelanggan menyetujui sebagian. Item yang disetujui dapat dikerjakan; {rejectedCount} item ditolak tidak
-        ditagihkan{finalBillEnabled ? ' dan dapat ditandai "Lain kali"' : ''}. Revisi penawaran hanya bila harga atau isi item berubah.</p>)}
+        ditagihkan{' dan dapat ditandai "Lain kali"'}. Revisi penawaran hanya bila harga atau isi item berubah.</p>)}
     {canSubmit && <div className="grid gap-2">
       <Button className="justify-self-start" disabled={command.pending} onClick={submit}>Ajukan ke Owner</Button>
       {error && <p role="alert" className="field-error">{error}</p>}

@@ -23,7 +23,8 @@ export type AuthState =
   | { status: 'anonymous'; revision: number; notice?: 'ended' | 'local-logout' }
   | { status: 'error'; revision: number; issue: AuthIssue; session?: Session }
   | ({ status: 'checking' | 'denied' } & SessionState)
-  | ({ status: 'authenticated'; staff: StaffProfile } & SessionState)
+  // recheck: profil diperiksa ulang di belakang layar; halaman dan isian form tetap terbuka.
+  | ({ status: 'authenticated'; staff: StaffProfile; recheck?: boolean } & SessionState)
 
 type AuthAction =
   | { type: 'session'; session: Session | null; now: number; online: boolean; force?: boolean; ended?: boolean }
@@ -84,6 +85,8 @@ export function authReducer(state: AuthState, action: AuthAction): AuthState {
       if (state.status === 'logout-error') return state
       if (!action.force && current?.user?.id === action.session.user?.id &&
         current?.access_token === action.session.access_token) return state
+      if (state.status === 'authenticated' && state.session.user.id === action.session.user?.id &&
+        isLive(action.session, action.now)) return { ...state, session: action.session, revision, recheck: true }
       return beginCheck(action.session, revision, action.now, action.online)
     }
     case 'restore-session':
@@ -96,14 +99,18 @@ export function authReducer(state: AuthState, action: AuthAction): AuthState {
         ? { status: 'error', revision, issue: action.issue }
         : state
     case 'verified':
-      if (state.status !== 'checking' || state.revision !== action.revision) return state
+      if (state.revision !== action.revision ||
+        !(state.status === 'checking' || (state.status === 'authenticated' && state.recheck))) return state
       if (action.result.status === 'anonymous' || !isLive(state.session, action.now)) {
         return { status: 'anonymous', revision, notice: 'ended' }
       }
+      // Gangguan jaringan saat pemeriksaan ulang tidak menutup halaman; backend tetap memeriksa akses tiap permintaan.
+      if (state.status === 'authenticated' && action.result.status === 'error') return { ...state, recheck: false }
       return { ...action.result, revision, session: state.session }
     case 'expired':
       return current === action.session ? { status: 'anonymous', revision, notice: 'ended' } : state
     case 'offline':
+      if (state.status === 'authenticated') return state
       return current ? { status: 'error', revision, session: current, issue: 'offline' } : state
     case 'retry':
       if (state.status !== 'error') return state

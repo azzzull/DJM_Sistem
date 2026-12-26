@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_REGISTERED_CONFIGURATION !== 'true', 'Aktifkan fixture 041.')
-
 const id = (n: number) => `04100000-0000-4000-a000-${String(n).padStart(12, '0')}`
 const vehiclePath = '/lainnya/master-data/kendaraan'
 const servicesPath = '/lainnya/master-data/jasa-servis'
@@ -278,6 +276,7 @@ test('PKB kendaraan belum terverifikasi hanya memakai tarif default model yang t
       if (rpc === 'djm_get_pkb_estimation') return ok({ pkb_id: pkbId, vehicle_id: vehicleId, brand_id: brand.id,
         model_id: model.id, year: 2020, configuration: null, can_write: true, jobs: [{ id: jobId, description: 'Pemeriksaan',
           status: 'planned', version: 1, work_approved: false, legacy_quote: false, mechanics: [], quotes: [], issues: [] }] })
+      if (rpc === 'djm_submit_pkb_quote_review') return ok({ id: id(14) })
       expect(rpc).toBe('djm_issue_pkb_estimate')
       expect(args).toMatchObject({ p_job_id: jobId, p_configuration_id: null,
         p_lines: [{ kind: 'labor', ref: serviceId, qty: '1', expected_price: '74000.00' }] })
@@ -293,7 +292,6 @@ test('PKB kendaraan belum terverifikasi hanya memakai tarif default model yang t
   await offer.getByRole('button', { name: /^Pilih Jasa tarif umum saja/ }).click()
   await expect(offer.getByText('Tarif Belum Tersedia · Minta Owner menetapkan tarif atau harga custom.')).toBeVisible()
   await choose(page, offer.getByRole('combobox', { name: 'Kanal penyampaian' }), 'WhatsApp')
-  if (process.env.DJM_E2E_PKB_COMPLETION !== 'true') await offer.getByRole('checkbox', { name: /sudah disampaikan kepada pelanggan/ }).check()
   const submit = offer.getByRole('button', { name: 'Catat Penawaran Disampaikan' })
   await submit.click()
   await expect(offer.getByRole('alert')).toContainText('Tarif jasa belum ada')

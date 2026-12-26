@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true' || process.env.DJM_E2E_REGISTERED_CONFIGURATION !== 'true' || process.env.DJM_E2E_QUOTE_REVIEW !== 'true', 'Aktifkan fixture 041 dan flag ACC Owner.')
-
 const id = (number: number) => '04700000-0000-4000-a000-' + String(number).padStart(12, '0')
 const pkbId = id(10)
 const jobA = id(11)

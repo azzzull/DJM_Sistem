@@ -10,7 +10,6 @@ import {
 import { CustomerProfileCard } from "./CustomerProfileCard";
 import { configurationIncludesYear, RegisteredConfigurationField } from "../vehicle-catalog/RegisteredConfigurationField";
 import type { VehicleConfiguration } from "../vehicle-catalog/configurationApi";
-import { registeredConfigurationEnabled } from "../vehicle-catalog/registeredConfiguration";
 import { VehicleCatalogPicker } from "./VehicleCatalogPicker";
 import { CustomerPicker } from "./pickers";
 import type { Brand, Customer } from "./selection";
@@ -641,8 +640,8 @@ export function VehicleForm({
                                                 )}
                                             </FormField>
                                         </div>
-                                        {registeredConfigurationEnabled && <RegisteredConfigurationField modelId={draft.modelId}
-                                            year={draft.year} value={configuration} onChange={setConfiguration} disabled={command.pending} />}
+                                        <RegisteredConfigurationField modelId={draft.modelId}
+                                            year={draft.year} value={configuration} onChange={setConfiguration} disabled={command.pending} />
                                     </>
                                 )}
                             </div>

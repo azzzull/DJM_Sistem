@@ -5,18 +5,16 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { readSupabaseConfig } from "./src/features/auth/config";
-import { resolveFlags, target } from "./release/target";
+import { target } from "./release/target";
 
-export default defineConfig(({ command, mode }) => {
-    const env = loadEnv(mode, process.cwd(), ["VITE_SUPABASE_", "VITE_DJM_"]);
+export default defineConfig(({ mode }) => {
+    const env = loadEnv(mode, process.cwd(), "VITE_SUPABASE_");
     const supabase = readSupabaseConfig(env);
     const production = URL.parse(env.VITE_SUPABASE_URL ?? "")?.origin === target.supabase;
     if ((mode === "release" && !production) || (production && !supabase)) {
         throw new Error("Konfigurasi rilis DJM harus memakai origin produksi dan publishable key atau legacy anon key.");
     }
-    const workersBuild = command === "build" && process.env.WORKERS_CI === "1";
-    const { flags, define } = resolveFlags(env, production, workersBuild);
-    const release = { id: randomUUID(), environment: production ? "production" : "development", flags };
+    const release = { id: randomUUID(), environment: production ? "production" : "development" };
 
     return {
         // Inject only validated public configuration rather than serializing the raw VITE_ environment.
@@ -24,7 +22,6 @@ export default defineConfig(({ command, mode }) => {
         define: {
             __DJM_SUPABASE_CONFIG__: JSON.stringify(supabase),
             __DJM_BUILD_ID__: JSON.stringify(release.id),
-            ...define,
         },
         build: {
             rollupOptions: {

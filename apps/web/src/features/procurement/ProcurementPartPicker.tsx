@@ -1,16 +1,16 @@
 import { useCallback } from 'react'
 import type { ReactNode } from 'react'
-import { Button, FormField, Input } from '../../shared/ui/primitives'
+import { Button, FormField } from '../../shared/ui/primitives'
 import { SelectField } from '../../shared/ui/SelectField'
 import { CatalogPicker } from '../../shared/ui/Combobox'
-import { fitmentName, fitmentSummary, isVerifiedFit, variantLabel } from '../inventory-master/sparepartVariant'
+import { variantLabel } from '../inventory-master/sparepartVariant'
 import type { VehicleFilter } from '../inventory-master/sparepartVariant'
 import type { Sparepart } from '../inventory-master/inventoryApi'
 import { alternativeLabel } from '../inventory-master/SparepartCompatibility'
 import { useRead } from '../pkb/useRead'
-import { configurationFitmentLabel, configurationLabel, fitsConfiguration, useConfigurations, vehicleConfigurationEnabled } from '../vehicle-catalog/configurationApi'
+import { configurationFitmentLabel, configurationLabel, fitsConfiguration, useConfigurations } from '../vehicle-catalog/configurationApi'
 import type { PkbVehicle, RequestedItem } from './procurementApi'
-import { sparepartProductsEnabled, sparepartTitle } from '../inventory-master/sparepartProducts'
+import { sparepartTitle } from '../inventory-master/sparepartProducts'
 
 const stock = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 })
 
@@ -20,20 +20,16 @@ export function procurementVariantText(line: Partial<Pick<RequestedItem, 'sku' |
 
 function partLabel(part: Sparepart, configurationId: string) {
   const available = part.catalog ? stock.format(part.catalog.available) + ' ' + part.unit : 'belum tersedia'
-  const fitment = vehicleConfigurationEnabled
-    ? part.catalog?.configurations?.filter(({ id }) => id === configurationId).map(configurationFitmentLabel).join(', ')
-    : fitmentSummary(part.catalog?.models)
-  return [...(sparepartProductsEnabled ? [sparepartTitle(part), part.part_number] : [part.name, variantLabel(part)]), part.sku, 'Stok tersedia ' + available, fitment].filter(Boolean).join(' · ')
+  const fitment = part.catalog?.configurations?.filter(({ id }) => id === configurationId).map(configurationFitmentLabel).join(', ')
+  return [...([sparepartTitle(part), part.part_number]), part.sku, 'Stok tersedia ' + available, fitment].filter(Boolean).join(' · ')
 }
 
-export function ProcurementPartPicker({ index, parts, selected, original, vehicle, configurationId, onChange }: {
+export function ProcurementPartPicker({ index, parts, selected, original, configurationId, onChange }: {
   index: number; parts: Sparepart[]; selected: Sparepart | undefined; original: RequestedItem | undefined
   vehicle: VehicleFilter | null; configurationId: string; onChange: (partId: string) => void
 }) {
-  const filtering = vehicleConfigurationEnabled ? Boolean(configurationId) : Boolean(vehicle)
-  const fits = (part: Sparepart) => vehicleConfigurationEnabled
-    ? !configurationId || fitsConfiguration(part.catalog?.configurations, configurationId)
-    : !vehicle || part.catalog?.models.some((model) => isVerifiedFit(model, vehicle)) === true
+  const filtering = Boolean(configurationId)
+  const fits = (part: Sparepart) => !configurationId || fitsConfiguration(part.catalog?.configurations, configurationId)
   const { api } = useConfigurations()
   const selectedId = selected?.id
   const alternateReader = useCallback((signal: AbortSignal) => api!.alternatives(selectedId!, configurationId, signal),
@@ -41,9 +37,7 @@ export function ProcurementPartPicker({ index, parts, selected, original, vehicl
   const alternatives = useRead(api && selected && configurationId && fits(selected) ? alternateReader : null)
   const choices = parts.filter(fits).map((part) => ({ id: part.id, label: partLabel(part, configurationId), search: [
     part.name, part.brand, part.series, part.part_number, part.sku, part.specification,
-    ...(vehicleConfigurationEnabled
-      ? part.catalog?.configurations?.filter((entry) => entry.verified && entry.catalog_active).map((entry) => configurationLabel(entry)) ?? []
-      : part.catalog?.models.filter((model) => model.active && model.verified).map(fitmentName) ?? []),
+    ...(part.catalog?.configurations?.filter((entry) => entry.verified && entry.catalog_active).map((entry) => configurationLabel(entry)) ?? []),
   ] }))
   const id = selected?.id ?? original?.sparepart_id ?? ''
 
@@ -70,7 +64,7 @@ export function ProcurementPartPicker({ index, parts, selected, original, vehicl
   </div>
 }
 
-export function ProcurementVehicleFilter({ models, pkbVehicle, mode, setMode, vehicle, setDetails, configurationField }: {
+export function ProcurementVehicleFilter({ models, pkbVehicle, mode, setMode, configurationField }: {
   models: { id: string; name: string }[]; pkbVehicle: PkbVehicle | null; mode: string
   setMode: (mode: string) => void; vehicle: VehicleFilter | null
   setDetails: (details: Pick<VehicleFilter, 'year' | 'engine' | 'variant'>) => void
@@ -78,22 +72,13 @@ export function ProcurementVehicleFilter({ models, pkbVehicle, mode, setMode, ve
 }) {
   return <fieldset className="grid min-w-0 gap-2 rounded-lg border border-line p-3">
     <legend className="px-1 font-semibold">Filter kompatibilitas</legend>
-    <FormField label="Model kendaraan" hint={vehicleConfigurationEnabled ? 'Pilih konfigurasi untuk menyaring hasil terverifikasi.'
-      : 'Filter hanya menampilkan kecocokan terverifikasi. Pilih semua model untuk melihat produk dengan kecocokan belum diketahui.'}>
+    <FormField label="Model kendaraan" hint="Pilih konfigurasi untuk menyaring hasil terverifikasi.">
       {(field) => <SelectField {...field} value={mode === 'pkb' && !pkbVehicle?.model_id ? 'all' : mode} options={[
         { value: 'all', label: 'Semua model' },
         ...(pkbVehicle?.model_id ? [{ value: 'pkb', label: 'Kendaraan PKB · ' + pkbVehicle.vehicle_name }] : []),
         ...models.map(({ id, name }) => ({ value: id, label: name })),
       ]} onValueChange={setMode} />}</FormField>
-    {vehicleConfigurationEnabled ? configurationField : vehicle && <div className="grid min-w-0 gap-2 sm:grid-cols-3">
-      <FormField label="Tahun kendaraan">{(props) => <Input {...props} type="number" inputMode="numeric"
-        min={1900} max={2200} value={vehicle.year ?? ''} readOnly={mode === 'pkb' && pkbVehicle?.year != null}
-        onChange={(event) => setDetails({ ...vehicle, year: Number(event.target.value) || null })} />}</FormField>
-      <FormField label="Tipe mesin">{(props) => <Input {...props} maxLength={100} value={vehicle.engine}
-        onChange={(event) => setDetails({ ...vehicle, engine: event.target.value })} />}</FormField>
-      <FormField label="Varian kendaraan">{(props) => <Input {...props} maxLength={100} value={vehicle.variant}
-        onChange={(event) => setDetails({ ...vehicle, variant: event.target.value })} />}</FormField>
-    </div>}
+    {configurationField}
     {mode !== 'pkb' && pkbVehicle?.model_id && <Button className="justify-self-start" variant="ghost" onClick={() => setMode('pkb')}>
       Gunakan kendaraan PKB
     </Button>}

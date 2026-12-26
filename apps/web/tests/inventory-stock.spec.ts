@@ -2,8 +2,6 @@ import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_INVENTORY_STOCK !== 'true', 'Aktifkan kontrak Stok Barang untuk uji ini.')
-
 const id = '03500000-0000-4000-a000-000000000001'
 const otherId = '03500000-0000-4000-a000-000000000002'
 const movementId = '03500000-0000-4000-a000-000000000003'
@@ -109,7 +107,7 @@ test('Admin mencari stok dan rak, membaca histori serta Master tanpa data biaya 
   for (const width of viewports) await fit(page, width)
   await page.getByRole('link', { name: 'Lihat Master Sparepart' }).click()
   await expect(page).toHaveURL(new RegExp(masterPath + '$'))
-  await expect(page.getByText('8 pcs', { exact: true })).toBeVisible()
+  await expect(page.getByText('8 pcs', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Modal acuan')).toHaveCount(0)
   await expect(page.getByText(/margin/i)).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Stok Opname' })).toHaveCount(0)
@@ -164,7 +162,7 @@ test('Owner memakai satu dialog di kedua detail, memeriksa selisih dan retry den
   await expect(page.getByRole('region', { name: 'Persediaan' }).getByText('8 pcs')).toHaveCount(2)
   await expect(page.getByText('Penyesuaian opname', { exact: true })).toHaveCount(1)
   await page.getByRole('link', { name: 'Lihat Master Sparepart' }).click()
-  await expect(page.getByText('8 pcs', { exact: true })).toBeVisible()
+  await expect(page.getByText('8 pcs', { exact: true }).first()).toBeVisible()
   const masterOpname = page.locator('.page-heading').getByRole('button', { name: 'Stok Opname' })
   await masterOpname.click()
   await expect(dialog.getByText('8 pcs', { exact: true })).toBeVisible()

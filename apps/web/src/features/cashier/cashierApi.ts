@@ -5,7 +5,6 @@ import { finalBill } from '../pkb/pkbEstimationApi'
 import type { FinalBill } from '../pkb/pkbEstimationApi'
 import { pkbStatusLabels } from '../pkb/pkbApi'
 import type { PkbStatus } from '../pkb/pkbApi'
-import { cashierEnabled } from './cashierConfig'
 
 export type PaymentMethod = 'cash' | 'transfer' | 'qris' | 'other'
 export const paymentMethods: { value: PaymentMethod; label: string }[] = [
@@ -13,7 +12,7 @@ export const paymentMethods: { value: PaymentMethod; label: string }[] = [
 ]
 export const methodLabel = (method: PaymentMethod) => paymentMethods.find((item) => item.value === method)!.label
 
-export type SaleStatus = 'pending' | 'approved' | 'rejected' | 'paid'
+export type SaleStatus = 'pending' | 'approved' | 'rejected' | 'paid' | 'cancelled'
 export type SalePart = { id: string; sku: string; name: string; brand: string | null; part_number: string | null; unit: string; price: string; stock: string
   /** 055: nama lengkap "Barang - Merek Seri - Spek". */
   display_name?: string }
@@ -24,6 +23,8 @@ export type CounterSale = {
   order_discount_amount: string; grand_total: string; created_at: string; created_by: string | null; decided_at: string | null; decided_by: string | null
   decision_note: string | null; payment_method: PaymentMethod | null; payment_reference: string | null; cash_tendered: string | null
   change: string | null; paid_at: string | null; paid_by: string | null; lines: SaleLine[]; can_decide: boolean
+  /** Pembatalan Owner (060); null pada server tanpa 060. */
+  cancelled_at: string | null; cancelled_by: string | null; cancel_note: string | null
 }
 export type SaleSummary = { id: string; status: SaleStatus; sale_number: string | null; buyer_name: string | null; subtotal: string; grand_total: string; created_at: string; lines: number }
 export type PkbPayment = { id: string; kind: 'payment' | 'refund'; amount: string; method: PaymentMethod; reference: string | null
@@ -53,7 +54,7 @@ function bool(value: unknown) { return typeof value === 'boolean' ? value : fail
 function choice<T extends string>(value: unknown, options: readonly T[]) { return options.includes(value as T) ? value as T : fail() }
 function rows<T>(value: unknown, parse: (value: unknown) => T) { return Array.isArray(value) ? value.map(parse) : fail() }
 function count(value: unknown) { return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : fail() }
-const saleStatuses = ['pending', 'approved', 'rejected', 'paid'] as const
+const saleStatuses = ['pending', 'approved', 'rejected', 'paid', 'cancelled'] as const
 const methods = ['cash', 'transfer', 'qris', 'other'] as const
 function pkbStatus(value: unknown) { return choice(value, Object.keys(pkbStatusLabels) as PkbStatus[]) }
 
@@ -86,7 +87,8 @@ function sale(value: unknown): CounterSale {
     decided_at: nullable(row.decided_at, timestamp), decided_by: nullable(row.decided_by, string), decision_note: nullable(row.decision_note, string),
     payment_method: nullable(row.payment_method, (item) => choice(item, methods)), payment_reference: nullable(row.payment_reference, string),
     cash_tendered: nullable(row.cash_tendered, money), change: nullable(row.change, money), paid_at: nullable(row.paid_at, timestamp),
-    paid_by: nullable(row.paid_by, string), lines: rows(row.lines, saleLine), can_decide: bool(row.can_decide) }
+    paid_by: nullable(row.paid_by, string), lines: rows(row.lines, saleLine), can_decide: bool(row.can_decide),
+    cancelled_at: nullable(row.cancelled_at, timestamp), cancelled_by: nullable(row.cancelled_by, string), cancel_note: nullable(row.cancel_note, string) }
 }
 function saleSummary(value: unknown): SaleSummary {
   const row = record(value)
@@ -155,6 +157,9 @@ function publicApi(token: string) {
       await rpc('djm_decide_counter_sale', { p_sale_id: id, p_request_key: key, p_outcome: outcome, p_note: note,
         p_line_discounts: discount.lineDiscounts, p_discount_type: discount.discountType, p_discount_value: discount.discountValue }, signal)
     },
+    async cancelSale(id: string, key: string, note: string, signal: AbortSignal) {
+      await rpc('djm_cancel_counter_sale', { p_sale_id: id, p_request_key: key, p_note: note }, signal)
+    },
     async paySale(id: string, key: string, method: PaymentMethod, reference: string | null, tendered: string | null, signal: AbortSignal) {
       const row = record(await rpc('djm_pay_counter_sale', { p_sale_id: id, p_request_key: key, p_method: method,
         p_reference: reference, p_cash_tendered: tendered }, signal))
@@ -184,7 +189,7 @@ export type CashierApi = ReturnType<typeof publicApi>
 export function useCashierApi() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => cashierEnabled && token && supabase ? publicApi(token) : null, [token])
+  return useMemo(() => token && supabase ? publicApi(token) : null, [token])
 }
 
 const details: Record<string, string> = {
@@ -194,7 +199,7 @@ const details: Record<string, string> = {
   lines_duplicate: 'Sparepart yang sama tercantum dua kali.',
   phone_invalid: 'Nomor telepon tidak valid (6–15 digit).',
   buyer_invalid: 'Nama atau catatan terlalu panjang.',
-  decision_invalid: 'Isi alasan penolakan.',
+  decision_invalid: 'Isi alasan.',
   discount_invalid: 'Periksa diskon: diskon item maksimal nilai item, diskon total maksimal sisa setelah diskon item.',
   sale_decided: 'Nota sudah diputuskan. Muat ulang.',
   sale_not_approved: 'Nota belum disetujui Owner.',
@@ -208,6 +213,7 @@ const details: Record<string, string> = {
   receipt_issued: 'Kwitansi sudah terbit. Muat ulang.',
   payment_exceeds_balance: 'Pembayaran melebihi sisa tagihan.',
   refund_exceeds: 'Pengembalian dana melebihi kelebihan bayar.',
+  jobs_open: 'Masih ada pekerjaan yang belum selesai. Selesaikan dulu, atau minta Owner menyerahkan kendaraan.',
   not_settled: 'Tagihan belum di-ACC Owner atau pembayaran belum sama dengan total.',
   not_paid: 'Kendaraan dapat diserahkan setelah tagihan lunas.',
   request_mismatch: 'Permintaan simpan sebelumnya berbeda. Tutup dialog dan ulangi.',
@@ -220,7 +226,7 @@ export function cashierError(error: unknown) {
   if ('code' in error) {
     if (error.code === '42501') return 'Akses ditolak. Periksa peran staf.'
     if (error.code === 'P0002') return 'Data tidak ditemukan.'
-    if (error.code === 'PGRST202') return 'Fitur kasir belum tersedia di server (migration 051).'
+    if (error.code === 'PGRST202') return 'Fitur kasir belum tersedia di server (migration 051/060).'
   }
   return 'Penyimpanan belum terkonfirmasi. Ulangi dengan isian yang sama.'
 }

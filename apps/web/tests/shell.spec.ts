@@ -6,8 +6,8 @@ const viewports = [320, 360, 375, 390, 430, 700, 701, 768, 850, 851, 1024, 1440]
 const adminPages = [
   ['/', 'Halo, Admin'],
   ['/servis', 'Pekerjaan Servis'],
-  ['/stok', 'Inventory Sparepart'],
-  ['/kasir', process.env.DJM_E2E_CASHIER === 'true' ? 'Kasir' : 'Kasir & Kwitansi'],
+  ['/stok', 'Stok Barang'],
+  ['/kasir', 'Kasir'],
   ['/lainnya', 'Menu Lainnya'],
 ] as const
 test.beforeEach(({ context }) => stubSupabase(context))
@@ -102,35 +102,24 @@ for (const width of viewports) {
     }
 
     await page.goto('/stok')
-    const filter = page.getByRole('button', { name: 'Filter', exact: true })
-    await filter.click()
-    const dialog = page.getByRole('dialog', { name: 'Filter Sparepart' })
-    const select = dialog.getByRole('combobox', { name: 'Ketersediaan stok' })
-    await expect(dialog.getByRole('button', { name: 'Tutup dialog' })).toBeFocused()
-    await assertFits(dialog.locator('.dialog-panel'), page)
+    const select = page.getByRole('combobox', { name: 'Ketersediaan' })
     await select.focus()
     await page.keyboard.press('ArrowDown')
     const listbox = page.getByRole('listbox')
     await expect(listbox).toBeVisible()
-    await expect(listbox.getByRole('option', { name: /di bawah batas minimum/ })).toBeVisible()
     await assertFits(listbox, page)
     await assertNoOverflow(page)
-    await page.screenshot({ path: testInfo.outputPath('filter-dan-dropdown.png') })
-
+    await page.screenshot({ path: testInfo.outputPath('dropdown.png') })
     await page.keyboard.press('Escape')
     await expect(listbox).toBeHidden()
-    await expect(dialog).toBeVisible()
     await expect(select).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(dialog).toBeHidden()
-    await expect(filter).toBeFocused()
 
     const mobile = width <= 700
     const root = page.locator(mobile ? '.bottom-nav' : '.sidebar')
     const nav = page.getByRole('navigation', { name: 'Navigasi utama' })
     await expect(root).toBeVisible()
     await expect(page.locator(mobile ? '.sidebar' : '.bottom-nav')).toBeHidden()
-    await expect(nav.getByRole('link')).toHaveCount(5)
+    await expect(nav.getByRole('link')).toHaveCount(width > 850 ? 7 : 5)
     await expect(nav.getByRole('link', { name: 'Lainnya' })).toHaveCount(width > 850 ? 0 : 1)
     await expect(nav.getByRole('link', { name: 'Master Data' })).toHaveCount(width > 850 ? 1 : 0)
     await expect(nav.getByRole('link', { name: 'Stok' })).toHaveAttribute('aria-current', 'page')
@@ -165,40 +154,26 @@ for (const width of viewports) {
   })
 }
 
-test('filter menerapkan pilihan lokal dan dialog mengikuti viewport pendek', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 680 })
-  await enterShell(page)
-  await page.goto('/stok')
-  await page.getByRole('button', { name: 'Filter', exact: true }).click()
-  await page.setViewportSize({ width: 320, height: 265 })
-  const dialog = page.getByRole('dialog')
-  await assertFits(dialog.locator('.dialog-panel'), page)
-
-  const select = dialog.getByRole('combobox')
-  await select.click()
-  const listbox = page.getByRole('listbox')
-  await assertFits(listbox, page)
-  await listbox.getByRole('option', { name: /di bawah batas minimum/ }).click()
-  await dialog.getByRole('button', { name: 'Terapkan' }).click()
-  await expect(dialog).toBeHidden()
-  await expect(page.locator('.status-badge')).toHaveText(/di bawah batas minimum/)
-  await expect(page.getByText('Pratinjau filter')).toBeVisible()
-  await assertNoOverflow(page)
-})
-
 test('dialog informatif memblokir scroll halaman, mendukung klik luar dan reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 520 })
   await enterShell(page)
   const trigger = page.getByRole('button', { name: 'Notifikasi', exact: true })
   await trigger.click()
-  const panel = page.locator('.dialog-panel')
+  const panel = page.getByRole('dialog', { name: 'Notifikasi' })
   await expect(panel).toHaveCSS('animation-name', 'none')
   const shell = page.locator('.shell')
   const start = await shell.evaluate((element) => element.scrollTop)
-  await page.mouse.move(10, 100)
+  await page.mouse.move(3, 100)
   await page.mouse.wheel(0, 300)
-  await page.mouse.click(10, 100)
-  await expect(page.getByRole('dialog')).toBeHidden()
+  await page.mouse.click(3, 100)
+  await expect(panel).toBeHidden()
+  // Lonceng mengabaikan klik 400 ms setelah panel ditutup klik luar.
+  await expect(async () => {
+    await trigger.click()
+    await expect(panel).toBeVisible({ timeout: 300 })
+  }).toPass()
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
   await expect(trigger).toBeFocused()
   expect(await shell.evaluate((element) => element.scrollTop)).toBe(start)
 })
@@ -211,7 +186,7 @@ test('navigasi dan shell khusus Owner tersedia pada ponsel dan desktop', async (
     await expect(page.getByRole('heading', { name: 'Ringkasan Bengkel' })).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Navigasi utama' })
     await expect(nav.getByRole('link')).toHaveText(width > 850
-      ? ['Beranda', 'Servis / PKB', 'Stok', 'Kasir', 'Persetujuan', 'Laporan', 'Master Data']
+      ? ['Beranda', 'Servis / PKB', 'Stok', 'Kasir', 'Persetujuan', 'Laporan', 'Belanja Material', 'Pengadaan', 'Master Data']
       : ['Beranda', 'Persetujuan', 'Servis', 'Laporan', 'Lainnya'])
     await expect(page.getByRole('button', { name: 'Notifikasi', exact: true })).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Akun', exact: true })).toHaveCount(1)
@@ -220,14 +195,14 @@ test('navigasi dan shell khusus Owner tersedia pada ponsel dan desktop', async (
       await page.screenshot({ path: testInfo.outputPath(`owner-${width}.png`), fullPage: true })
     }
     await nav.getByRole('link', { name: 'Persetujuan' }).click()
-    await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toBeVisible()
     await assertNoOverflow(page)
     await nav.getByRole('link', { name: 'Laporan' }).click()
     await expect(page.getByRole('heading', { name: 'Laporan Bengkel' })).toBeVisible()
     await assertNoOverflow(page)
   }
 
-  for (const [path, heading] of [['/persetujuan', 'Pusat Persetujuan'], ['/laporan', 'Laporan Bengkel']] as const) {
+  for (const [path, heading] of [['/persetujuan', 'Persetujuan'], ['/laporan', 'Laporan Bengkel']] as const) {
     await page.goto(path)
     await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible()
   }
@@ -235,7 +210,7 @@ test('navigasi dan shell khusus Owner tersedia pada ponsel dan desktop', async (
   await page.setViewportSize({ width: 390, height: 780 })
   await page.getByRole('navigation').getByRole('link', { name: 'Lainnya' }).click()
   await page.getByRole('main').getByRole('link', { name: 'Stok' }).click()
-  await expect(page.getByRole('heading', { name: 'Inventory Sparepart' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Stok Barang' })).toBeVisible()
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Lainnya' })).toHaveAttribute('aria-current', 'location')
 })
 
@@ -275,7 +250,7 @@ test('Admin melihat halaman akses terbatas dan 404 yang dapat dinavigasi', async
   for (const path of ['/persetujuan', '/laporan']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { name: 'Akses terbatas' })).toBeVisible()
-    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(5)
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(7)
   }
   await page.goto('/tidak-ada')
   await expect(page.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible()
@@ -468,11 +443,11 @@ test('aset PWA tersedia offline dan rute terlindungi memerlukan verifikasi ulang
     await page.setViewportSize({ width, height: 780 })
     await assertNoOverflow(page)
   }
-  await expect(page.getByRole('heading', { name: 'Inventory Sparepart' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Stok Barang' })).toHaveCount(0)
   await expect.poll(() => page.locator('.auth-logo').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await context.setOffline(false)
   await page.getByRole('button', { name: 'Coba lagi' }).click()
-  await expect(page.getByRole('heading', { name: 'Inventory Sparepart' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Stok Barang' })).toBeVisible()
 })
 
 test.describe('status saat memuat modul', () => {

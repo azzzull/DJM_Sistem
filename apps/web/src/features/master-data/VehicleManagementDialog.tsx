@@ -11,7 +11,6 @@ import { VehicleCatalogPicker } from '../pkb/VehicleCatalogPicker'
 import { identityFields, normalizeIdentity, validateVehicleDetails, validateVehicleIdentifier } from '../pkb/vehicleRegistration'
 import type { useVehicleRegistry, VehicleDetail, VehicleIdentityChange } from '../vehicles/vehicleApi'
 import { configurationIncludesYear, RegisteredConfigurationField } from '../vehicle-catalog/RegisteredConfigurationField'
-import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
 
 type Registry = NonNullable<ReturnType<typeof useVehicleRegistry>>
 export type VehicleManagementAction = 'details' | 'identity' | 'deactivate'
@@ -132,8 +131,8 @@ export function VehicleManagementDialog({ action, vehicle, registry, owner, onDi
                 onChange={(event) => setDetails({ ...details, color: event.target.value })} />}
             </FormField>
           </div>
-          {registeredConfigurationEnabled && <RegisteredConfigurationField modelId={details.modelId} year={details.year}
-            value={configuration} onChange={setConfiguration} disabled={command.pending} />}
+          <RegisteredConfigurationField modelId={details.modelId} year={details.year}
+            value={configuration} onChange={setConfiguration} disabled={command.pending} />
         </>}
       </>}
       {action === 'identity' && <>

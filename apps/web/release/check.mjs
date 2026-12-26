@@ -6,7 +6,7 @@ import { isIPv4 } from 'node:net'
 import { resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from '@playwright/test'
-import { productionFlags, target } from './target.ts'
+import { target } from './target.ts'
 
 const { values } = parseArgs({ options: {
   'worker-version': { type: 'string' }, artifact: { type: 'string', default: 'dist' }, smoke: { type: 'string' },
@@ -87,10 +87,10 @@ async function checkNavigation(browser) {
       const response = await fetch('/release.json', { cache: 'no-store', credentials: 'omit', redirect: 'error' })
       return response.ok ? response.json() : null
     })
-    assert.deepEqual(manifest, release, 'Identitas build atau flag pada edge berbeda.')
+    assert.deepEqual(manifest, release, 'Identitas build pada edge berbeda.')
     await checkAsset(page, '/sw.js')
     assert.equal(await serviceWorkerRelease(page), release.id, 'Service worker aktif tertinggal dari JavaScript.')
-    console.log(`PASS build ${release.id}, service worker dan ${Object.keys(release.flags).length} flag`)
+    console.log(`PASS build ${release.id} dan service worker`)
     for (const smoke of routes) {
       const url = `${target.origin}${smoke.path}`
       const network = context.waitForEvent('request', { predicate: (request) => request.url() === url && request.serviceWorker(), timeout: 12_000 })
@@ -161,7 +161,6 @@ async function checkRole(browser, role, storageState) {
 
 assert.equal(release.environment, 'production')
 assert(uuid.test(release.id))
-assert.deepEqual(release.flags, productionFlags, 'Flag artefak berbeda dari kontrak produksi.')
 checkWorker()
 
 const args = []

@@ -10,7 +10,7 @@ function heldRequest() {
 
 async function noShell(page: Page) {
   await expect(page.getByRole('navigation', { name: 'Navigasi utama' })).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toHaveCount(0)
 }
 
 test('login Owner dan restore dari refresh melindungi deep link selama verifikasi', async ({ page, context }) => {
@@ -24,9 +24,9 @@ test('login Owner dan restore dari refresh melindungi deep link selama verifikas
   await noShell(page)
   check.release()
   await expect(page).toHaveURL(/\/persetujuan$/)
-  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Akun', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Akun' })).toContainText('Owner Uji')
 })
@@ -37,7 +37,7 @@ test('login Admin memberi akses operasional dan menolak URL khusus Owner', async
   await expect(page.getByRole('heading', { name: 'Pekerjaan Servis' })).toBeVisible()
   await page.goto('/persetujuan')
   await expect(page.getByRole('heading', { name: 'Akses terbatas' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toHaveCount(0)
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Persetujuan' })).toHaveCount(0)
 })
 
@@ -112,7 +112,7 @@ test('timeout profil memblokir shell sampai verifikasi ulang berhasil', async ({
   await expect(page.getByRole('alert')).toContainText('melewati batas waktu')
   await noShell(page)
   await page.getByRole('button', { name: 'Coba lagi' }).click()
-  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toBeVisible()
   stalled.release()
 })
 
@@ -122,7 +122,7 @@ test('sesi melewati kedaluwarsa dan refresh yang ditolak menutup halaman Owner',
     refresh: () => ({ status: 400, json: { error_code: 'session_expired', msg: 'Fixture session expired' } }),
   })
   await login(page, accounts.owner, '/persetujuan')
-  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toBeVisible()
   await page.clock.fastForward(3_601_000)
   await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
   await expect(page.getByText('Sesi berakhir. Silakan masuk kembali.')).toBeVisible()
@@ -132,7 +132,7 @@ test('sesi melewati kedaluwarsa dan refresh yang ditolak menutup halaman Owner',
 test('logout memblokir rute dan refresh tidak memulihkan akun lama', async ({ page, context }) => {
   await stubSupabase(context)
   await login(page, accounts.owner, '/persetujuan')
-  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toBeVisible()
   await logout(page)
   await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
   await page.goto('/persetujuan')
@@ -167,7 +167,7 @@ test('respons profil Owner yang tertunda tidak berlaku setelah akun lintas tab b
     },
   })
   await login(page, accounts.owner, '/persetujuan')
-  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toBeVisible()
   const other = await context.newPage()
   await other.goto('/')
   await expect(other.getByRole('heading', { name: 'Ringkasan Bengkel' })).toBeVisible()
@@ -189,7 +189,27 @@ test('respons profil Owner yang tertunda tidak berlaku setelah akun lintas tab b
   await expect(other.getByRole('heading', { name: 'Halo, Admin' })).toBeVisible()
   delayed.release()
   await expect(page.getByRole('heading', { name: 'Akses terbatas' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Pusat Persetujuan' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Akun', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Akun' })).toContainText('Admin Uji')
+})
+
+test('offline sebentar dan token yang diperbarui tidak menutup form yang sedang diisi', async ({ page, context }) => {
+  let checks = 0
+  await page.clock.install()
+  await stubSupabase(context, { inventory: () => ({ status: 200, json: [] }), profile() { checks += 1; return undefined } })
+  await login(page, accounts.owner, '/lainnya/master-data/supplier')
+  await page.getByRole('button', { name: 'Tambah Supplier' }).click()
+  const name = page.getByRole('dialog', { name: 'Tambah Supplier' }).getByLabel(/^Nama supplier/)
+  await name.fill('Supplier belum disimpan')
+  await context.setOffline(true)
+  await page.clock.fastForward(35_000)
+  await expect(name).toHaveValue('Supplier belum disimpan')
+  await context.setOffline(false)
+  const before = checks
+  const refreshed = page.waitForResponse((response) => response.url().includes('grant_type=refresh_token'))
+  await page.clock.fastForward(3_540_000)
+  await refreshed
+  await expect.poll(() => checks).toBeGreaterThan(before)
+  await expect(name).toHaveValue('Supplier belum disimpan')
 })

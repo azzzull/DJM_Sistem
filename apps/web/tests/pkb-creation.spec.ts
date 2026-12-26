@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { accounts, login, stubSupabase } from './supabase-mock'
+import { accounts, login, openSection, stubSupabase } from './supabase-mock'
 
 const customer = { id: '01600000-0000-4000-a000-000000000011', name: 'Pelanggan QA', phone: null,
   whatsapp_phone: null, address: null, is_active: true }
@@ -12,10 +12,6 @@ const summary = { id, order_number: 'PKB-K7Z4P8D3', status: 'received', handover
 const created = { pkb_id: id, order_number: summary.order_number, status: summary.status }
 
 function emptyWorkflow(rpc: string, legacy = false) {
-  if (rpc === 'djm_list_service_jobs') return { status: 200, json: {
-    pkb_id: id, can_write: true, items: [], eligible_mechanics: [], has_more: false,
-  } }
-  if (rpc === 'djm_get_service_job') return { status: 200, json: { pkb_id: id, inspections: [], has_more: false } }
   if (rpc === 'djm_get_workshop_context') return { status: 200, json: { pkb_id: id, inspection: null, custody: null,
     custody_history: [], custody_has_more: false, legacy_handover: null, mechanics: legacy ? [{
       id: '01600000-0000-4000-a000-000000000061', name: 'Mekanik Historis', phone: null, specialization: null, active: true, tasks: [],
@@ -40,7 +36,6 @@ async function chooseCustomerAndVehicle(page: Page) {
 }
 
 test.describe('P3-01 dengan flag PKB aktif', () => {
-  test.skip(process.env.VITE_DJM_PKB_API !== 'true', 'Aktifkan flag PKB hanya untuk skenario pengujian ini.')
 
   test('Admin membuat PKB tanpa pilihan mekanik atau titipan dan membuka Detail Servis dari UUID hasil simpan', async ({ page, context }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
@@ -89,7 +84,8 @@ test.describe('P3-01 dengan flag PKB aktif', () => {
             customer_id: customer.id, created_by_name: 'Admin Uji', entrusted_items: [], mechanics: [],
             mechanic_ids: [], assignment_version: 1 } }
         }
-        return { status: 200, json: { items: [summary], total: 1 } }
+        if (rpc === 'djm_list_pkb_scoped' || rpc === 'djm_list_pkb') return { status: 200, json: { items: [summary], total: 1 } }
+        throw new Error(`RPC tak terduga ${rpc}`)
       },
     })
     await login(page, accounts.admin, '/servis/baru')
@@ -131,12 +127,8 @@ test.describe('P3-01 dengan flag PKB aktif', () => {
     await expect(intake.getByText('Dongkrak dititipkan')).toBeVisible()
     await expect(intake.getByText('Kendaraan dititipkan', { exact: true })).toHaveCount(0)
     await expect(intake.getByText('Permintaan titipan kendaraan')).toHaveCount(0)
-    if (process.env.VITE_DJM_SERVICE_JOBS_API === 'true') {
-      const stage = page.getByRole('region', { name: 'Langkah Berikutnya' })
-      await expect(stage.getByRole('button', { name: 'Catat Pengecekan' })).toBeEnabled()
-      await stage.getByText('Lainnya', { exact: true }).click()
-      await expect(stage.getByRole('button', { name: 'Tambah Rekomendasi' })).toBeEnabled()
-    }
+    const stage = page.getByRole('region', { name: 'Langkah Berikutnya' })
+    await expect(stage.getByRole('button', { name: 'Catat Pengecekan' })).toBeEnabled()
     await expect(customerCard.getByText('WA +6281223000012')).toBeVisible()
     await page.getByRole('link', { name: 'Kembali ke Servis' }).click()
     await page.getByRole('link', { name: `Buka ${summary.order_number}` }).click()
@@ -160,12 +152,10 @@ test.describe('P3-01 dengan flag PKB aktif', () => {
     })
     await login(page, accounts.admin, `/servis/${id}`)
     const intake = page.getByRole('region', { name: 'Informasi kendaraan masuk' })
-    await expect(intake.getByText('Permintaan titipan kendaraan')).toBeVisible()
-    await expect(intake.getByText('Tercatat saat penerimaan')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Penitipan Kendaraan' }).getByText('Permintaan titipan tercatat saat penerimaan.')).toBeVisible()
     await expect(intake.getByText('Dongkrak Kunci roda')).toBeVisible()
-    if (process.env.VITE_DJM_SERVICE_JOBS_API === 'true') {
-      await page.getByRole('region', { name: 'Riwayat' }).getByText('Mekanik Terlibat', { exact: true }).click()
-    }
+    await openSection(page.getByRole('region', { name: 'Riwayat' }))
+    await page.getByRole('region', { name: 'Riwayat' }).getByText('Mekanik Terlibat', { exact: true }).click()
     await expect(page.getByRole('list', { name: 'Mekanik terlibat' }).getByText('Mekanik Historis')).toBeVisible()
   })
 

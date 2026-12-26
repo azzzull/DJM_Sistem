@@ -42,11 +42,38 @@ type StubOptions = {
   notifications?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
 }
 
+/** Kolom yang selalu dikirim server; spec cukup menulis kolom yang diujinya. */
+const vehicleColumns = { brand_id: null, model_id: null, year: null, configuration: null }
+
+// Bacaan pendamping yang dipanggil hampir semua halaman. Spec yang tidak mengujinya menerima data kosong yang sah.
+const emptyReads: Record<string, (args: Record<string, unknown>) => object> = {
+  djm_list_sparepart_products: () => [], djm_list_universal_spareparts: () => [], djm_list_inventory_spareparts: () => [],
+  djm_list_vehicle_configurations: () => [], djm_list_recent_pkb: () => [], djm_list_service_job_states: () => [],
+  djm_list_workshop_plans: () => [],
+  djm_get_workshop_context: (args) => ({ pkb_id: args.p_pkb_id, mechanics: [], custody: null, custody_history: [],
+    custody_has_more: false, legacy_handover: null, inspection: null }),
+  djm_list_vehicle_deferred_recommendations: () => ({ items: [] }),
+  djm_list_cashier_pkbs: () => ({ total: 0, items: [] }),
+  djm_list_counter_sales: () => ({ total: 0, items: [], pending: 0, can_decide: false }),
+  djm_get_pkb_quote_review: ({ p_pkb_id }) => ({ pkb_id: p_pkb_id, required: false, can_decide: false, reviews: [], unsubmitted: [] }),
+  djm_get_pkb_final_bill: ({ p_pkb_id }) => ({ pkb_id: p_pkb_id, can_decide: false, ready: false, open_jobs: 0,
+    preview: { lines: [], subtotal: '0.00', suggested_line_discount: '0.00', suggested_order_discount: '0.00' }, bills: [] }),
+  djm_get_pkb_estimation: ({ p_pkb_id }) => ({ pkb_id: p_pkb_id, model_id: null, year: null, vehicle_id: p_pkb_id, brand_id: null,
+    configuration: null, can_write: true, jobs: [] }),
+  djm_list_workshop_records: ({ p_pkb_id }) => ({ pkb_id: p_pkb_id, can_write: true, has_more: false, items: [], records: [],
+    records_has_more: false, linked_job_ids: [] }),
+  djm_get_service_job: ({ p_pkb_id, p_job_id }) => ({ pkb_id: p_pkb_id, job_id: p_job_id, events: [], has_more: false }),
+  djm_owner_inbox: () => ({ price_requests: [], non_stock: [], procurements: [] }),
+  djm_get_vehicle_overnight_custody: ({ p_pkb_id }) => ({ pkb_id: p_pkb_id, status: 'undecided', version: 0, custody: null,
+    custody_version: 0, reconfirm: false, details: null, letter: null }),
+}
+
+let tokenNumber = 0
 function tokenResponse(account: Account) {
   const expires = Math.floor(Date.now() / 1000) + 3600
   const jwtPart = (item: object) => Buffer.from(JSON.stringify(item)).toString('base64url')
   return {
-    access_token: `${jwtPart({ alg: 'HS256', typ: 'JWT' })}.${jwtPart({ sub: account.id, exp: expires, aud: 'authenticated' })}.fixture`,
+    access_token: `${jwtPart({ alg: 'HS256', typ: 'JWT' })}.${jwtPart({ sub: account.id, exp: expires, aud: 'authenticated', jti: ++tokenNumber })}.fixture`,
     refresh_token: `playwright-${account.id}`,
     token_type: 'bearer',
     expires_in: 3600,
@@ -65,6 +92,17 @@ function readAccount(request: Request) {
   if (!payload) return
   const { sub } = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: string }
   return Object.values(accounts).find(({ id }) => id === sub)
+}
+
+type Handler = (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+/** Handler spec lebih dulu; bacaan pendamping yang tidak dikenalnya dijawab kosong, RPC lain tetap menggagalkan tes. */
+async function answer(handler: Handler, url: URL, request: Request, account: Account): Promise<MockResponse> {
+  const rpc = url.pathname.split('/').at(-1)!
+  const args = request.postDataJSON() as Record<string, unknown>
+  try { return await handler(rpc, args, account) } catch (error) {
+    if (!emptyReads[rpc]) throw error
+    return { status: 200, json: emptyReads[rpc](args) }
+  }
 }
 
 export async function stubSupabase(context: BrowserContext, options: StubOptions = {}) {
@@ -119,7 +157,8 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       expect(request.headers()['content-profile']).toBe('public')
       expect(readAccount(request)?.active).toBe(true)
       const { p_customer_id } = request.postDataJSON() as { p_customer_id: string }
-      await send(await options.vehicles(p_customer_id))
+      const reply = await options.vehicles(p_customer_id)
+      await send(Array.isArray(reply.json) ? { ...reply, json: reply.json.map((row: object) => ({ ...vehicleColumns, ...row })) } : reply)
       return
     }
 
@@ -151,7 +190,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Service pricelist requires authorized staff')
-      await send(await options.servicePricelist(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      await send(await answer(options.servicePricelist, url, request, account))
       return
     }
 
@@ -159,7 +198,9 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Vehicle RPC called without authorized staff')
-      await send(await options.vehicleRegistry(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      const reply = await answer(options.vehicleRegistry, url, request, account)
+      await send(url.pathname.endsWith('get_vehicle_detail') && reply.status === 200
+        ? { ...reply, json: { ...vehicleColumns, ...reply.json as object } } : reply)
       return
     }
 
@@ -167,7 +208,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Catalog RPC called without authorized staff')
-      await send(await options.catalogManagement(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      await send(await answer(options.catalogManagement, url, request, account))
       return
     }
 
@@ -175,7 +216,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Procurement RPC called without authorized staff')
-      await send(await options.procurement(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      await send(await answer(options.procurement, url, request, account))
       return
     }
 
@@ -183,7 +224,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Inventory RPC called without authorized staff')
-      await send(await options.inventory(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      await send(await answer(options.inventory, url, request, account))
       return
     }
 
@@ -191,7 +232,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Customer RPC called without authorized staff')
-      await send(await options.customer(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      await send(await answer(options.customer, url, request, account))
       return
     }
 
@@ -199,11 +240,11 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('PKB RPC called without authorized staff')
-      await send(await options.pkb(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      await send(await answer(options.pkb, url, request, account))
       return
     }
 
-    if (options.materialPurchase && /^\/rest\/v1\/rpc\/djm_(save_material_purchase|set_material_purchase_status|get_material_purchase|list_material_purchases|list_material_parts)$/.test(url.pathname)) {
+    if (options.materialPurchase && /^\/rest\/v1\/rpc\/djm_(save_material_purchase|set_material_purchase_status|void_material_purchase|get_material_purchase|list_material_purchases|list_material_parts)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Material purchase RPC called without authorized staff')
@@ -211,7 +252,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (options.cashier && /^\/rest\/v1\/rpc\/djm_(search_sale_spareparts|(create|decide|pay|get)_counter_sale|list_counter_sales|get_pkb_cashier|list_cashier_pkbs|record_pkb_payment|issue_pkb_receipt|release_pkb_vehicle)$/.test(url.pathname)) {
+    if (options.cashier && /^\/rest\/v1\/rpc\/djm_(search_sale_spareparts|(create|decide|pay|get|cancel)_counter_sale|list_counter_sales|get_pkb_cashier|list_cashier_pkbs|record_pkb_payment|issue_pkb_receipt|release_pkb_vehicle)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Cashier RPC called without authorized staff')
@@ -246,11 +287,24 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
+    // Beranda dan daftar Servis dibuka di hampir semua spec; tanpa stub dianggap belum terpasang.
+    if (/^\/rest\/v1\/rpc\/djm_(get_dashboard_pkb_kpis|list_recent_pkb|list_pkb_scoped)$/.test(url.pathname)) {
+      await send({ status: 404, json: { code: 'PGRST202', message: 'missing' } })
+      return
+    }
+
     // Lencana kotak masuk Owner (045) dipoll di shell aplikasi; spec yang tidak menguji kotak masuk menerima nol.
     if (url.pathname === '/rest/v1/rpc/djm_owner_inbox_count') {
       const account = readAccount(request)
       if (!account?.active || !account.registered || account.role !== 'owner') throw new Error('Kotak masuk Owner dipanggil tanpa Owner')
       await route.fulfill({ status: 200, json: 0, headers: cors })
+      return
+    }
+
+    const empty = emptyReads[url.pathname.split('/').at(-1)!]
+    if (empty) {
+      if (!readAccount(request)?.active) throw new Error('Bacaan pendamping dipanggil tanpa staf aktif')
+      await send({ status: 200, json: empty(request.postDataJSON() as Record<string, unknown>) })
       return
     }
 

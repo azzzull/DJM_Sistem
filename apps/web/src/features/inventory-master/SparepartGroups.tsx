@@ -60,18 +60,6 @@ function ProductCard({ group, to }: { group: SparepartGroup; to: string }) {
   </Link>
 }
 
-export function groupSpareparts(parts: Sparepart[]) {
-  const groups = new Map<string, SparepartGroup>()
-  for (const part of parts) {
-    const name = part.name.trim().replace(/\s+/g, ' ') || 'Nama belum dicatat'
-    const key = name.toLocaleLowerCase('id-ID')
-    const group = groups.get(key)
-    if (group) group.parts.push(part)
-    else groups.set(key, { key, name, parts: [part] })
-  }
-  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name, 'id-ID'))
-}
-
 export function stockWarning(part: Sparepart) {
   if (!part.catalog || part.master_status !== 'active' || part.procurement_method === 'by_order') return null
   if (part.catalog.available <= 0) return 'Habis'

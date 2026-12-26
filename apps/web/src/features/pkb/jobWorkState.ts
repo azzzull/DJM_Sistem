@@ -1,10 +1,5 @@
 import type { WorkState } from './serviceJobsApi.ts'
 
-declare const __DJM_JOB_WORK_STATE_API_ENABLED__: boolean
-
-/** Status pengerjaan per pekerjaan (migration 056): manual dari kartu, plus status otomatis dari data penawaran/barang. */
-export const jobWorkStateEnabled = typeof __DJM_JOB_WORK_STATE_API_ENABLED__ !== 'undefined' && __DJM_JOB_WORK_STATE_API_ENABLED__
-
 export const workStateLabels: Record<WorkState, string> = {
   working: 'Sedang dikerjakan',
   waiting_parts: 'Menunggu sparepart',

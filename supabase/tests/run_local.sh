@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Menjalankan uji SQL pada PostgreSQL LOKAL sekali pakai. Setiap file dijalankan pada tahap migration yang ditulis di kepalanya.
+# Pakai: PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=... supabase/tests/run_local.sh
+# Gagal bila ada baris GAGAL, ERROR yang tidak diharapkan, atau ERROR yang diharapkan tetapi tidak muncul.
+set -euo pipefail
+cd "$(dirname "$0")"
+host=${PGHOST:-127.0.0.1}
+case "$host" in 127.0.0.1|localhost|::1) ;; *) echo "Ditolak: $host bukan PostgreSQL lokal." >&2; exit 2;; esac
+export PGHOST="$host" PGOPTIONS='-c client_min_messages=warning'
+out=$(mktemp -d); prefix="djm_uji_$$"; status=0
+cleanup() {
+  psql -XAtqd postgres -c "select datname from pg_database where datname like '${prefix}%'" | while read -r db; do dropdb --if-exists "$db"; done
+  [ -n "${KEEP:-}" ] && cp "$out"/* "$KEEP"/ || true
+  rm -rf "$out"
+}
+trap cleanup EXIT
+
+migrate() { # migrate <db> <nomor awal> <nomor akhir>
+  local n file
+  for n in $(seq -f '%03g' "$2" "$3"); do
+    file=$(compgen -G "../migrations/*_${n}_*.sql") || continue # nomor yang tidak pernah dipakai dilewati
+    psql -Xq -v ON_ERROR_STOP=1 -d "$1" -f "$file" >/dev/null
+  done
+}
+seed() { psql -Xq -v ON_ERROR_STOP=1 -d "$1" -f "$2" >/dev/null; }
+check() { # check <db> <file>
+  psql -XAtq -d "$1" -f "$2" >"$out/$2.txt" 2>&1 || true
+  # Label yang memuat "harus" wajib diikuti minimal satu ERROR sebelum label atau hasil OK berikutnya.
+  awk -v file="$2" '
+    function tutup() { if (label!="" && !seen) { print "  tidak ditolak: " label; bad++ } label=""; seen=0 }
+    /ERROR:/ { if (label=="") { print "  ERROR tak terduga: " $0; bad++ } seen=1; next }
+    /(^|\|)OK / { tutup(); ok++; next }
+    /harus/ { tutup(); label=$0; next }
+    /^---/ { tutup(); next }
+    /GAGAL/ { tutup(); print "  " $0; bad++; next }
+    END { tutup(); if (!ok) { print "  tidak ada pemeriksaan OK"; bad++ }
+      printf "%s %s (%d OK)\n", bad ? "GAGAL" : "LULUS", file, ok; exit bad ? 1 : 0 }' "$out/$2.txt" || { status=1; return 0; }
+}
+stage() { createdb -T "${prefix}_$1" "${prefix}_$2"; }
+
+createdb "${prefix}_050"
+seed "${prefix}_050" 00_local_supabase_stub.sql
+migrate "${prefix}_050" 1 50
+stage 050 t75; check "${prefix}_t75" 75_pkb_status_partial_approval_local.sql
+
+# 73 → 78 memakai satu database berurutan, sesuai urutan rilis 051–053.
+stage 050 kasir; kasir="${prefix}_kasir"
+migrate "$kasir" 51 51
+check "$kasir" 73_pkb_quote_flow_final_bill_local.sql
+check "$kasir" 76_cashier_local.sql
+migrate "$kasir" 52 52
+check "$kasir" 77_counter_sale_discount_local.sql
+seed "$kasir" 78_notifications_seed_local.sql
+migrate "$kasir" 53 53
+check "$kasir" 78_notifications_local.sql
+
+stage 050 054; migrate "${prefix}_054" 51 54
+stage 054 t79; check "${prefix}_t79" 79_procurement_simplified_local.sql
+stage 054 t80; seed "${prefix}_t80" 80_sparepart_products_seed_local.sql; migrate "${prefix}_t80" 55 55
+check "${prefix}_t80" 80_sparepart_products_local.sql
+
+stage 054 056; migrate "${prefix}_056" 55 56
+stage 056 t81; check "${prefix}_t81" 81_service_job_work_state_local.sql
+stage 056 057; migrate "${prefix}_057" 57 57
+stage 057 t82; check "${prefix}_t82" 82_workshop_record_plans_local.sql
+stage 057 058; migrate "${prefix}_058" 58 58
+stage 058 t83; check "${prefix}_t83" 83_material_purchases_local.sql
+stage 058 t84; seed "${prefix}_t84" 84_oil_reminder_report_seed_local.sql; migrate "${prefix}_t84" 59 59
+check "${prefix}_t84" 84_oil_reminder_report_local.sql
+
+# 85 memakai PKB uji 73 (tagihan aktual sudah di-ACC); 73 dijalankan sebelum 060 karena memakai RPC yang dicabut 060.
+stage 058 t85; migrate "${prefix}_t85" 59 59
+check "${prefix}_t85" 73_pkb_quote_flow_final_bill_local.sql
+migrate "${prefix}_t85" 60 60
+check "${prefix}_t85" 85_approved_bill_guard_and_reversals_local.sql
+exit $status

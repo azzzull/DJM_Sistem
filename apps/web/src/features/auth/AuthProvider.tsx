@@ -80,7 +80,7 @@ export function AuthProvider({ client, children }: { client: SupabaseClient | nu
   }, [client, state])
 
   useEffect(() => {
-    if (!client || state.status !== 'checking') return
+    if (!client || !(state.status === 'checking' || (state.status === 'authenticated' && state.recheck))) return
     const revision = state.revision
     const request = new AbortController()
     const timeout = window.setTimeout(() => {

@@ -3,9 +3,6 @@ import { useAuth } from '../auth/AuthProvider'
 import { catalogRpc } from '../vehicle-catalog/catalogApi'
 import { parseUniversalIds } from './universalIds'
 
-declare const __DJM_SPAREPART_UNIVERSAL_API_ENABLED__: boolean
-export const universalPartsEnabled = __DJM_SPAREPART_UNIVERSAL_API_ENABLED__
-
 export function universalError(error: unknown) {
   if (!navigator.onLine) return 'Anda sedang offline. Sambungkan internet dan coba lagi.'
   const code = error instanceof Error && 'code' in error ? error.code : null
@@ -23,7 +20,7 @@ const none: ReadonlySet<string> = new Set()
 export function useUniversalParts() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  const rpc = useMemo(() => universalPartsEnabled && token ? catalogRpc(token) : null, [token])
+  const rpc = useMemo(() => token ? catalogRpc(token) : null, [token])
   const [ids, setIds] = useState<ReadonlySet<string>>(none)
   const [version, setVersion] = useState(0)
   const [failed, setFailed] = useState(false)

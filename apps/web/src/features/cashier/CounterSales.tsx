@@ -24,9 +24,10 @@ import { CheckoutPanel } from './Checkout'
 
 const pageSize = 20
 const maxOffset = 2147483620
-export const saleStatusText: Record<SaleStatus, { tone: 'amber' | 'green' | 'red' | 'blue'; label: string }> = {
+export const saleStatusText: Record<SaleStatus, { tone: 'amber' | 'green' | 'red' | 'blue' | 'neutral'; label: string }> = {
   pending: { tone: 'amber', label: 'Menunggu ACC Owner' }, approved: { tone: 'blue', label: 'Siap dibayar' },
   rejected: { tone: 'red', label: 'Ditolak' }, paid: { tone: 'green', label: 'Lunas' },
+  cancelled: { tone: 'neutral', label: 'Dibatalkan' },
 }
 const qtyPattern = /^\d{1,10}(?:[.,]\d{1,3})?$/
 
@@ -207,6 +208,29 @@ function DecideDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale
   </DialogShell>
 }
 
+function CancelDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale: CounterSale; onDismiss: () => void; onSaved: (message: string) => void }) {
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [key, setKey] = useState(() => crypto.randomUUID())
+  const command = useCommand()
+  const send = () => {
+    if (note.trim().length < 3) { setError('Isi alasan pembatalan minimal 3 karakter.'); return }
+    setError('')
+    void command.execute((signal) => api.cancelSale(sale.id, key, note.trim(), signal),
+      () => onSaved('Nota dibatalkan. Stok sudah dikembalikan.'), (failure) => setError(cashierError(failure)))
+  }
+  return <DialogShell open layout="popup" title="Batalkan nota?" description={`${sale.buyer_name ?? 'Pembeli umum'} · ${money(sale.grand_total)}. Semua barang di nota kembali ke stok.`}
+    onDismiss={onDismiss} allowClose={() => !command.pending}
+    footer={<>
+      <Button variant="ghost" disabled={command.pending} onClick={onDismiss}>Kembali</Button>
+      <Button disabled={command.pending} onClick={send}>{command.pending ? 'Menyimpan…' : 'Batalkan Nota'}</Button>
+    </>}>
+    <FormField label="Alasan" required>{(props) => <Input {...props} value={note} maxLength={500} disabled={command.pending}
+      onChange={(event) => { setKey(crypto.randomUUID()); setError(''); setNote(event.target.value) }} />}</FormField>
+    {error && <p role="alert" className="field-error mt-3 wrap-anywhere">{error}</p>}
+  </DialogShell>
+}
+
 function SalePayment({ api, sale, onSaved }: { api: CashierApi; sale: CounterSale; onSaved: (message: string) => void }) {
   const total = toCents(sale.grand_total)
   const [key, setKey] = useState(() => crypto.randomUUID())
@@ -222,7 +246,7 @@ function SalePayment({ api, sale, onSaved }: { api: CashierApi; sale: CounterSal
 
 export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: CashierApi; id: string; onBack: () => void; onChanged: () => void }) {
   const [revision, setRevision] = useState(0)
-  const [dialog, setDialog] = useState<'decide' | null>(null)
+  const [dialog, setDialog] = useState<'decide' | 'cancel' | null>(null)
   const [notice, setNotice] = useState('')
   const read = useCallback((signal: AbortSignal) => api.getSale(id, signal), [api, id])
   const { result, retry } = useRead(read, 0, revision)
@@ -281,13 +305,17 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
         {sale.note && <div><dt>Catatan</dt><dd>{sale.note}</dd></div>}
         {sale.decided_at && <div><dt>{sale.status === 'rejected' ? 'Ditolak' : 'Disetujui'}</dt>
           <dd>{formatWorkshopTimestamp(sale.decided_at)}{sale.decided_by && ` · ${sale.decided_by}`}{sale.decision_note && ` · ${sale.decision_note}`}</dd></div>}
+        {sale.cancelled_at && <div><dt>Dibatalkan</dt>
+          <dd>{formatWorkshopTimestamp(sale.cancelled_at)}{sale.cancelled_by && ` · ${sale.cancelled_by}`}{sale.cancel_note && ` · ${sale.cancel_note}`}</dd></div>}
         {sale.paid_at && sale.payment_method && <div><dt>Dibayar</dt>
           <dd>{formatWorkshopTimestamp(sale.paid_at)} · {methodLabel(sale.payment_method)}{sale.payment_reference && ` · ${sale.payment_reference}`}
             {sale.cash_tendered && ` · diterima ${money(sale.cash_tendered)}`}{sale.change && ` · kembalian ${money(sale.change)}`}</dd></div>}
       </dl>
       {sale.status === 'pending' && !sale.can_decide && <p className="field-hint">Menunggu persetujuan Owner.</p>}
+      {sale.status === 'approved' && sale.can_decide && <Button variant="light" onClick={() => { setNotice(''); setDialog('cancel') }}>Batalkan Nota</Button>}
       </Card>
     </div>
     {dialog === 'decide' && <DecideDialog api={api} sale={sale} onDismiss={() => setDialog(null)} onSaved={saved} />}
+    {dialog === 'cancel' && <CancelDialog api={api} sale={sale} onDismiss={() => setDialog(null)} onSaved={saved} />}
   </div>
 }

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -113,13 +113,17 @@ function BillActions({ pkbId }: { pkbId: string }) {
 }
 
 /** Tagihan aktual (048): item disetujui × pemakaian nyata, diajukan ke Owner setelah semua pekerjaan selesai. */
-export function FinalBillSection({ pkb, flow, revision }: { pkb: PkbDetail; flow: EstimationFlow; revision: number }) {
+export function FinalBillSection({ pkb, flow, revision, onLocked }: {
+  pkb: PkbDetail; flow: EstimationFlow; revision: number; onLocked: (locked: boolean) => void
+}) {
   const [localRevision, setLocalRevision] = useState(0)
   const reader = useCallback((signal: AbortSignal) => flow.api!.loadFinalBill(pkb.id, signal), [flow.api, pkb.id])
   const { result, retry } = useRead(flow.api ? reader : null, 0, revision + localRevision)
   const [error, setError] = useState('')
   const [key, setKey] = useState(() => crypto.randomUUID())
   const command = useCommand()
+  const approved = result.status === 'ready' ? result.data.bills[0]?.status === 'approved' : null
+  useEffect(() => { if (approved !== null) onLocked(approved) }, [approved, onLocked])
   if (result.status === 'error') return <ErrorState title="Tagihan aktual gagal dimuat" description={result.description} onRetry={retry} />
   if (result.status !== 'ready') return <LoadingState label="Memuat tagihan aktual…" />
   const data: FinalBillContext = result.data

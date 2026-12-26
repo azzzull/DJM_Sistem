@@ -2,10 +2,6 @@ import { pkbIdPattern } from '../../app/navigation'
 import { custodyItems } from './overnightCustody'
 import type { CustodyItem, OvernightCustodyDetails } from './overnightCustody'
 
-declare const __DJM_VEHICLE_OVERNIGHT_API_ENABLED__: boolean
-declare const __DJM_VEHICLE_CUSTODY_FLOW_ENABLED__: boolean
-declare const __DJM_WORKSHOP_RECORD_API_ENABLED__: boolean
-
 export const jobStatusLabels = { planned: 'Usulan', in_progress: 'Dikerjakan', completed: 'Selesai' } as const
 export const jobActionLabels = {
   create: 'Rekomendasi disimpan', edit: 'Perubahan disimpan', diagnosis: 'Temuan diagnosis', inspection: 'Hasil pengecekan disimpan',
@@ -15,12 +11,9 @@ export const jobActionLabels = {
 type JobStatus = keyof typeof jobStatusLabels
 export type JobAction = keyof typeof jobActionLabels
 
-export type JobCommand =
-  | { action: 'create'; description: string }
-  | ({ job: ServiceJob } & (
-    | { action: 'progress' | 'complete'; note: string }
-    | { action: 'start' }
-  ))
+type JobCommand =
+  | { job: ServiceJob; action: 'progress' | 'complete'; note: string }
+  | { job: ServiceJob; action: 'start' }
 
 function invalid(): never { throw new Error('Respons pekerjaan servis tidak valid.') }
 function record(value: unknown): Record<string, unknown> {
@@ -81,20 +74,12 @@ function event(value: unknown) {
     mechanics: rows(row.mechanics, mechanic), previousMechanics: rows(row.previous_mechanics, mechanic) }
 }
 
-function inspection(value: unknown) {
-  const row = record(value)
-  return { id: uuid(row.id), findings: text(row.findings), occurredAt: date(row.occurred_at),
-    actor: nullableText(row.actor_name), mechanic: nullableText(row.mechanic_name), mechanics: rows(row.mechanics, mechanic) }
-}
-
 export const custodyLabels = { unknown: 'Belum tercatat', left: 'Ditinggal di bengkel', picked_up: 'Diambil pelanggan' } as const
 export type CustodyStatus = keyof typeof custodyLabels
 type TaskTarget = { id: string; version: number }
-export type WorkshopCommand =
-  | { action: 'begin_inspection'; mechanicIds: readonly string[] }
-  | { action: 'edit_inspectors' | 'assign_job'; target: TaskTarget; mechanicIds: readonly string[] }
-  | { action: 'record_inspection' | 'edit_job'; target: TaskTarget; text: string }
-export type CustodyDraft = { status: CustodyStatus; actualAt: string | null; expectedAt: string | null; reason: string | null }
+type WorkshopCommand =
+  | { action: 'assign_job'; target: TaskTarget; mechanicIds: readonly string[] }
+  | { action: 'edit_job'; target: TaskTarget; text: string }
 
 function custodyState(value: unknown): CustodyStatus {
   const key = text(value)
@@ -161,16 +146,6 @@ function activeInspection(value: unknown) {
 export const jobPageSize = 20
 export const workshopRecordLimits = { items: 20, photos: 5, photoBytes: 262_144 } as const
 export type WorkshopRecordSource = 'inspection' | 'direct_request'
-export type WorkshopRecordDraft = {
-  source: WorkshopRecordSource
-  inspection: { id: string; version: number } | null
-  findings: string | null
-  suspectedComponents: string | null
-  mechanicIds: string[]
-  items: string[]
-  photos: string[]
-}
-
 function workshopRecord(value: unknown) {
   const row = record(value)
   if (row.source !== 'inspection' && row.source !== 'direct_request' && row.source !== 'legacy') return invalid()
@@ -196,7 +171,6 @@ function workState(value: unknown) {
   return { jobId: uuid(row.job_id), version: version(row.version), state: row.work_state as WorkState,
     note: nullableText(row.note), updatedAt: nullableDate(row.updated_at), updatedBy: nullableText(row.updated_by) }
 }
-export type JobWorkState = ReturnType<typeof workState>
 
 export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSignal) => Promise<unknown>) {
   return {
@@ -210,7 +184,7 @@ export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSi
       if (uuid(row.pkb_id) !== pkbId || uuid(row.job_id) !== job.id || version(row.version) !== job.version + 1 ||
         row.work_state !== state) return invalid()
     },
-    unified: __DJM_WORKSHOP_RECORD_API_ENABLED__ ? {
+    unified: {
       async read(pkbId: string, recordOffset: number, jobOffset: number, signal: AbortSignal) {
         const row = record(await rpc('djm_list_workshop_records', {
           p_pkb_id: pkbId, p_offset: recordOffset, p_job_offset: jobOffset,
@@ -222,17 +196,6 @@ export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSi
           linkedJobIds: rows(row.linked_job_ids, uuid, jobPageSize),
         }
       },
-      async save(pkbId: string, key: string, draft: WorkshopRecordDraft, signal: AbortSignal) {
-        const row = record(await rpc('djm_save_workshop_record', {
-          p_pkb_id: pkbId, p_request_key: key, p_source: draft.source,
-          p_inspection_id: draft.inspection?.id ?? null, p_inspection_version: draft.inspection?.version ?? null,
-          p_findings: draft.findings, p_suspected_components: draft.suspectedComponents,
-          p_mechanic_ids: draft.mechanicIds, p_items: draft.items, p_photos: draft.photos,
-        }, signal))
-        const ids = rows(row.job_ids, uuid, workshopRecordLimits.items)
-        if (uuid(row.pkb_id) !== pkbId || ids.length !== draft.items.length || new Set(ids).size !== ids.length) return invalid()
-        return uuid(row.record_id)
-      },
       async photo(pkbId: string, photoId: string, signal: AbortSignal) {
         const row = record(await rpc('djm_get_workshop_photo', { p_pkb_id: pkbId, p_photo_id: photoId }, signal))
         const jpeg = text(row.jpeg)
@@ -241,10 +204,10 @@ export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSi
           !/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(jpeg) || jpeg.length % 4 !== 0) return invalid()
         return `data:image/jpeg;base64,${jpeg}`
       },
-    } : undefined,
-    overnight: __DJM_VEHICLE_OVERNIGHT_API_ENABLED__ ? {
+    },
+    overnight: {
       async read(pkbId: string, signal: AbortSignal) {
-        const readRpc = __DJM_VEHICLE_CUSTODY_FLOW_ENABLED__ ? 'djm_get_vehicle_overnight_custody' : 'djm_get_vehicle_overnight'
+        const readRpc = 'djm_get_vehicle_overnight_custody'
         const row = record(await rpc(readRpc, { p_pkb_id: pkbId }, signal))
         const status = overnightStatus(row.status)
         const planVersion = row.version === 0 ? 0 : version(row.version)
@@ -255,7 +218,7 @@ export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSi
         const details = row.details == null ? null : custodyDetails(row.details)
         if (uuid(row.pkb_id) !== pkbId || (planVersion === 0 && status !== 'undecided') ||
           (letter && (status !== 'overnight' || reconfirm || custodyVersion === 0)) ||
-          (__DJM_VEHICLE_CUSTODY_FLOW_ENABLED__ && (custody?.version ?? 0) !== custodyVersion)) return invalid()
+          ((custody?.version ?? 0) !== custodyVersion)) return invalid()
         return { status, version: planVersion, custodyVersion, reconfirm, custody, details,
           letter: letter && { actualAt: date(letter.actual_at), staff: text(letter.staff),
             conditionNote: nullableText(letter.condition_note), notes: nullableText(letter.notes ?? null),
@@ -264,16 +227,7 @@ export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSi
             items: letter.items == null ? null : listCustodyItems(letter.items),
             otherItems: nullableText(letter.other_items ?? null) } }
       },
-      async save(pkbId: string, key: string, plan: { version: number; custodyVersion: number },
-        status: OvernightStatus, signal: AbortSignal) {
-        const row = record(await rpc('djm_save_vehicle_overnight', {
-          p_pkb_id: pkbId, p_request_key: key, p_expected_version: plan.version,
-          p_expected_custody_version: plan.custodyVersion, p_status: status,
-        }, signal))
-        if (uuid(row.pkb_id) !== pkbId || overnightStatus(row.status) !== status ||
-          version(row.version) !== plan.version + 1) return invalid()
-      },
-      saveCustodyPlan: __DJM_VEHICLE_CUSTODY_FLOW_ENABLED__ ? async (
+      saveCustodyPlan: async (
         pkbId: string, key: string, plan: { version: number; custodyVersion: number },
         draft: OvernightCustodyDraft, signal: AbortSignal,
       ) => {
@@ -286,8 +240,8 @@ export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSi
         if (uuid(row.pkb_id) !== pkbId || overnightStatus(row.status) !== draft.status ||
           version(row.version) !== plan.version + 1 ||
           row.custody_version !== plan.custodyVersion + (draft.actualAt ? 1 : 0)) return invalid()
-      } : null,
-    } : null,
+      },
+    },
     async context(pkbId: string, custodyOffset: number, signal: AbortSignal) {
       const row = record(await rpc('djm_get_workshop_context', { p_pkb_id: pkbId, p_custody_offset: custodyOffset }, signal))
       if (uuid(row.pkb_id) !== pkbId) return invalid()
@@ -301,39 +255,18 @@ export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSi
       }
     },
     async saveTask(pkbId: string, key: string, command: WorkshopCommand, signal: AbortSignal) {
-      const target = 'target' in command ? command.target : null
+      const { target } = command
       const row = record(await rpc('djm_save_workshop_task', {
-        p_pkb_id: pkbId, p_request_key: key, p_action: command.action, p_task_id: target?.id ?? null,
-        p_expected_version: target?.version ?? null,
+        p_pkb_id: pkbId, p_request_key: key, p_action: command.action, p_task_id: target.id,
+        p_expected_version: target.version,
         p_mechanic_ids: 'mechanicIds' in command ? command.mechanicIds : null,
         p_text: 'text' in command ? command.text : null,
       }, signal))
       const id = uuid(row.task_id)
       const savedVersion = version(row.version)
-      if (uuid(row.pkb_id) !== pkbId || (target && id !== target.id) ||
-        savedVersion !== (target?.version ?? 0) + 1) return invalid()
-      if (command.action === 'record_inspection') uuid(row.diagnosis_id)
+      if (uuid(row.pkb_id) !== pkbId || id !== target.id ||
+        savedVersion !== target.version + 1) return invalid()
       return { id, version: savedVersion }
-    },
-    async saveCustody(pkbId: string, key: string, expectedVersion: number, draft: CustodyDraft, signal: AbortSignal) {
-      const row = record(await rpc('djm_record_vehicle_custody', {
-        p_pkb_id: pkbId, p_request_key: key, p_expected_version: expectedVersion, p_status: draft.status,
-        p_actual_at: draft.actualAt, p_reason: draft.reason, p_expected_at: draft.expectedAt,
-      }, signal))
-      if (uuid(row.pkb_id) !== pkbId || custodyState(row.status) !== draft.status ||
-        version(row.version) !== expectedVersion + 1) return invalid()
-    },
-    async inspections(pkbId: string, offset: number, signal: AbortSignal) {
-      const row = record(await rpc('djm_get_service_job', {
-        p_pkb_id: pkbId, p_job_id: null, p_offset: offset, p_limit: jobPageSize,
-      }, signal))
-      if (uuid(row.pkb_id) !== pkbId) return invalid()
-      return { items: rows(row.inspections, inspection, jobPageSize), hasMore: bool(row.has_more) }
-    },
-    async list(pkbId: string, offset: number, signal: AbortSignal) {
-      const row = record(await rpc('djm_list_service_jobs', { p_pkb_id: pkbId, p_offset: offset, p_limit: jobPageSize }, signal))
-      if (uuid(row.pkb_id) !== pkbId) return invalid()
-      return { items: rows(row.items, job, jobPageSize), canWrite: bool(row.can_write), hasMore: bool(row.has_more) }
     },
     async history(pkbId: string, jobId: string, offset: number, signal: AbortSignal) {
       const row = record(await rpc('djm_get_service_job', {
@@ -343,25 +276,25 @@ export function serviceJobsApi(rpc: (name: string, args: object, signal: AbortSi
       return { events: rows(row.events, event, jobPageSize), hasMore: bool(row.has_more) }
     },
     async save(pkbId: string, key: string, command: JobCommand, signal: AbortSignal) {
-      const current = 'job' in command ? command.job : null
+      const current = command.job
       const row = record(await rpc('djm_save_service_job', {
         p_pkb_id: pkbId, p_request_key: key, p_action: command.action,
-        p_job_id: current?.id ?? null, p_expected_version: current?.version ?? null,
-        p_description: 'description' in command ? command.description : null,
+        p_job_id: current.id, p_expected_version: current.version,
+        p_description: null,
         p_assignment_id: null,
         p_note: 'note' in command ? command.note : null,
       }, signal))
       if (uuid(row.pkb_id) !== pkbId) return invalid()
       const jobId = uuid(row.job_id)
-      const nextStatus = command.action === 'start' ? 'in_progress' : command.action === 'complete' ? 'completed' : current?.status ?? 'planned'
-      if ((current && jobId !== current.id) ||
-        status(row.status) !== nextStatus || version(row.version) !== (current?.version ?? 0) + 1) return invalid()
+      const nextStatus = command.action === 'start' ? 'in_progress' : command.action === 'complete' ? 'completed' : current.status
+      if (jobId !== current.id ||
+        status(row.status) !== nextStatus || version(row.version) !== current.version + 1) return invalid()
     },
   }
 }
 
-export type OvernightApi = NonNullable<ServiceJobsApi['overnight']>
+export type OvernightApi = ServiceJobsApi['overnight']
 
 export type ServiceJobsApi = ReturnType<typeof serviceJobsApi>
-export type WorkshopRecordApi = NonNullable<ServiceJobsApi['unified']>
+export type WorkshopRecordApi = ServiceJobsApi['unified']
 export type WorkshopContext = Awaited<ReturnType<ServiceJobsApi['context']>>

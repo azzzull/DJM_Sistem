@@ -6,11 +6,6 @@ import { candidatesAreClear, identityFields } from '../pkb/vehicleRegistration'
 import type { CandidatePage, FindVehicleCandidates, IdentityField, VehicleCandidate, VehicleDraft } from '../pkb/vehicleRegistration'
 import { parseConfiguration } from '../vehicle-catalog/configurationApi'
 import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
-import { registeredConfigurationEnabled } from '../vehicle-catalog/registeredConfiguration'
-
-declare const __DJM_VEHICLE_REGISTRY_API_ENABLED__: boolean
-
-export function vehicleRegistryEnabled() { return __DJM_VEHICLE_REGISTRY_API_ENABLED__ }
 
 export const vehiclePageSize = 20
 export const vehicleMaxOffset = Math.floor(2147483647 / vehiclePageSize) * vehiclePageSize
@@ -173,7 +168,7 @@ function registryApi(token: string) {
         p_plate: draft.plate.trim() || null, p_chassis: draft.chassis.trim() || null, p_engine: draft.engine.trim() || null,
         p_year: draft.year.trim() ? Number(draft.year) : null, p_color: draft.color.trim() || null,
         p_identity_confirmed: identityConfirmed,
-          ...(registeredConfigurationEnabled ? { p_configuration_id: draft.configurationId ?? null } : {}),
+          p_configuration_id: draft.configurationId ?? null,
       }, signal))
       if (response.status === 'registered' && response.customer_id === customerId) {
         return { status: 'registered', vehicleId: id(response.vehicle_id), customerId }
@@ -201,7 +196,7 @@ function registryApi(token: string) {
         color: optional(response.color), chassis: optional(response.chassis_number),
         brandId: response.brand_id == null ? null : id(response.brand_id),
         modelId: response.model_id == null ? null : id(response.model_id),
-          configuration: registeredConfigurationEnabled && response.configuration !== null ? parseConfiguration(response.configuration) : null,
+          configuration: (response.configuration !== null) ? parseConfiguration(response.configuration) : null,
         version: optionalInteger(response.row_version ?? null),
         chassisVerified: bool(response.chassis_verified), engine: optional(response.engine_number),
         ownerSince: optional(response.owner_since), lastOdometer: optionalInteger(response.last_odometer_km),
@@ -211,7 +206,7 @@ function registryApi(token: string) {
       return mutate('djm_update_vehicle_details', vehicle, {
         p_brand_id: draft.brandId, p_model_id: draft.modelId || null,
         p_year: draft.year.trim() ? Number(draft.year.trim()) : null, p_color: draft.color.trim() || null,
-          ...(registeredConfigurationEnabled ? { p_configuration_id: draft.configurationId ?? null } : {}),
+          p_configuration_id: draft.configurationId ?? null,
       }, true, signal)
     },
     updateIdentity(vehicle: VehicleDetail, draft: VehicleIdentityChange, signal: AbortSignal) {
@@ -230,5 +225,5 @@ function registryApi(token: string) {
 export function useVehicleRegistry() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => token && vehicleRegistryEnabled() ? registryApi(token) : null, [token])
+  return useMemo(() => token ? registryApi(token) : null, [token])
 }

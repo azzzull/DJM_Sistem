@@ -15,8 +15,8 @@ import { saveFailure } from './workshopSaveFailure'
 
 type Plan = Awaited<ReturnType<OvernightApi['read']>>
 
-function OvernightChoices({ value, choose, disabled, hint, guided }: {
-  value: OvernightStatus; choose?: (status: OvernightStatus) => void; disabled: boolean; hint?: string; guided?: boolean
+function OvernightChoices({ value, choose, disabled, hint }: {
+  value: OvernightStatus; choose: (status: OvernightStatus) => void; disabled: boolean; hint?: string
 }) {
   const group = useId()
   const hintId = `${group}-hint`
@@ -25,16 +25,12 @@ function OvernightChoices({ value, choose, disabled, hint, guided }: {
     {hint && <p id={hintId} className="field-hint">{hint}</p>}
     {(Object.keys(overnightOptions) as OvernightStatus[]).map((status) =>
       <label key={status} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm has-disabled:cursor-not-allowed">
-        <input type="radio" name={group} checked={value === status} onChange={() => choose?.(status)}
-          onClick={() => { if (guided && value === status) choose?.(status) }}
+        <input type="radio" name={group} checked={value === status} onChange={() => choose(status)}
+          onClick={() => { if (value === status) choose(status) }}
           className="accent-action enabled:cursor-pointer disabled:cursor-not-allowed" />
-        {guided && status === 'take_home' ? 'Kendaraan dibawa pulang / diambil pelanggan' : overnightOptions[status]}
+        {status === 'take_home' ? 'Kendaraan dibawa pulang / diambil pelanggan' : overnightOptions[status]}
       </label>)}
   </fieldset>
-}
-
-export function OvernightPlanUnavailable() {
-  return <OvernightChoices value="undecided" disabled hint="Penyimpanan rencana menginap belum tersedia." />
 }
 
 function OvernightLetterActions({ api, pkb, getCustomer, refresh }: {
@@ -96,45 +92,7 @@ function OvernightLetterActions({ api, pkb, getCustomer, refresh }: {
   </div>
 }
 
-function OvernightEditor({ plan, api, pkb, getCustomer, retry }: {
-  plan: Plan; api: OvernightApi; pkb: PkbDetail; getCustomer?: ContextualApi['getCustomer']; retry: () => void
-}) {
-  const [status, setStatus] = useState(plan.status)
-  const [failure, setFailure] = useState<ReturnType<typeof saveFailure> | null>(null)
-  const key = useRef<string | null>(null)
-  const { pending, execute } = useCommand()
-  const hasChanges = status !== plan.status || plan.reconfirm
-  const locked = pending || !!(failure && failure.next !== 'edit')
-
-  function save() {
-    key.current ??= crypto.randomUUID()
-    const requestKey = key.current
-    setFailure(null)
-    void execute((signal) => api.save(pkb.id, requestKey, plan, status, signal), retry,
-      (error) => setFailure(saveFailure(error)))
-  }
-
-  return <div className="grid min-w-0 gap-2">
-    <form method="post" aria-busy={pending} className="grid min-w-0 gap-2" onSubmit={(event) => {
-      event.preventDefault()
-      if (hasChanges && !pending && failure?.next !== 'close' && failure?.next !== 'refresh') save()
-    }}>
-      <OvernightChoices value={status} choose={(next) => { setStatus(next); setFailure(null); key.current = null }}
-        disabled={locked} hint={plan.reconfirm ? 'Konfirmasi ulang rencana untuk titipan berikutnya.' : undefined} />
-      {failure && <p role="alert" className="field-error">{failure.message}</p>}
-      {(hasChanges || failure) && <div>
-        {failure?.next === 'refresh' ? <Button variant="ghost" onClick={retry}>Muat ulang</Button> :
-          <Button type="submit" variant="ghost" disabled={pending || failure?.next === 'close'}>
-            {pending ? 'Menyimpan…' : failure?.next === 'retry' ? 'Coba lagi' : 'Simpan Rencana Menginap'}
-          </Button>}
-      </div>}
-    </form>
-    {plan.letter && !hasChanges && getCustomer && pkb.customerId &&
-      <OvernightLetterActions api={api} pkb={pkb} getCustomer={getCustomer} refresh={retry} />}
-  </div>
-}
-
-function GuidedOvernightEditor({ plan, api, pkb, getCustomer, retry, refreshCustody, save }: {
+function OvernightEditor({ plan, api, pkb, getCustomer, retry, refreshCustody, save }: {
   plan: Plan; api: OvernightApi; pkb: PkbDetail; getCustomer?: ContextualApi['getCustomer']
   retry: () => void; refreshCustody: () => void; save: SaveOvernightCustody
 }) {
@@ -169,7 +127,7 @@ function GuidedOvernightEditor({ plan, api, pkb, getCustomer, retry, refreshCust
     } else if (status !== plan.status) submitDirect(status)
   }
   return <div className="grid min-w-0 gap-2">
-    <OvernightChoices value={plan.status} choose={choose} disabled={pending || !!failure} guided
+    <OvernightChoices value={plan.status} choose={choose} disabled={pending || !!failure}
       hint={plan.reconfirm ? 'Konfirmasi ulang rencana untuk titipan berikutnya.' : undefined} />
     {pending && <p role="status" className="field-hint">Menyimpan rencana menginap…</p>}
     {failure && <p role="alert" className="field-error">{failure.message}</p>}
@@ -190,9 +148,8 @@ export function OvernightPlan({ api, pkb, getCustomer, custodyVersion, refreshCu
   const { result, retry } = useRead(read, 0, custodyVersion)
   if (result.status === 'ready') {
     const key = `${result.data.version}:${result.data.custodyVersion}`
-    return api.saveCustodyPlan ? <GuidedOvernightEditor key={key} plan={result.data} api={api} pkb={pkb}
-      getCustomer={getCustomer} retry={retry} refreshCustody={refreshCustody} save={api.saveCustodyPlan} /> :
-      <OvernightEditor key={key} plan={result.data} api={api} pkb={pkb} getCustomer={getCustomer} retry={retry} />
+    return <OvernightEditor key={key} plan={result.data} api={api} pkb={pkb} getCustomer={getCustomer}
+      retry={retry} refreshCustody={refreshCustody} save={api.saveCustodyPlan} />
   }
   if (result.status === 'error') return <ErrorState title="Rencana menginap gagal dimuat"
     description={result.description} onRetry={retry} />

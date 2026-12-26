@@ -3,9 +3,6 @@ import type { NonStockItem } from '../src/features/pkb/pkbEstimationApi'
 import { pickDate } from './date-picker'
 import { accounts, login, logout, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_PKB_STOCK_ISSUE !== 'true' || process.env.DJM_E2E_PHASE_A !== 'true'
-  || process.env.VITE_DJM_PROCUREMENT_SIMPLE_API !== 'true', 'Aktifkan fixture Phase A dan alur pengadaan sederhana (054).')
-
 const id = (number: number) => '05400000-0000-4000-a000-' + String(number).padStart(12, '0')
 const pkbId = id(10)
 const jobId = id(11)

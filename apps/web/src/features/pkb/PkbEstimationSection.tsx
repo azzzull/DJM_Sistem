@@ -2,18 +2,14 @@ import { useCallback, useState } from 'react'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { Button, ButtonLink, StatusBadge } from '../../shared/ui/primitives'
 import { useCurrentStaff } from '../auth/AuthProvider'
-import { workshopPartsEnabled } from '../inventory-master/workshopParts'
-import { phaseAEnabled, procurementForPart } from '../procurement/procurementPrefill'
+import { procurementForPart } from '../procurement/procurementPrefill'
 import { stockAmount, stockMillis } from '../inventory-stock/StockQuantityInput'
 import { DecisionForm, estimateMoney, nonStockActions, NonStockForm, PkbStockForm, quantityText, QuoteForm } from './PkbEstimationForms'
 import type { StockSelection } from './PkbEstimationForms'
-import { approvalChannels, pkbCompletionEnabled, priceSourceLabels, usePkbEstimation } from './pkbEstimationApi'
+import { approvalChannels, priceSourceLabels, usePkbEstimation } from './pkbEstimationApi'
 import type { EstimateJob, NonStockAction, NonStockItem, Quote, QuotedLine } from './pkbEstimationApi'
 import type { PkbDetail } from './pkbApi'
-import { ownerInboxEnabled } from '../approvals/approvalsConfig'
 import { useRead } from './useRead'
-import { finalBillEnabled, quoteOwnerReviewEnabled } from './quoteReviewConfig'
-import { procurementSimpleEnabled } from '../procurement/simpleConfig'
 
 type NonStockSelection = { action: 'non-stock'; job: EstimateJob; operation: NonStockAction; item?: NonStockItem }
 export type EstimateSelection = { action: 'quote'; job: EstimateJob } | { action: 'decision' } |
@@ -26,7 +22,7 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
   const reader = useCallback((signal: AbortSignal) => api!.load(pkb.id, signal), [api, pkb.id])
   const { result, retry } = useRead(api ? reader : null, 0, revision)
   const reviewReader = useCallback((signal: AbortSignal) => api!.loadReview(pkb.id, signal), [api, pkb.id])
-  const { result: reviewResult, retry: retryReview } = useRead(api && quoteOwnerReviewEnabled ? reviewReader : null, 0, revision)
+  const { result: reviewResult, retry: retryReview } = useRead(api ? reviewReader : null, 0, revision)
   const review = reviewResult.status === 'ready' ? reviewResult.data : null
   const [selected, setSelected] = useState<EstimateSelection | null>(null)
   const [notice, setNotice] = useState('')
@@ -44,7 +40,7 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
   // 048: rekomendasi "lain kali" milik kendaraan PKB ini (termasuk dari PKB sebelumnya).
   const vehicleId = context?.vehicle_id ?? null
   const deferredReader = useCallback((signal: AbortSignal) => api!.listDeferred(vehicleId!, false, signal), [api, vehicleId])
-  const { result: deferredResult, retry: retryDeferred } = useRead(api && finalBillEnabled && vehicleId ? deferredReader : null, 0, revision)
+  const { result: deferredResult, retry: retryDeferred } = useRead(api && vehicleId ? deferredReader : null, 0, revision)
   const deferred = deferredResult.status === 'ready' ? deferredResult.data : []
   // Keputusan pelanggan baru boleh dicatat setelah Owner menyetujui (bila ACC Owner aktif dan diwajibkan).
   const awaitingOwner = Boolean(review?.required) && (review!.unsubmitted.length > 0 || review!.reviews[0]?.status !== 'approved')
@@ -75,16 +71,18 @@ export function EstimateDialogs({ flow, pkb }: { flow: EstimationFlow; pkb: PkbD
 }
 
 /** Isi kartu pekerjaan: barang non-stok, penawaran terbaru, serta riwayat versi dan barang keluar. */
-export function EstimateJobDetails({ job, flow, pkbNumber, actionsOnly }: { job: EstimateJob; flow: EstimationFlow; pkbNumber: string; actionsOnly?: boolean }) {
+export function EstimateJobDetails({ job, flow, pkbNumber, actionsOnly, locked }: {
+  job: EstimateJob; flow: EstimationFlow; pkbNumber: string; actionsOnly?: boolean; locked?: boolean
+}) {
   const { context, owner, open } = flow
   const latest = job.quotes[0]
   const editable = Boolean(context?.can_write) && job.status !== 'completed'
   return <>
     {job.legacy_quote && <p className="field-hint">Pekerjaan memakai penawaran lama.</p>}
-    {phaseAEnabled && job.non_stock_items && !job.legacy_quote && job.non_stock_items.length > 0 &&
+    {job.non_stock_items && !job.legacy_quote && job.non_stock_items.length > 0 &&
       <NonStockItems job={job} items={job.non_stock_items} editable={editable} owner={owner}
         onAction={(operation, item) => open({ action: 'non-stock', job, operation, item })} />}
-    {latest && <QuoteDetails quote={latest} pkbNumber={pkbNumber} completed={pkbCompletionEnabled && job.status === 'completed'}
+    {latest && <QuoteDetails quote={latest} pkbNumber={pkbNumber} completed={job.status === 'completed'}
       decide={editable && !flow.awaitingOwner && latest.status === 'sent' ? () => open({ action: 'decision' }) : undefined}
       issue={editable && job.work_approved ? (line) => open({ action: 'issue', job, line }) : undefined} actionsOnly={actionsOnly} />}
     {!actionsOnly && job.quotes.length > 1 && <details className="grid min-w-0 gap-2">
@@ -105,7 +103,7 @@ export function EstimateJobDetails({ job, flow, pkbNumber, actionsOnly }: { job:
               {returned.actor && ' · ' + returned.actor} · {returned.note}
             </li>)}
           </ul>}
-          {stockMillis(issue.returnable) > 0n && <Button variant="light" className="justify-self-start"
+          {!locked && stockMillis(issue.returnable) > 0n && <Button variant="light" className="justify-self-start"
             onClick={() => open({ action: 'return', job, issue })}>Catat Retur</Button>}
         </li>)}
       </ul>
@@ -128,10 +126,9 @@ function NonStockItems({ job, items, editable, owner, onAction }: {
         const actions: NonStockAction[] = []
         if (editable && owner && item.state === 'proposed') actions.push('authorize')
         const ordered = Boolean(item.ordered_at)
-        if (editable && owner && item.state === 'authorized' && !procurementSimpleEnabled) actions.push('adjust_budget')
-        if (ownerInboxEnabled && editable && owner && item.state === 'authorized') actions.push('adjust_price')
-        if (ownerInboxEnabled && editable && owner && (item.state === 'purchased' || item.state === 'installed')) actions.push('adjust_cost')
-        if (procurementSimpleEnabled && editable && approved && item.state === 'authorized' && item.sourcing === 'order' && !ordered) actions.push('order')
+        if (editable && owner && item.state === 'authorized') actions.push('adjust_price')
+        if (editable && owner && (item.state === 'purchased' || item.state === 'installed')) actions.push('adjust_cost')
+        if (editable && approved && item.state === 'authorized' && item.sourcing === 'order' && !ordered) actions.push('order')
         if (editable && approved && item.state === 'authorized') actions.push('buy')
         if (editable && approved && item.state === 'purchased' && job.status === 'in_progress') actions.push('install')
         if (job.status !== 'completed' && (item.state === 'proposed' || item.state === 'authorized')) actions.push('cancel')
@@ -141,12 +138,12 @@ function NonStockItems({ job, items, editable, owner, onAction }: {
           <p className="field-hint">{item.state === 'authorized' && ordered ? 'Dipesan · menunggu barang datang' : nonStockStates[item.state]}
             {item.state === 'authorized' && !approved && (line ? ' · Menunggu ACC pelanggan' : job.quotes[0]
               ? ` · Belum masuk penawaran v${job.quotes[0].version}, pilih Revisi Penawaran PKB` : ' · Otomatis masuk saat penawaran disusun')}
-            {procurementSimpleEnabled && item.sourcing && ` · ${item.sourcing === 'order' ? 'Pesan / inden' : 'Beli langsung'}`}
+            {item.sourcing && ` · ${item.sourcing === 'order' ? 'Pesan / inden' : 'Beli langsung'}`}
             {item.eta && item.state === 'authorized' && ` · perkiraan datang ${item.eta.split('-').reverse().join('/')}`}</p>
           {item.proposed_cost != null && item.state === 'proposed' && <p className="field-hint">Harga beli {estimateMoney(item.proposed_cost)} / {item.unit}</p>}
           {item.state === 'proposed' && item.proposed_price != null && <p className="field-hint">Usulan harga {estimateMoney(item.proposed_price)} / {item.unit} · menunggu Owner</p>}
           {item.selling_price !== null && <p className="field-hint">Harga jual {estimateMoney(item.selling_price)} / {item.unit}
-            {item.budget !== null && !procurementSimpleEnabled && ` · Batas anggaran ${estimateMoney(item.budget)}`}</p>}
+            </p>}
           {item.unit_cost !== null && <p className="field-hint wrap-anywhere">{[item.seller, item.purchase_date, item.purchase_reference,
             `Harga beli ${estimateMoney(item.unit_cost)} / ${item.unit}`].filter(Boolean).join(' · ')}</p>}
           {item.refund !== null && <p className="field-hint">Dana dikembalikan {estimateMoney(item.refund)}</p>}
@@ -159,7 +156,7 @@ function NonStockItems({ job, items, editable, owner, onAction }: {
           </details>}
           {actions.length > 0 && <div className="flex min-w-0 flex-wrap gap-2">{actions.map((action) =>
             <Button key={action} variant="light" onClick={() => onAction(action, item)}>
-              {action === 'buy' && procurementSimpleEnabled ? (ordered ? 'Barang Datang' : 'Catat Pembelian') : nonStockActions[action]}</Button>)}</div>}
+              {action === 'buy' ? (ordered ? 'Barang Datang' : 'Catat Pembelian') : nonStockActions[action]}</Button>)}</div>}
         </li>
       })}
     </ul>}
@@ -182,11 +179,11 @@ function QuoteDetails({ quote, decide, issue, pkbNumber, completed, actionsOnly 
         const name = [line.label, line.brand, line.part_number].filter(Boolean).join(' ')
         return <div key={line.id} className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="min-w-0 grow text-sm wrap-anywhere">{name}{line.stock && !completed && <span className="field-hint"> · Sisa {quantityText(line.stock.remaining, line.unit)} · Rak {line.stock.rack || '—'}</span>}</span>
-          {pkbCompletionEnabled ? available && <details>
+          {available && <details>
             <summary className="min-h-11 cursor-pointer py-2 text-sm">Pengeluaran sebelum selesai</summary>
             <Button variant="light" onClick={() => issue!(line)}>Keluarkan Sparepart</Button>
-          </details> : <Button variant="light" disabled={!available} onClick={() => issue!(line)}>Keluarkan Sparepart</Button>}
-          {workshopPartsEnabled && shortage > 0n && <ButtonLink variant="ghost"
+          </details>}
+          {(shortage > 0n) && <ButtonLink variant="ghost"
             to={procurementForPart(line.reference_id, stockAmount(shortage, false), pkbNumber ?? '', true)}>Pembelian Langsung</ButtonLink>}
         </div>
       })}
@@ -224,12 +221,11 @@ function QuoteDetails({ quote, decide, issue, pkbNumber, completed, actionsOnly 
               : 'Kecocokan kendaraan belum terverifikasi'}</p>}
           {line.stock && <p className="field-hint wrap-anywhere">Keluar bersih {quantityText(line.stock.issued, line.unit)}
             {!completed && ` · Sisa ${quantityText(line.stock.remaining, line.unit)} · Rak ${line.stock.rack || '—'}`}</p>}
-          {issue && approved && hasRemaining && (pkbCompletionEnabled ? available && <details>
+          {issue && approved && hasRemaining && (available && <details>
             <summary className="min-h-11 cursor-pointer py-2 text-sm">Pengeluaran sebelum selesai</summary>
             <Button variant="light" onClick={() => issue(line)}>Keluarkan Sparepart</Button>
-          </details> : <Button variant="light" className="justify-self-start" disabled={!available}
-            onClick={() => issue(line)}>Keluarkan Sparepart</Button>)}
-          {workshopPartsEnabled && issue && approved && shortage > 0n && <ButtonLink
+          </details>)}
+          {issue && approved && shortage > 0n && <ButtonLink
             variant="ghost" className="justify-self-start" to={procurementForPart(line.reference_id, stockAmount(shortage, false), pkbNumber, true)}>
             Pembelian Langsung
           </ButtonLink>}

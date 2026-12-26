@@ -10,8 +10,7 @@ import { Button, ButtonLink, Card, StatusBadge } from '../../shared/ui/primitive
 import { rackLabel, useInventory } from '../inventory-master/inventoryApi'
 import type { InventoryApi, Sparepart, StockCursor, StockDetail, StockMovement } from '../inventory-master/inventoryApi'
 import { InventoryDirectory, InventoryFields, InventoryRead } from '../inventory-master/InventoryUi'
-import { fitmentLabel, sparepartVariantEnabled, variantLabel } from '../inventory-master/sparepartVariant'
-import { workshopPartsEnabled } from '../inventory-master/workshopParts'
+import { fitmentLabel, variantLabel } from '../inventory-master/sparepartVariant'
 import { procurementForPart } from '../procurement/procurementPrefill'
 import { useRead } from '../pkb/useRead'
 import { opnameConfirmation, StockOpnameDialog } from './StockOpnameDialog'
@@ -38,7 +37,7 @@ function location({ rack, rackName }: Catalog) {
 }
 
 function compatibleModels({ models }: Catalog) {
-  return models.map((model) => sparepartVariantEnabled ? fitmentLabel(model) : `${model.brand} ${model.name}`)
+  return models.map((model) => fitmentLabel(model))
 }
 
 function availability(available: number) {
@@ -84,14 +83,14 @@ function StockDirectory({ path, items: allItems }: { path: string; items: StockI
     { key: 'item', label: 'Sparepart / SKU', rowHeader: true, width: '27%', render: (item) => <>
       <Link className="management-row-link whitespace-normal wrap-anywhere" to={`${path}/${item.id}`}>{sparepartTitle(item)}</Link>
       <div className="subheading text-sm wrap-anywhere">{item.sku}</div>
-      {sparepartVariantEnabled && <div className="subheading text-xs wrap-anywhere">{variantLabel(item)}</div>}
+      <div className="subheading text-xs wrap-anywhere">{variantLabel(item)}</div>
     </> },
     { key: 'physical', label: 'Stok fisik', width: '13%', render: (item) => <span className="wrap-anywhere">{listQuantity(item)}</span> },
     { key: 'available', label: 'Stok tersedia', width: '17%', render: (item) => <div className="grid justify-items-start gap-1 wrap-anywhere">
       <span>{listQuantity(item)}</span><AvailabilityBadge available={item.catalog.available} />
     </div> },
     { key: 'rack', label: 'Rak utama', width: '17%', render: ({ catalog }) => <span className="wrap-anywhere">{location(catalog) ?? '—'}</span> },
-    { key: 'models', label: sparepartVariantEnabled ? 'Kompatibilitas' : 'Kendaraan kompatibel',
+    { key: 'models', label: 'Kompatibilitas',
       render: ({ catalog }) => <span className="wrap-anywhere">{compatibleModels(catalog).join(', ') || '—'}</span> },
   ]
 
@@ -111,7 +110,7 @@ function StockDirectory({ path, items: allItems }: { path: string; items: StockI
       item.catalog.rackName, ...compatibleModels(item.catalog)]}
     cardSummary={(item) => <>
       <span>{item.sku}</span><AvailabilityBadge available={item.catalog.available} />
-      {sparepartVariantEnabled && <span className="basis-full">{variantLabel(item)}</span>}
+      <span className="basis-full">{variantLabel(item)}</span>
       <span className="basis-full">Fisik {listQuantity(item)} · Tersedia {listQuantity(item)}</span>
       <span className="basis-full">Rak {location(item.catalog) ?? '—'}</span>
       <span className="basis-full">{compatibleModels(item.catalog).join(', ') || 'Kompatibilitas belum dicatat'}</span>
@@ -198,12 +197,12 @@ function StockDetailPage({ path, id }: { path: string; id: string }) {
             ['Stok fisik', balance], ['Stok tersedia', balance],
             ['Rak utama', location(catalog)], ['Ketersediaan', <AvailabilityBadge available={catalog.available} />],
             ['Kategori', current.category],
-            ...(sparepartVariantEnabled ? [['Varian sparepart', variantLabel(current)]] as [string, string][] : []),
-            [sparepartVariantEnabled ? 'Kompatibilitas' : 'Kendaraan kompatibel', compatibleModels(catalog).join(', ') || null],
+            ...([['Varian sparepart', variantLabel(current)]] as [string, string][]),
+            ['Kompatibilitas', compatibleModels(catalog).join(', ') || null],
           ]} />
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Link className="inline-flex min-h-11 items-center text-action underline" to={master}>Lihat Master Sparepart</Link>
-            {workshopPartsEnabled && catalog.available <= 0 && <ButtonLink variant="ghost" to={procurementForPart(id, '1')}>
+            {(catalog.available <= 0) && <ButtonLink variant="ghost" to={procurementForPart(id, '1')}>
               Ajukan pembelian SKU ini
             </ButtonLink>}
           </div>

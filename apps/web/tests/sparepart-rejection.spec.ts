@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
-test.skip(process.env.DJM_E2E_SPAREPART_REJECT !== 'true', 'Kandidat penolakan 031 perlu diaktifkan.')
-
 const id = '03100000-0000-4000-a000-000000000001'
 const path = `/lainnya/master-data/sparepart/${id}`
 const pending = {
@@ -70,10 +68,10 @@ test('persetujuan memakai form dan Simpan yang sama, dengan harga wajib dan stok
         unit_cost_input: null, selling_price_input: null, legacy_price_input: null, physical_stock: '0', stock_revision: '0',
         unit_lock_reason: null, opening_stock_eligible: true,
       } }
-      expect(rpc).toBe('djm_save_sparepart_edit')
+      expect(rpc).toBe('djm_save_product_variant')
       expect(args).toMatchObject({
-        p_sparepart_id: id, p_edit_token: 'edit-token', p_selling_price: '350000', p_counted_stock: null,
-        p_stock_reason: null, p_opening_verified: false, p_reactivate_rejected: false,
+        p_sparepart_id: id, p_edit_token: 'edit-token', p_values: { p_selling_price: '350000', p_counted_stock: null,
+          p_stock_reason: null, p_opening_verified: false, p_reactivate_rejected: false },
       })
       active = true
       return { status: 200, json: { id, sku: pending.sku, opname_id: null, movement_id: null } }
@@ -82,7 +80,7 @@ test('persetujuan memakai form dan Simpan yang sama, dengan harga wajib dan stok
   await login(page, accounts.owner, path)
   await page.getByRole('button', { name: 'Edit Sparepart' }).click()
   const metadata = page.getByRole('dialog', { name: 'Edit Sparepart' })
-  await expect(metadata.getByLabel(/^Nama sparepart/)).toHaveValue(pending.name)
+  await expect(metadata.getByText(pending.name, { exact: true })).toBeVisible()
   await expect(metadata.getByLabel(/^Harga jual/)).toHaveCount(0)
   await metadata.getByRole('button', { name: 'Batal' }).click()
   await page.getByRole('button', { name: 'Setujui & Aktifkan', exact: true }).click()

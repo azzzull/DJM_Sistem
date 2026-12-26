@@ -13,7 +13,6 @@ import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { catalogWriteError, useVehicleCatalogManagement } from '../vehicle-catalog/catalogApi'
 import type { CatalogBrand, CatalogModel, CatalogRecord } from '../vehicle-catalog/catalogApi'
-import { vehicleConfigurationEnabled } from '../vehicle-catalog/configurationApi'
 import { VehicleConfigurationDialog } from '../vehicle-catalog/VehicleConfigurationDialog'
 
 type CatalogApi = NonNullable<ReturnType<typeof useVehicleCatalogManagement>['api']>
@@ -114,7 +113,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
     if (!canEdit || !record.active) return null
     const buttonClass = compact ? 'management-icon-action' : ''
     return <div className={compact ? 'flex' : 'flex flex-wrap gap-1'}>
-      <Button variant="text" className={`${buttonClass} ${target.kind === 'model' && !vehicleConfigurationEnabled ? 'management-row-trigger' : 'management-row-action'}`}
+      <Button variant="text" className={`${buttonClass} ${'management-row-action'}`}
         aria-label={`Edit ${record.name}`} onClick={() => openEditor({ ...target, action: 'update', record })}>
         {compact ? <Pencil size={16} aria-hidden="true" /> : 'Edit'}
       </Button>
@@ -145,7 +144,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
     { key: 'count', label: 'Jumlah model', width: '20%', render: (brand) => brand.modelCount.toLocaleString('id-ID') },
   ]
   if (canEdit) brandColumns.push({ key: 'actions', label: 'Aksi', width: '28%', render: (brand) => actions({ kind: 'brand' }, brand) })
-  const modelName = (model: CatalogModel) => vehicleConfigurationEnabled && selectedBrand
+  const modelName = (model: CatalogModel) => selectedBrand
     ? <Button variant="text" className="management-row-trigger min-w-0 justify-start text-start wrap-anywhere"
       aria-haspopup="dialog" aria-label={`Konfigurasi ${model.name}`}
       onClick={() => setConfiguration({ model, brand: selectedBrand })}>{model.name}</Button>

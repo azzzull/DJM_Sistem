@@ -9,6 +9,7 @@ import { PageBackLink } from '../../shared/ui/PageBackLink'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Button, ButtonLink, Card, FormField, StatusBadge } from '../../shared/ui/primitives'
 import { quantityText } from '../pkb/PkbEstimationForms'
+import { useAuth } from '../auth/AuthProvider'
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { formatPurchaseDate, materialPurchaseError, materialPurchasePath, purchaseStatusText, useMaterialPurchase } from './materialPurchaseApi'
@@ -17,12 +18,16 @@ import { decimalCents } from './materialPurchaseMath'
 
 const money = (value: string) => formatRupiahCents(decimalCents(value))
 
+type PurchaseAction = 'received' | 'cancelled' | 'voided'
+
 export default function MaterialPurchaseDetail({ id }: { id: string }) {
   const api = useMaterialPurchase()
+  const { state } = useAuth()
+  const owner = state.status === 'authenticated' && state.staff.role === 'owner'
   const location = useLocation()
   const [revision, setRevision] = useState(0)
   const [notice, setNotice] = useState(() => (location.state as { saved?: boolean } | null)?.saved ? 'Belanja tersimpan.' : '')
-  const [action, setAction] = useState<'received' | 'cancelled' | null>(null)
+  const [action, setAction] = useState<PurchaseAction | null>(null)
   const read = useCallback((signal: AbortSignal) => api.detail(id, signal), [api, id])
   const { result, retry } = useRead(read, 0, revision)
   const back = <PageBackLink to={materialPurchasePath}>Belanja Material</PageBackLink>
@@ -71,6 +76,9 @@ export default function MaterialPurchaseDetail({ id }: { id: string }) {
         <ButtonLink variant="ghost" to={`${materialPurchasePath}/${purchase.id}/ubah`}><Pencil size={16} aria-hidden="true" />Ubah</ButtonLink>
         <Button variant="light" onClick={() => { setNotice(''); setAction('cancelled') }}><XCircle size={16} aria-hidden="true" />Batalkan</Button>
       </div>}
+      {purchase.status === 'received' && owner && <div className="action-bar">
+        <Button variant="light" onClick={() => { setNotice(''); setAction('voided') }}><XCircle size={16} aria-hidden="true" />Batalkan Belanja</Button>
+      </div>}
     </div>
     {action && <StatusDialog api={api} purchase={purchase} action={action} onDismiss={() => setAction(null)} onSaved={(message) => {
       setAction(null)
@@ -81,7 +89,7 @@ export default function MaterialPurchaseDetail({ id }: { id: string }) {
 }
 
 function StatusDialog({ api, purchase, action, onDismiss, onSaved }: {
-  api: MaterialPurchaseApi; purchase: MaterialPurchase; action: 'received' | 'cancelled'; onDismiss: () => void; onSaved: (message: string) => void
+  api: MaterialPurchaseApi; purchase: MaterialPurchase; action: PurchaseAction; onDismiss: () => void; onSaved: (message: string) => void
 }) {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -94,13 +102,15 @@ function StatusDialog({ api, purchase, action, onDismiss, onSaved }: {
     if (request.current?.body !== body) request.current = { key: crypto.randomUUID(), body }
     const key = request.current.key
     setError('')
-    void command.execute((signal) => api.setStatus(key, purchase, action, receiving ? null : note.trim(), signal),
-      () => onSaved(receiving ? 'Barang diterima. Stok dan harga modal sudah diperbarui.' : 'Belanja dibatalkan.'),
+    void command.execute((signal) => action === 'voided' ? api.voidReceived(key, purchase, note.trim(), signal)
+      : api.setStatus(key, purchase, action, receiving ? null : note.trim(), signal),
+      () => onSaved(receiving ? 'Barang diterima. Stok dan harga modal sudah diperbarui.' : action === 'voided' ? 'Belanja dibatalkan. Stok dan harga modal sudah dikembalikan.' : 'Belanja dibatalkan.'),
       (failure) => setError(materialPurchaseError(failure)))
   }
   return <DialogShell open layout="popup" title={receiving ? 'Terima barang?' : 'Batalkan belanja?'}
     description={receiving ? `${purchase.lines.length} barang · ${money(purchase.total)}. Stok bertambah sesuai jumlah di nota.`
-      : 'Stok tidak berubah. Belanja yang dibatalkan tidak dihitung di laporan.'}
+      : action === 'voided' ? 'Stok barang di nota ini dikurangi dan harga modal dihitung ulang. Belanja yang dibatalkan tidak dihitung di laporan.'
+        : 'Stok tidak berubah. Belanja yang dibatalkan tidak dihitung di laporan.'}
     onDismiss={onDismiss} allowClose={() => !command.pending}
     footer={<>
       <Button variant="ghost" disabled={command.pending} onClick={onDismiss}>Kembali</Button>

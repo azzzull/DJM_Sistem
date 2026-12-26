@@ -2,9 +2,6 @@ import { useMemo } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { catalogRpc } from './catalogApi'
 
-declare const __DJM_VEHICLE_CONFIGURATION_API_ENABLED__: boolean
-export const vehicleConfigurationEnabled = __DJM_VEHICLE_CONFIGURATION_API_ENABLED__
-
 export const transmissions = {
   unknown: 'Belum diketahui', manual: 'Manual', automatic: 'Otomatis',
   cvt: 'CVT', dct: 'DCT', amt: 'AMT', other: 'Lainnya',
@@ -119,7 +116,7 @@ function createConfigurationApi(token: string) {
 export function useConfigurations() {
   const { state } = useAuth()
   const token = state.status === 'authenticated' ? state.session.access_token : ''
-  const api = useMemo(() => token && vehicleConfigurationEnabled ? createConfigurationApi(token) : null, [token])
+  const api = useMemo(() => token ? createConfigurationApi(token) : null, [token])
   return { api, owner: state.status === 'authenticated' && state.staff.role === 'owner' }
 }
 

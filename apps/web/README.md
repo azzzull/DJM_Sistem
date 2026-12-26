@@ -15,14 +15,14 @@ npm.cmd run dev
 3. Nonaktifkan pendaftaran publik di pengaturan Supabase Auth. Buat dan konfirmasi dua akun email/password dummy lewat Dashboard pada proyek uji, lalu minta pengelola DB mendaftarkan UUID kedua akun ke profil staf sesuai [panduan database](../../docs/database/IMPLEMENTATION_GUIDE.md). Tetapkan satu role `owner` dan satu role `admin`, keduanya aktif. Simpan kata sandi dummy di pengelola kata sandi atau saluran internal yang sesuai.
 4. Jalankan ulang Vite setelah mengubah `.env.local`. Build tanpa konfigurasi menampilkan status **Konfigurasi diperlukan**. Untuk produksi, masukkan konfigurasi publik saat build dan sajikan `dist/` melalui HTTPS dengan fallback `index.html` untuk rute aplikasi.
 
-Aktifkan `VITE_DJM_CUSTOMER_API=true` setelah verifikasi kandidat Customer Management pada proyek yang digunakan. Ikuti [urutan dan cek izin P2-01](../../docs/database/P2_01_CUSTOMER_MANAGEMENT.md).
+Aplikasi memakai seluruh RPC sampai migration terakhir di [`supabase/migrations`](../../supabase/migrations). Terapkan semuanya pada proyek uji sebelum menjalankan aplikasi.
 
 ## Uji manual dengan akun dummy
 
 1. Buka `/persetujuan` dalam sesi privat. Masuk sebagai Owner. Pastikan menu **Persetujuan** dan **Laporan** muncul dan URL tersebut tetap terbuka. Refresh, lalu pastikan halaman muncul setelah profil diverifikasi.
 2. Buka avatar **Akun**, pilih **Keluar**, lalu refresh dan buka lagi `/persetujuan`. Pastikan formulir login tampil. Masuk sebagai Admin dan pastikan **Akses terbatas** tampil di `/persetujuan` serta `/laporan`, sementara `/servis`, `/stok`, dan `/kasir` bisa dibuka.
 3. Coba kata sandi salah. Untuk penolakan profil, gunakan akun uji lain yang belum didaftarkan atau dinonaktifkan oleh pengelola DB. Pastikan **Akses ditolak** tampil sesudah login.
-4. Saat halaman operasional terbuka, aktifkan mode offline di DevTools. Pastikan verifikasi akses menampilkan error dan halaman operasional tertutup. Matikan mode offline, pilih **Coba lagi**, lalu pastikan halaman kembali terbuka. Untuk menguji refresh saat offline, gunakan `npm.cmd run build` dan `npm.cmd run preview`, lalu tunggu service worker aktif setelah kunjungan pertama.
+4. Saat halaman operasional terbuka, aktifkan mode offline di DevTools. Pastikan pemberitahuan offline tampil dan isian form yang sedang dibuka tetap ada. Matikan mode offline, lalu pastikan pemberitahuan hilang. Untuk menguji refresh saat offline, gunakan `npm.cmd run build` dan `npm.cmd run preview`, lalu tunggu service worker aktif setelah kunjungan pertama.
 
 ## Verifikasi otomatis
 

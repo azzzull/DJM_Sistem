@@ -1,7 +1,3 @@
-declare const __DJM_SPAREPART_PRODUCTS_API_ENABLED__: boolean
-/** Master Sparepart Barang → Varian dan nama lengkap di dokumen (migration 055). */
-export const sparepartProductsEnabled = __DJM_SPAREPART_PRODUCTS_API_ENABLED__
-
 export type SparepartProduct = {
   id: string; name: string; unit: string; category: string | null; version: number
   variantCount: number; unitLocked: boolean
@@ -23,5 +19,5 @@ export function sparepartDisplayName(item: Labelled) {
 
 /** Judul SKU di daftar/pemilih: nama lengkap bila 055 aktif, selain itu nama lama. */
 export function sparepartTitle(item: Labelled) {
-  return sparepartProductsEnabled ? sparepartDisplayName(item) : item.name
+  return sparepartDisplayName(item)
 }

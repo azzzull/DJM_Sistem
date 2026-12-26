@@ -11,10 +11,8 @@ import { Button, ButtonLink, Card, StatusBadge } from '../../shared/ui/primitive
 import { useCurrentStaff } from '../auth/AuthProvider'
 import { InventoryFields } from '../inventory-master/InventoryUi'
 import { useRead } from '../pkb/useRead'
-import { sparepartVariantEnabled } from '../inventory-master/sparepartVariant'
 import { procurementVariantText } from './ProcurementPartPicker'
 import { readProcurementPrefill } from './procurementPrefill'
-import { workshopPartsEnabled } from '../inventory-master/workshopParts'
 import { DecisionForm, PurchaseForm, ReceivingForm, RequestForm, showMoney, showQty } from './ProcurementForms'
 import { evidenceExtensions, procurementError, procurementStatuses, useProcurement } from './procurementApi'
 import type { Procurement, ProcurementApi, ProcurementStatus } from './procurementApi'
@@ -125,7 +123,7 @@ function Items({ item }: { item: Procurement }) {
     <ul className="grid min-w-0 gap-3" aria-label="Barang pengadaan" role="list">
       {item.items.map((line) => <li key={line.id} className="min-w-0 rounded-lg border border-line p-3 wrap-anywhere">
         <Link to={sparepartMasterPath + '/' + line.sparepart_id} className={detailLinkClass}>{line.name}</Link>
-        <p className="subheading mb-2">{sparepartVariantEnabled ? procurementVariantText(line) : line.sku}</p>
+        <p className="subheading mb-2">{procurementVariantText(line)}</p>
         <InventoryFields values={[
           ['Diajukan', showQty(line.requested, line.unit)],
           ...(item.purchase ? [
@@ -152,7 +150,7 @@ function ReceiptHistory({ item }: { item: Procurement }) {
           <ul className="my-2 grid gap-1" role="list">
             {receipt.items.map((row) => <li key={row.id}>
               <Link className={detailLinkClass} to={'/stok/' + row.sparepart_id}>{row.name}</Link>
-              {sparepartVariantEnabled && <div className="subheading">{procurementVariantText(row)}</div>}
+              <div className="subheading">{procurementVariantText(row)}</div>
               {' · ' + showQty(row.qty, row.unit) + ' · Rak ' + (row.rack ?? 'Belum ditetapkan')}
             </li>)}
           </ul>
@@ -200,7 +198,7 @@ function RequestDetail({ item, api, notice, onSaved }: { item: Procurement; api:
               ['Keputusan', version.decided_at && <>{version.decided_by} · {date(version.decided_at)}</>],
               ['Catatan keputusan', version.decision_note],
               ['Anggaran disetujui', version.budget !== null ? showMoney(version.budget) : null],
-              ['Sparepart', version.items.map((line) => [line.name, sparepartVariantEnabled && procurementVariantText(line),
+              ['Sparepart', version.items.map((line) => [line.name, procurementVariantText(line),
                 showQty(line.qty, line.unit)].filter(Boolean).join(' · ')).join(', ')],
             ]} />
           </li>)}
@@ -245,7 +243,7 @@ export default function ProcurementPage({ id, mode }: { id?: string; mode?: 'bar
   const ownerId = staff?.role === 'owner' ? staff.user_id : null
   if (id) return <DetailRoute api={api} id={id} mode={mode === 'baru' ? 'detail' : mode ?? 'detail'} ownerId={ownerId} />
   if (mode === 'baru') {
-    const prefill = workshopPartsEnabled ? readProcurementPrefill(search) : null
+    const prefill = readProcurementPrefill(search)
     return <>
       <DetailHeader title={prefill?.direct && prefill.pkb ? 'Pembelian Langsung' : 'Permintaan Pembelian'}
         backTo={procurementPath} backLabel="Kembali ke Pengadaan" />
@@ -254,4 +252,3 @@ export default function ProcurementPage({ id, mode }: { id?: string; mode?: 'bar
   }
   return <Directory api={api} />
 }
-

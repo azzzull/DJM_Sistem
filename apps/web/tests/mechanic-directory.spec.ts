@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test'
 import { accounts, login, stubSupabase } from './supabase-mock'
 
 test('Tambah Mekanik menempel di bawah pada mobile dan di tengah pada desktop', async ({ page, context }) => {
-  test.skip(process.env.VITE_DJM_MECHANIC_API !== 'true', 'Aktifkan API mekanik pada build pengujian.')
   await stubSupabase(context)
   await login(page, accounts.admin, '/lainnya/master-data/mekanik')
   const launch = page.getByRole('button', { name: 'Tambah Mekanik' })
@@ -23,8 +22,6 @@ test('Tambah Mekanik menempel di bawah pada mobile dan di tengah pada desktop', 
 })
 
 test.describe('Aktifkan kembali mekanik', () => {
-  test.skip(process.env.VITE_DJM_MECHANIC_API !== 'true' || process.env.VITE_DJM_MECHANIC_REACTIVATION_API !== 'true',
-    'Aktifkan kedua API mekanik pada build pengujian.')
 
   const inactive = {
     mechanic_id: '01700000-0000-4000-a000-000000000021', name: 'Mekanik Uji', phone: '+6281230000170',

@@ -3,16 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth, useCurrentStaff } from '../features/auth/AuthProvider'
-import { ownerInboxEnabled } from '../features/approvals/approvalsConfig'
 import { useInboxBadge, useInboxPolling } from '../features/approvals/approvalsApi'
-import { procurementEnabled } from '../features/procurement/procurementConfig'
-import { materialPurchaseEnabled, materialPurchasePath } from '../features/material-purchase/materialPurchaseApi'
-import { notificationsEnabled } from '../features/notifications/notificationsConfig'
+import { materialPurchasePath } from '../features/material-purchase/materialPurchaseApi'
 import { useNotificationPolling, useUnreadNotifications } from '../features/notifications/notificationsApi'
 import { NotificationsPanel } from '../features/notifications/NotificationsPanel'
 import { AnchoredPopover } from '../features/notifications/NotificationPopover'
 import { DialogShell } from '../shared/ui/DialogShell'
-import { EmptyState, OfflineNotice } from '../shared/ui/feedback'
+import { OfflineNotice } from '../shared/ui/feedback'
 import { AppUpdateNotice } from './AppUpdateNotice'
 import { Button } from '../shared/ui/primitives'
 import { focusedTypingField, keyboardThreshold, revealField } from '../shared/ui/keyboard'
@@ -41,7 +38,7 @@ function NavItems({ role, section, items, desktop = false }: NavProps & {
             <Link to={href} className="nav-link" aria-current={item === current ? (exact ? 'page' : 'location') : undefined}>
               <Icon aria-hidden="true" />
               <span>{desktop && item === 'service' ? 'Servis / PKB' : label}</span>
-              {ownerInboxEnabled && item === 'approvals' && role === 'owner' && badge.count > 0 &&
+              {(item === 'approvals') && role === 'owner' && badge.count > 0 &&
                 <span className={'nav-badge' + (badge.fresh ? ' nav-badge--new' : '')}
                   aria-label={`${badge.count} menunggu keputusan${badge.fresh ? ', ada yang baru' : ''}`}>{badge.count > 99 ? '99+' : badge.count}</span>}
             </Link>
@@ -94,14 +91,14 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
               <NavItems role={role} section={section} desktop items={['approvals', 'reports']} />
             </div>}
             <ul className="nav-list sidebar-master">
-              {materialPurchaseEnabled && <li><Link to={materialPurchasePath} className="nav-link"
+              <li><Link to={materialPurchasePath} className="nav-link"
                 aria-current={belanjaActive ? (path === materialPurchasePath ? 'page' : 'location') : undefined}>
                 <ShoppingCart aria-hidden="true" /><span>Belanja Material</span>
-              </Link></li>}
-              {procurementEnabled && <li><Link to={procurementPath} className="nav-link"
+              </Link></li>
+              <li><Link to={procurementPath} className="nav-link"
                 aria-current={procurementActive ? (path === procurementPath ? 'page' : 'location') : undefined}>
                 <Truck aria-hidden="true" /><span>Pengadaan</span>
-              </Link></li>}
+              </Link></li>
               <li><Link to={masterPath} className="nav-link" aria-current={masterActive ? (path === masterPath ? 'page' : 'location') : undefined}>
                 <Users aria-hidden="true" /><span>Master Data</span>
               </Link></li>
@@ -135,7 +132,7 @@ export function BottomNav(props: NavProps) {
 
 function NotificationButton({ onClick }: { onClick: (anchor: HTMLElement) => void }) {
   const unread = useUnreadNotifications()
-  const count = notificationsEnabled ? unread : 0
+  const count = unread
   return <Button className="icon-button" variant="ghost" aria-label={count > 0 ? `Notifikasi, ${count} belum dibaca` : 'Notifikasi'}
     aria-haspopup="dialog" onClick={(event) => onClick(event.currentTarget)}>
     <Bell size={18} aria-hidden="true" />
@@ -178,7 +175,7 @@ function ShellDialogs({ role, staffName, active, anchor, dismiss }: {
   const { signOut } = useAuth()
   return active === 'notifications' ? (
     anchor ? <AnchoredPopover anchor={anchor} label="Notifikasi" onDismiss={dismiss}>
-      {notificationsEnabled ? <NotificationsPanel dismiss={dismiss} /> : <EmptyState icon={Bell} title="Notifikasi belum tersedia" />}
+      <NotificationsPanel dismiss={dismiss} />
     </AnchoredPopover> : null
   ) : (
     <DialogShell open onDismiss={dismiss} title="Akun" description={staffName} lightDismiss
@@ -189,7 +186,7 @@ function ShellDialogs({ role, staffName, active, anchor, dismiss }: {
 }
 
 export function AppShell({ role, section, children }: NavProps & { children: ReactNode }) {
-  useInboxPolling(ownerInboxEnabled && role === 'owner')
+  useInboxPolling(role === 'owner')
   useNotificationPolling()
   const { pathname } = useLocation()
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop)

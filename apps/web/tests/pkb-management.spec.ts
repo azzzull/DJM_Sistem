@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { accounts, login, stubSupabase } from './supabase-mock'
+import { accounts, login, openSection, stubSupabase } from './supabase-mock'
 
 const id = '01900000-0000-4000-a000-000000000021'
 const path = `/servis/${id}`
@@ -22,7 +22,6 @@ function detail(status = 'received', assigned: string[] = [], version = 1) {
 }
 
 test.describe('Detail PKB historis', () => {
-  test.skip(process.env.VITE_DJM_PKB_API !== 'true' || process.env.VITE_DJM_SERVICE_JOBS_API === 'true', 'Skenario detail lama memakai flag pekerjaan nonaktif.')
 
   test('Detail Servis dari daftar membuka profil dengan UUID PKB dengan kartu mekanik historis', async ({ page, context }) => {
     const customerId = '01900000-0000-4000-a000-000000000011'
@@ -48,12 +47,15 @@ test.describe('Detail PKB historis', () => {
           { vehicle_id: '01900000-0000-4000-a000-000000000062', plate: 'B 1992 QA', brand: 'Hyundai', model: 'Trajet' },
         ] }
       },
-      pkb(rpc, args, account) {
+      pkb(rpc, _args, account) {
         expect(account.role).toBe('admin')
-        if (rpc === 'djm_list_pkb') return { status: 200, json: { items: [{ ...order, status: 'received' }], total: 1 } }
-        expect(args.p_pkb_id).toBe(id)
+        if (rpc === 'djm_list_pkb_scoped') return { status: 200, json: { items: [{ ...order, status: 'received' }], total: 1 } }
         if (rpc === 'djm_get_service_order') return { status: 200, json: { ...detail('received', assigned),
           customer_id: customerId } }
+        if (rpc === 'djm_get_workshop_context') return { status: 200, json: { pkb_id: id, inspection: null, custody: null,
+          custody_history: [], custody_has_more: false, legacy_handover: null, mechanics: [old, b].map((item) => ({
+            id: item.mechanic_id, name: item.name, phone: null, specialization: item === old ? 'Mesin' : null,
+            active: item.is_active, tasks: [] })) } }
         throw new Error('Detail historis hanya membaca data.')
       },
     })
@@ -74,6 +76,12 @@ test.describe('Detail PKB historis', () => {
     await expect(vehicle.getByText(order.customer, { exact: true })).toHaveCount(0)
     await expect(vehicle.getByText('B 1991 QA', { exact: true })).toHaveCount(0)
 
+    const history = page.getByRole('region', { name: 'Riwayat' })
+    const openMechanics = async () => {
+      await openSection(history)
+      await history.getByText('Mekanik Terlibat', { exact: true }).click()
+    }
+    await openMechanics()
     const cards = page.getByRole('list', { name: 'Mekanik terlibat' })
     await expect(cards.getByRole('listitem')).toHaveCount(2)
     await expect(cards.getByRole('listitem').filter({ hasText: old.name })).toContainText('Mesin')
@@ -95,6 +103,7 @@ test.describe('Detail PKB historis', () => {
     await expect(profile.getByText('Memuat profil pelanggan…')).toHaveCount(0)
     await expect(profile.getByText(/^(Tel\.|WA )/)).toHaveCount(0)
     await expect(profile.getByText(address)).toHaveCount(0)
+    await openMechanics()
     await expect(cards.getByText(b.name, { exact: true })).toBeVisible()
     expect(vehicleRequests).toBe(0)
   })
