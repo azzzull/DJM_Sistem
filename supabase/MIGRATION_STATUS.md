@@ -2,13 +2,15 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
-## Kandidat 060 · Kunci PKB setelah tagihan di-ACC, pembatalan nota dan belanja
+## Migration 060 · Kunci PKB setelah tagihan di-ACC, pembatalan nota dan belanja
 
-- **Belum diterapkan ke database mana pun selain lokal; belum disetujui untuk produksi.** File `migrations/20261226006000_060_approved_bill_guard_and_reversals.review.sql`, SHA-256 `B5EAA04DC755544D643C05AD96A58FCC639D4492B8D79BC0597D68452354DD98`. Bergantung pada 048, 051, 052, dan 058.
+- **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 060 dan PR ke master pada 26 Desember 2026. Dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-26 05:18:34Z (12.18 WIB). Tidak ada entri ledger untuk 20261226006000; ledger 050–060 perlu direkonsiliasi sebelum memakai `supabase db push`. Kepala file masih bertuliskan kandidat karena isi file yang sudah diterapkan tidak diubah. File `migrations/20261226006000_060_approved_bill_guard_and_reversals.review.sql`, SHA-256 `B5EAA04DC755544D643C05AD96A58FCC639D4492B8D79BC0597D68452354DD98`. Bergantung pada 048, 051, 052, dan 058.
 - **Isi.** Trigger yang menolak pekerjaan, barang non-stok, dan mutasi stok PKB setelah tagihan aktual di-ACC; trigger yang menolak penyerahan kendaraan dengan pekerjaan terbuka (Owner masih dapat menutup PKB lama); status `cancelled` dan tiga kolom pembatalan pada `counter_sales`; RPC Owner `djm_cancel_counter_sale` dan `djm_void_material_purchase`; `djm_list_counter_sales` diganti dengan signature sama; akses 12 RPC lama yang tidak dipakai aplikasi dicabut dari `authenticated` (fungsinya tetap ada).
 - **Uji lokal PostgreSQL 16 PASS.** `tests/run_local.sh` membangun database 001–059, menjalankan tes 73, 060, lalu `tests/85_approved_bill_guard_and_reversals_local.sql` (SHA-256 `947359DCDF24AE577853A5A368DFBCB942D57CE0455FAA686B919F3BDE074DD8`): 16 OK. Tes 73 dan 75–84 juga lulus. Tes 72 dan 74 tidak masuk runner karena tidak memuat pemeriksaan otomatis.
 - **Kompatibilitas.** Frontend `db7e12e` (sedang online) tidak memanggil 12 RPC yang dicabut, jadi 060 dapat diterapkan sebelum frontend baru.
-- **Preflight produksi (baca-saja), belum dijalankan.** PKB yang tagihannya sudah di-ACC tetapi masih punya pekerjaan terbuka; bila ada, Owner perlu menutupnya:
+- **Preflight dan dry-run produksi PASS.** 316 fungsi, 898 kolom, 73 trigger, dan 706 constraint identik dengan lokal 001–059. Dry-run (tanpa NOTIFY dan COMMIT, diakhiri `RAISE EXCEPTION`) membatalkan satu nota yang sudah di-ACC: Admin ditolak, Owner berhasil, total stok 54 menjadi 57 sesuai 3 barang di nota. Setelah dibatalkan, skema dan jumlah baris 96 tabel tidak berubah.
+- **Postflight produksi PASS.** 321 fungsi, 901 kolom, 78 trigger, dan 709 constraint identik dengan lokal 001–060. Jumlah baris 96 tabel tidak berubah.
+- **Data.** Tidak ada PKB aktif yang tagihannya sudah di-ACC tetapi masih punya pekerjaan terbuka. Query yang dipakai:
 
 ```sql
 SELECT o.order_number, o.current_status, count(*) AS pekerjaan_terbuka
