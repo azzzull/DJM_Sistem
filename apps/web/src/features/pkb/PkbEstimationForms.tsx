@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Minus, Plus, Search, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, Minus, Plus, Search, Trash2 } from 'lucide-react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { DialogShell } from '../../shared/ui/DialogShell'
@@ -16,7 +16,7 @@ import { useCurrentStaff } from '../auth/AuthProvider'
 import { useInventory } from '../inventory-master/inventoryApi'
 import { useUniversalParts } from '../inventory-master/universalApi'
 import { isPackagedOil, partFitment } from '../inventory-master/workshopParts'
-import { DiscountFields, useDiscountDraft } from './DiscountEditor'
+import { BillTotals, DiscountFields, useDiscountDraft } from './DiscountEditor'
 import type { EditorLine } from './DiscountEditor'
 import { procurementForPart } from '../procurement/procurementPrefill'
 import { StockQuantityInput, stockAmount, stockMillis } from '../inventory-stock/StockQuantityInput'
@@ -77,8 +77,8 @@ function OperationForm({ title, submit, notice, save, children, ready = true, pa
   }
   if (page) return <form id={form} method="post" aria-label={title} className="quote-page" onSubmit={submitForm}>
     <div className="quote-page-head">
-      <Button variant="ghost" type="button" disabled={command.pending} onClick={onClose}>← Kembali ke PKB</Button>
-      <p className="eyebrow">Penawaran / estimasi biaya</p>
+      <Button variant="text" type="button" className="page-back-link" disabled={command.pending} onClick={onClose}>
+        <ArrowLeft size={16} aria-hidden="true" />Kembali ke PKB</Button>
       <h2 className="quote-page-title">{title}</h2>
       {page.heading}
     </div>
@@ -367,7 +367,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
             <div><strong>{item.name}</strong><p className="qb-hint">{[item.category, item.code].filter(Boolean).join(' · ')}</p></div>
             <div className="qb-cat-end">
               <span className="qb-money">{item.generalTariff ? estimateMoney(item.generalTariff) : 'Tarif sesuai kendaraan'}</span>
-              {service === item.id ? <Button variant="light" aria-label={'Lepas ' + item.name} onClick={() => setService(none)}>Dipilih ✓</Button>
+              {service === item.id ? <Button variant="light" aria-label={'Lepas ' + item.name} onClick={() => setService(none)}><Check size={16} aria-hidden="true" />Dipilih</Button>
                 : <Button aria-label={'Pilih ' + item.name} onClick={() => setService(item.id)}>Pilih</Button>}
             </div>
           </li>)}
@@ -603,7 +603,12 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
         <p className="field-hint">Satu penawaran untuk seluruh pekerjaan di PKB ini. Pilih pekerjaan, lalu tambahkan jasa dan sparepart yang perlu.</p>
       </>,
       aside: <>
-        <h3 className="font-bold">Penawaran untuk pelanggan</h3>
+        {catalogData && ownerDirect && discountLines.length > 0 && <section className="qs-owner" aria-label="Diskon Owner">
+          <h3>Diskon</h3>
+          <p className="field-hint -mt-4">Anda menyusun sebagai Owner: penawaran langsung disetujui dan siap dikirim ke pelanggan.</p>
+          <DiscountFields draft={discount} lines={discountLines} name="quote-discount-kind" lineDiscounts />
+        </section>}
+        <h3 className="font-semibold">Penawaran untuk pelanggan</h3>
         <article className="qb-quote-paper" aria-label="Pratinjau penawaran">
           <header>
             <div><strong>Diant Jaya Motor</strong><br /><span className="qb-hint">Estimasi biaya servis</span></div>
@@ -622,16 +627,13 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
               <div ref={slotRef(entry.id)} />
             </div>
           })}
-          <p className="qb-quote-total" role="status">
-            <strong>Total estimasi</strong>
-            <span className="qb-money">{formatRupiahCents(estimateTotal)}</span>
-          </p>
+          {ownerDirect && discountLines.length > 0
+            ? <BillTotals subtotal={estimateTotal} total="Total estimasi" draft={discount} />
+            : <p className="qb-quote-total" role="status">
+              <strong>Total estimasi</strong>
+              <span className="qb-money">{formatRupiahCents(estimateTotal)}</span>
+            </p>}
         </article>
-        {catalogData && ownerDirect && discountLines.length > 0 && <section className="qs-owner" aria-label="Diskon Owner">
-          <h3 className="font-bold">Diskon</h3>
-          <p className="field-hint">Anda menyusun sebagai Owner: penawaran langsung disetujui dan siap dikirim ke pelanggan.</p>
-          <DiscountFields draft={discount} lines={discountLines} name="quote-discount-kind" lineDiscounts />
-        </section>}
         {catalogData && <>
           <ChannelField value={channel} onChange={setChannel} label="Kanal penyampaian" />
         </>}

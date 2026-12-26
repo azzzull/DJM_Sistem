@@ -91,10 +91,10 @@ export function SparepartDirectoryPage({ path }: { path: string }) {
   const skuHref = (item: Sparepart) => `${path}/${item.id}${view}`
   const canAdd = (!kind || Boolean(group))
   const addAction = canAdd && (!group
-    ? <Button onClick={() => setEditingProduct('new')}><Plus size={17} aria-hidden="true" />Tambah Barang</Button>
+    ? <Button onClick={() => setEditingProduct('new')}><Plus size={16} aria-hidden="true" />Tambah Barang</Button>
     : <div className="flex min-w-0 flex-wrap gap-2">
       {product && isOwner && <Button variant="ghost" aria-haspopup="dialog" onClick={() => setEditingProduct(product)}>Ubah Barang</Button>}
-      <Button onClick={() => setCreating(view)}><Plus size={17} aria-hidden="true" />
+      <Button onClick={() => setCreating(view)}><Plus size={16} aria-hidden="true" />
         {group ? 'Tambah Varian' : 'Tambah Sparepart'}</Button>
     </div>)
   const firstCategory = group?.parts[0]?.category ?? null
@@ -158,7 +158,7 @@ export function SparepartDirectoryPage({ path }: { path: string }) {
       : kind && !group ? <Card className="management-panel"><EmptyState title="Barang tidak ditemukan" /></Card>
       : product && !group.parts.length ? <Card className="management-panel"><EmptyState title="Belum ada varian"
         description="Tambahkan varian untuk setiap merek, seri, atau spesifikasi yang berbeda."
-        action={canAdd && <Button onClick={() => setCreating(view)}><Plus size={17} aria-hidden="true" />Tambah Varian</Button>} /></Card>
+        action={canAdd && <Button onClick={() => setCreating(view)}><Plus size={16} aria-hidden="true" />Tambah Varian</Button>} /></Card>
       : <InventoryDirectory key={view} items={group?.parts ?? items} label={group ? 'Varian' : 'Sparepart'} path={path}
       columns={columns} options={statuses} statusOf={(item) => item.master_status}
       searchPlaceholder="Nama, SKU, merek, nomor part, atau kendaraan"
@@ -295,7 +295,7 @@ function ReferencePicker({ label, empty, options, selected, onChange }: {
       {selected.map((item) => <li key={item.id} className="max-w-full">
         <Button variant="ghost" className="max-w-full text-left" aria-label={`Hapus ${item.name}`}
           onClick={() => onChange(selected.filter(({ id }) => id !== item.id))}>
-          <span className="min-w-0 wrap-anywhere">{item.name}</span><X className="shrink-0" size={15} aria-hidden="true" />
+          <span className="min-w-0 wrap-anywhere">{item.name}</span><X className="shrink-0" size={16} aria-hidden="true" />
         </Button>
       </li>)}
     </ul>}
@@ -745,7 +745,7 @@ export function SparepartDetailPage({ path, supplierPath, id }: { path: string; 
         </Button>
       </div>
         : undefined} />
-    <p role="status" className={notice ? 'field-hint pb-3' : 'sr-only'}>{notice}</p>
+    <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     <VariantRegistrationResult path={path} registered={registered} isOwner={isOwner} onDismiss={() => setRegistered([])} />
     <InventoryRead read={read} label="Detail sparepart">{(current) => {
       const pricing = current.ownerPricing

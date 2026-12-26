@@ -1,4 +1,4 @@
-import { Archive, CarFront, Cog, Layers3, Package, Truck, Users, Wrench } from 'lucide-react'
+import { CarFront, HardHat, Package, Tags, Truck, Users, Warehouse, Wrench } from 'lucide-react'
 import { masterPath, sparepartMasterPath as sparepartPath } from '../../app/navigation'
 import { Card } from '../../shared/ui/primitives'
 import { EmptyState } from '../../shared/ui/feedback'
@@ -25,13 +25,13 @@ const modules = [
   { title: 'Pelanggan', description: 'Kelola kontak, status, dan profil pelanggan.', icon: Users, to: customerPath },
   { title: 'Kendaraan', description: 'Cari dan daftarkan kendaraan, serta lihat identitasnya.', icon: CarFront, to: vehiclePath,
     status: undefined },
-  { title: 'Merek & Model Kendaraan', description: 'Kelola merek dan model kendaraan.', icon: Layers3, to: catalogPath,
+  { title: 'Merek & Model Kendaraan', description: 'Kelola merek dan model kendaraan.', icon: Tags, to: catalogPath,
     status: undefined },
-  { title: 'Mekanik', description: 'Kelola kontak, spesialisasi, dan status mekanik.', icon: Wrench, to: mechanicPath,
+  { title: 'Mekanik', description: 'Kelola kontak, spesialisasi, dan status mekanik.', icon: HardHat, to: mechanicPath,
     status: undefined },
   { title: 'Supplier', description: 'Kelola kontak pemasok dan mitra bengkel.', icon: Truck, to: supplierPath },
-  { title: 'Sparepart', description: 'Kelola katalog suku cadang dan satuannya.', icon: Cog, to: sparepartPath },
-  { title: 'Lokasi Rak', description: 'Kelola lokasi penyimpanan suku cadang.', icon: Archive,
+  { title: 'Sparepart', description: 'Kelola katalog suku cadang dan satuannya.', icon: Package, to: sparepartPath },
+  { title: 'Lokasi Rak', description: 'Kelola lokasi penyimpanan suku cadang.', icon: Warehouse,
     to: rackPath, status: undefined },
   ...([{ title: 'Jasa Servis', description: 'Lihat katalog dan tarif jasa per model kendaraan.',
     icon: Wrench, to: serviceCatalogPath }]),

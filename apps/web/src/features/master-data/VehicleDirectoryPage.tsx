@@ -100,7 +100,7 @@ export function VehicleDirectoryPage({ api: base }: { api: ContextualApi }) {
 
   return <>
     <DetailHeader title="Kendaraan" backTo={masterPath} backLabel="Master Data" alignActionWithTitle
-      action={<Button disabled={!canAdd} onClick={() => setAdding(true)}><Plus size={17} aria-hidden="true" />Tambah Kendaraan</Button>} />
+      action={<Button disabled={!canAdd} onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Tambah Kendaraan</Button>} />
     <Card className="management-panel">
       {registry && <DataToolbar className="vehicle-toolbar">
         <FormField label="Cari kendaraan">

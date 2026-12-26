@@ -172,7 +172,7 @@ function PurchaseEditor({ api, parts, purchase }: { api: MaterialPurchaseApi; pa
               onChange={(change) => update(line.key, change)} onRemove={() => remove(line.key)} />)}
         </ul>}
         <Button variant="ghost" className="justify-self-start" onClick={() => { setError(''); setLines((current) => [...current, blankNew()]) }}>
-          <PackagePlus size={17} aria-hidden="true" />Barang baru
+          <PackagePlus size={16} aria-hidden="true" />Barang baru
         </Button>
         {hasNew && <p className="field-hint">{isOwner
           ? 'Barang baru dengan harga jual langsung Aktif. Tanpa harga jual, barang menunggu harga dari Owner di Master Sparepart.'
@@ -243,7 +243,7 @@ function ExistingLineCard({ line, status, onChange, onRemove }: {
           part.last_cost && `beli terakhir ${money(part.last_cost)}`, part.master_status !== 'active' && 'menunggu persetujuan Owner']
           .filter(Boolean).join(' · ')}</p>
       </div>
-      <Button variant="ghost" className="icon-button" aria-label={`Hapus ${part.name}`} onClick={onRemove}><Trash2 size={17} aria-hidden="true" /></Button>
+      <Button variant="ghost" className="icon-button" aria-label={`Hapus ${part.name}`} onClick={onRemove}><Trash2 size={16} aria-hidden="true" /></Button>
     </div>
     <QtyPrice line={line} unit={part.unit} name={part.name} onChange={onChange} />
     <p className="belanja-line-foot"><span className="field-hint">{preview !== null && cost !== preview
@@ -269,7 +269,7 @@ function NewLineCard({ line, index, isOwner, onChange, onRemove }: {
   return <li className="belanja-line-new">
     <div className="belanja-line-head">
       <strong>Barang baru</strong>
-      <Button variant="ghost" className="icon-button" aria-label={`Hapus ${name}`} onClick={onRemove}><Trash2 size={17} aria-hidden="true" /></Button>
+      <Button variant="ghost" className="icon-button" aria-label={`Hapus ${name}`} onClick={onRemove}><Trash2 size={16} aria-hidden="true" /></Button>
     </div>
     {(products.result.status === 'error' || brands.result.status === 'error') && <ErrorState title="Data barang atau merek gagal dimuat"
       description={products.result.status === 'error' ? products.result.description : brands.result.status === 'error' ? brands.result.description : ''}

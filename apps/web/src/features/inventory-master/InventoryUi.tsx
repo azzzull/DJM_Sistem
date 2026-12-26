@@ -80,8 +80,8 @@ export function InventoryDirectory<T extends { id: string; name: string }>({
 }
 
 export function InventoryFields({ values }: { values: [string, ReactNode][] }) {
-  return <dl className="grid min-w-0 gap-4 wrap-anywhere min-[550px]:grid-cols-2">
-    {values.map(([label, value]) => <div key={label} className="min-w-0">
+  return <dl className="grid min-w-0 grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-4 wrap-anywhere">
+    {values.map(([label, value]) => <div key={label} className="min-w-0 has-[input,details]:col-span-full">
       <dt className="subheading text-sm">{label}</dt>
       <dd>{value ?? '—'}</dd>
     </div>)}

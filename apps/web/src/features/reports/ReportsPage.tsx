@@ -1,3 +1,4 @@
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -19,7 +20,6 @@ const periods: { value: ReportPeriod; label: string }[] = [
 ]
 /** Baris teratas di layar; daftar lengkap ada di PDF dan CSV. */
 const shown = 5
-
 
 export default function ReportsPage() {
   const api = useOilReminder()
@@ -51,39 +51,47 @@ function Report({ data }: { data: OwnerReport }) {
     { title: 'Uang masuk', now: current.cash, before: previous.cash, hint: 'Pembayaran diterima termasuk uang muka, dikurangi pengembalian' },
     { title: 'Belanja sparepart', now: current.purchases, before: previous.purchases, hint: 'Barang yang sudah diterima' },
   ]
+  const share = (part: bigint) => `${Math.round(Number(part) / Number(current.sales) * 100)}%`
   return <div className="grid min-w-0 gap-4">
     <dl className="report-totals">{money.map(({ title, now, before, hint }) => <div key={title} className="card">
-      <dt>{title}</dt><dd>{formatRupiahCents(now)}</dd><small>{changeText(now, before)}</small><small>{hint}</small></div>)}</dl>
+      <dt>{title}</dt><dd>{formatRupiahCents(now)}</dd><Change text={changeText(now, before)} /><small>{hint}</small></div>)}</dl>
     <p className="field-hint">Pembanding: {range(data.previousFrom, data.previousTo)}.</p>
-    {data.series.length > 1 && <Card className="report-card"><h2 className="belanja-title">{data.unit === 'day' ? 'Per hari' : 'Per bulan'}</h2>
+    {data.series.length > 1 && <Card className="report-card"><h2 className="belanja-title">{data.unit === 'day' ? 'Penjualan dan uang masuk per hari' : 'Penjualan dan uang masuk per bulan'}</h2>
       <ReportChart key={data.from + data.to} days={data.series} unit={data.unit} /></Card>}
     <div className="report-grid">
       <Card className="report-card"><h2 className="belanja-title">Sumber penjualan</h2>
-        <BarList empty="Belum ada penjualan pada periode ini" rows={current.sales > 0n ? [
-          { name: 'Servis', note: `${current.serviceDocuments.toLocaleString('id-ID')} kwitansi`, value: formatRupiahCents(current.serviceSales), size: Number(current.serviceSales) },
-          { name: 'Penjualan langsung', note: `${current.counterDocuments.toLocaleString('id-ID')} nota`, value: formatRupiahCents(current.counterSales), size: Number(current.counterSales) },
+        <BarList whole={Number(current.sales)} empty="Belum ada penjualan pada periode ini" rows={current.sales > 0n ? [
+          { name: 'Servis', note: `${current.serviceDocuments.toLocaleString('id-ID')} kwitansi · ${share(current.serviceSales)}`, value: formatRupiahCents(current.serviceSales), size: Number(current.serviceSales) },
+          { name: 'Penjualan langsung', note: `${current.counterDocuments.toLocaleString('id-ID')} nota · ${share(current.counterSales)}`, value: formatRupiahCents(current.counterSales), size: Number(current.counterSales) },
         ] : []} /></Card>
       <Card className="report-card"><h2 className="belanja-title">PKB</h2>
-        <dl className="cashier-meta">
-          <div><dt>Masuk</dt><dd>{current.pkbIn.toLocaleString('id-ID')} · sebelumnya {previous.pkbIn.toLocaleString('id-ID')}</dd></div>
-          <div><dt>Selesai</dt><dd>{current.pkbDone.toLocaleString('id-ID')} · sebelumnya {previous.pkbDone.toLocaleString('id-ID')}</dd></div>
+        <dl className="report-figures">
+          <div><dt>Masuk</dt><dd>{current.pkbIn.toLocaleString('id-ID')}</dd><small>sebelumnya {previous.pkbIn.toLocaleString('id-ID')}</small></div>
+          <div><dt>Selesai</dt><dd>{current.pkbDone.toLocaleString('id-ID')}</dd><small>sebelumnya {previous.pkbDone.toLocaleString('id-ID')}</small></div>
         </dl></Card>
       <Card className="report-card"><h2 className="belanja-title">Jasa terbanyak</h2>
         <BarList empty="Belum ada pekerjaan selesai pada periode ini" more={data.services.length - shown} rows={data.services.slice(0, shown).map((row) => ({ name: row.name, value: `${row.count.toLocaleString('id-ID')} pekerjaan`, size: row.count }))} /></Card>
       <Card className="report-card"><h2 className="belanja-title">Sparepart terbanyak keluar</h2>
         <BarList empty="Belum ada sparepart keluar pada periode ini" more={data.parts.length - shown} rows={data.parts.slice(0, shown).map((row) => ({ name: row.name, value: `${Number(row.qty).toLocaleString('id-ID', { maximumFractionDigits: 3 })} ${row.unit}` }))} /></Card>
     </div>
-    <ButtonLink variant="ghost" to={materialPurchasePath}>Buka Laporan Pembelian</ButtonLink>
+    <ButtonLink variant="ghost" className="justify-self-start" to={materialPurchasePath}>Buka Laporan Pembelian</ButtonLink>
   </div>
 }
 
-function BarList({ rows, empty, more = 0 }: { more?: number; rows: { name: string; note?: string; value: string; size?: number }[]; empty: string }) {
+/** Arah perubahan memakai ikon; naik tidak selalu baik (mis. belanja), jadi tanpa warna penilaian. */
+function Change({ text }: { text: string }) {
+  const Icon = text.startsWith('Naik') ? ArrowUpRight : text.startsWith('Turun') ? ArrowDownRight : null
+  return <small>{Icon && <Icon size={14} aria-hidden="true" />}{text}</small>
+}
+
+/** `whole` = nilai penuh lintasan; tanpa itu, batang dibandingkan dengan baris terbesar. */
+function BarList({ rows, empty, more = 0, whole }: { more?: number; whole?: number; rows: { name: string; note?: string; value: string; size?: number }[]; empty: string }) {
   if (!rows.length) return <p className="subheading">{empty}</p>
-  const largest = Math.max(...rows.map((row) => row.size ?? 0))
+  const largest = whole ?? Math.max(...rows.map((row) => row.size ?? 0))
   return <><ol className="report-bars">{rows.map((row) => <li key={row.name}>
     <span className="report-bar-text"><span className="wrap-anywhere">{row.name}{row.note && <small> · {row.note}</small>}</span><strong>{row.value}</strong></span>
     {/* Sparepart tanpa batang: satuannya berbeda-beda, jadi panjangnya tidak sebanding. */}
-    {row.size !== undefined && <span className="report-bar" aria-hidden="true" style={{ inlineSize: `${row.size / largest * 100}%` }} />}
+    {row.size !== undefined && <span className="report-track" aria-hidden="true"><span className="report-bar" style={{ inlineSize: `${row.size / largest * 100}%` }} /></span>}
   </li>)}</ol>
   {more > 0 && <p className="field-hint">{more.toLocaleString('id-ID')} lainnya ada di file unduhan.</p>}</>
 }

@@ -124,11 +124,11 @@ function movementLabel(labels: Record<string, string>, value: string, fallback: 
 
 function MovementList({ items, unit }: { items: StockMovement[]; unit: string }) {
   if (!items.length) return <EmptyState title="Belum ada mutasi stok" />
-  return <ul className="grid min-w-0 gap-3" aria-label="Daftar mutasi stok" role="list">
+  return <ul className="divided-list" aria-label="Daftar mutasi stok" role="list">
     {items.map((movement) => {
       const delta = stockMillis(movement.delta)
       const source = movementLabel(sourceLabels, movement.source, 'Referensi')
-      return <li key={movement.id} className="min-w-0 rounded-lg border border-line p-3 wrap-anywhere">
+      return <li key={movement.id} className="min-w-0 wrap-anywhere">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <strong>{movementLabel(movementLabels, movement.type, 'Mutasi stok')}</strong>
           <strong className="tabular-nums">{delta < 0n ? '−' : '+'}{stockAmount(delta)} {unit}</strong>
@@ -186,7 +186,7 @@ function StockDetailPage({ path, id }: { path: string; id: string }) {
     <DetailHeader title={item?.name ?? 'Detail Stok Barang'} description={item?.sku}
       backTo={path} backLabel="Kembali ke Stok Barang"
       action={isOwner && item && <Button aria-haspopup="dialog" onClick={() => { setNotice(''); setOpname(true) }}>Stok Opname</Button>} />
-    <p role="status" className={notice ? 'field-hint pb-3' : 'sr-only'}>{notice}</p>
+    <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     <InventoryRead read={read} label="Detail stok barang">{(current) => {
       if (!current) return <Card><EmptyState title="Sparepart tidak ditemukan" /></Card>
       const { catalog, physical, unit } = current

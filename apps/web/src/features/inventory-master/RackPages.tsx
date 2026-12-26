@@ -35,7 +35,7 @@ export function RackDirectoryPage({ path }: { path: string }) {
   ]
   return <>
     <DetailHeader title="Master Rak" backTo={masterPath} backLabel="Master Data" alignActionWithTitle
-      action={<Button onClick={() => setCreating(true)}><Plus size={17} aria-hidden="true" />Tambah Rak</Button>} />
+      action={<Button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />Tambah Rak</Button>} />
     <InventoryRead read={read} label="Daftar rak">{(items) => <InventoryDirectory
       items={items.map((item) => ({ ...item, area: item.name, name: item.code }))} label="Rak" path={path}
       columns={columns} options={rackStatuses} statusOf={(item) => item.active ? 'active' : 'inactive'}
@@ -72,7 +72,7 @@ export function RackDetailPage({ path, sparepartPath, id }: { path: string; spar
   return <>
     <DetailHeader title={item?.code ?? 'Detail Rak'} backTo={path} backLabel="Daftar Rak" alignActionWithTitle
       action={item && isOwner && item.editToken && <Button onClick={() => setEditing(true)}>Edit Rak</Button>} />
-    <p role="status" className={notice ? 'field-hint pb-3' : 'sr-only'}>{notice}</p>
+    <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     <InventoryRead read={read} label="Detail rak">{(current) => current ? <div className="grid min-w-0 gap-4">
       <DetailSection title="Informasi rak">
         <InventoryFields values={[

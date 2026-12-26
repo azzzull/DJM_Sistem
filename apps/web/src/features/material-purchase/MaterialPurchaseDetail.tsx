@@ -42,7 +42,7 @@ export default function MaterialPurchaseDetail({ id }: { id: string }) {
     {back}
     <PageHeader title={purchase.number} description={`${formatPurchaseDate(purchase.purchase_date, true)} · ${purchase.supplier_name ?? 'Toko tidak dicatat'}`}
       action={<StatusBadge tone={status.tone}>{status.label}</StatusBadge>} />
-    {notice && <p role="status" className="belanja-notice">{notice}</p>}
+    {notice && <p role="status" className="notice">{notice}</p>}
     <div className="grid min-w-0 gap-4">
       <Card className="grid min-w-0 gap-3 p-4 sm:p-5">
         <h2 className="belanja-title">Barang ({purchase.lines.length})</h2>
@@ -72,7 +72,7 @@ export default function MaterialPurchaseDetail({ id }: { id: string }) {
           Barang baru menunggu Owner menetapkan harga jual di Master Sparepart. Stoknya sudah tercatat bila belanja diterima.</p>}
       </Card>
       {purchase.status === 'ordered' && <div className="action-bar">
-        <Button onClick={() => { setNotice(''); setAction('received') }}><PackageCheck size={17} aria-hidden="true" />Terima Barang</Button>
+        <Button onClick={() => { setNotice(''); setAction('received') }}><PackageCheck size={16} aria-hidden="true" />Terima Barang</Button>
         <ButtonLink variant="ghost" to={`${materialPurchasePath}/${purchase.id}/ubah`}><Pencil size={16} aria-hidden="true" />Ubah</ButtonLink>
         <Button variant="light" onClick={() => { setNotice(''); setAction('cancelled') }}><XCircle size={16} aria-hidden="true" />Batalkan</Button>
       </div>}

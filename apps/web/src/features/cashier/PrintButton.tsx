@@ -17,7 +17,7 @@ export function PrintButton({ label, build, variant = 'light' }: { label: string
         pdf.downloadCashierPdf(doc, logo)
         return 'ok'
       }, () => undefined, () => setError('PDF gagal dibuat. Coba lagi.'))
-    }}><Printer size={17} aria-hidden="true" /> {pending ? 'Menyiapkan PDF…' : label}</Button>
+    }}><Printer size={16} aria-hidden="true" /> {pending ? 'Menyiapkan PDF…' : label}</Button>
     {error && <p role="alert" className="field-error">{error}</p>}
   </div>
 }

@@ -13,7 +13,7 @@ export default function PkbHistoryPage() {
     <PageHeader title="Riwayat Servis" description="PKB yang sudah selesai atau dibatalkan." />
     <div className="toolbar">
       <div className="search-field">
-        <Search size={17} aria-hidden="true" />
+        <Search size={16} aria-hidden="true" />
         <FormField label="Cari riwayat servis" labelHidden>
           {(props) => <Input {...props} type="search" placeholder="Cari nomor PKB, plat, atau pelanggan" value={query} onChange={(event) => setQuery(event.target.value)} />}
         </FormField>

@@ -83,7 +83,7 @@ export function DateTimePicker({ name, timeZone, id, optional = false, initialVa
           if (!popoverSupported) setOpen(true)
         }}>
         <span id={displayId}>{value ? formatDateTime(value, true) : 'Pilih tanggal dan waktu'}</span>
-        <CalendarDays size={17} aria-hidden="true" />
+        <CalendarDays size={16} aria-hidden="true" />
       </button>
       {popoverSupported ? (
         <div id={popupId} popover="auto" role="dialog" aria-labelledby={titleId}

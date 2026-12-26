@@ -43,7 +43,7 @@ function ProductCard({ group, to }: { group: SparepartGroup; to: string }) {
   const pending = parts.filter(({ master_status: status }) => status === 'pending').length
   return <Link to={to} className="card module-card product-card">
     <div className="module-card-top">
-      <span className="management-icon"><Package size={22} aria-hidden="true" /></span>
+      <span className="management-icon"><Package size={20} aria-hidden="true" /></span>
       <ArrowRight className="module-arrow" size={18} aria-hidden="true" />
     </div>
     <h2>{group.name}</h2>

@@ -48,11 +48,11 @@ export default function OilReminderPage() {
         {viewText[item]}{counts && <span>{counts[item]}</span>}</button>)}
     </div>
     <div className="toolbar"><div className="search-field">
-      <Search size={17} aria-hidden="true" />
+      <Search size={16} aria-hidden="true" />
       <FormField label="Cari pengingat" labelHidden>{(props) => <Input {...props} type="search" maxLength={80} placeholder="Cari plat, kendaraan, atau pelanggan"
         value={query} onChange={(event) => { setOffset(0); setQuery(event.target.value) }} />}</FormField>
     </div></div>
-    <p role="status" className={notice ? 'belanja-notice' : 'sr-only'}>{notice}</p>
+    <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     {result.status === 'error' ? <ErrorState title="Pengingat gagal dimuat" description={result.description} onRetry={retry} />
       : result.status !== 'ready' ? <LoadingState label="Memuat pengingat…" />
       : !result.data.items.length ? <Card><EmptyState title={search ? 'Pengingat tidak ditemukan' : emptyText[view]} /></Card>
@@ -90,7 +90,7 @@ function ReminderCard({ item, onOpen }: { item: Reminder; onOpen: (kind: 'respon
     {item.view !== 'inactive' && !link && <p className="field-hint">Nomor WhatsApp belum valid. Lengkapi kontak di Master Pelanggan.</p>}
     <div className="oil-actions">
       {link && <a className="button button--primary" href={link} target="_blank" rel="noopener noreferrer" aria-label={`Hubungi pemilik ${name} via WhatsApp`}>
-        <MessageCircle size={17} aria-hidden="true" />WhatsApp</a>}
+        <MessageCircle size={16} aria-hidden="true" />WhatsApp</a>}
       <Button variant={link ? 'light' : 'primary'} aria-label={`${item.view === 'inactive' ? 'Aktifkan pengingat' : 'Catat respons'} ${name}`} onClick={() => onOpen('respond', item)}>
         {item.view === 'inactive' ? 'Aktifkan Kembali' : 'Catat Respons'}</Button>
       <Button variant="ghost" aria-label={`Riwayat ${name}`} onClick={() => onOpen('history', item)}>Riwayat</Button>

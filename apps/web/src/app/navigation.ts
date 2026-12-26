@@ -1,4 +1,4 @@
-import { Boxes, ChartNoAxesColumn, Ellipsis, House, Receipt, ShieldCheck, Wrench } from 'lucide-react'
+import { ChartNoAxesColumn, Ellipsis, House, Package, Receipt, ShieldCheck, Wrench } from 'lucide-react'
 import type { Role } from '../features/auth/session-state'
 export type { Role } from '../features/auth/session-state'
 
@@ -13,7 +13,7 @@ export const settingsPath = '/lainnya/pengaturan'
 export const sections = {
   home: { path: '/', label: 'Beranda', icon: House },
   service: { path: '/servis', label: 'Servis', icon: Wrench },
-  stock: { path: '/stok', label: 'Stok', icon: Boxes },
+  stock: { path: '/stok', label: 'Stok', icon: Package },
   cashier: { path: '/kasir', label: 'Kasir', icon: Receipt },
   approvals: { path: '/persetujuan', label: 'Persetujuan', icon: ShieldCheck },
   reports: { path: '/laporan', label: 'Laporan', icon: ChartNoAxesColumn },

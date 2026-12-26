@@ -34,7 +34,7 @@ export function ActionMenu({ label = 'Lainnya', items, className = '' }: {
     <summary className="button button--ghost list-none [&::-webkit-details-marker]:hidden">
       {label}<ChevronDown size={16} aria-hidden="true" />
     </summary>
-    <ul className="absolute right-0 z-20 mt-1 grid min-w-48 max-w-[min(20rem,calc(100vw-2rem))] gap-1 rounded-lg border border-line bg-surface p-1 shadow-card" role="list">
+    <ul className="absolute right-0 z-20 mt-1 grid min-w-48 max-w-[min(20rem,calc(100vw-2rem))] gap-1 rounded-lg border border-line bg-surface p-1 shadow-pop" role="list">
       {items.map((item) => <li key={item.key} className="min-w-0">
         <button type="button" disabled={item.disabled}
           className="button button--text w-full min-w-0 justify-start text-start"

@@ -6,8 +6,8 @@ import { Button, ButtonLink, Input, StatusBadge } from '../../shared/ui/primitiv
 import { useCashierApi } from '../cashier/cashierApi'
 import { invoiceDocument, invoiceNumber } from '../cashier/cashierDocument'
 import { PrintButton } from '../cashier/PrintButton'
-import { DiscountFields, useDiscountDraft } from './DiscountEditor'
-import type { EditorLine } from './DiscountEditor'
+import { BillTotals, DiscountFields, useDiscountDraft } from './DiscountEditor'
+import type { DiscountDraft, EditorLine } from './DiscountEditor'
 import { toCents } from './discountMath'
 import { estimateMoney, quantityText } from './PkbEstimationForms'
 import type { EstimationFlow } from './PkbEstimationSection'
@@ -28,9 +28,9 @@ function qty(line: FinalBillLine) {
 }
 
 /** Lembar tagihan: dipakai untuk pratinjau dan tagihan yang sudah diajukan. */
-export function BillPaper({ pkb, lines, totals, title }: {
+export function BillPaper({ pkb, lines, totals, title, draft }: {
   pkb: Pick<PkbDetail, 'number' | 'plate' | 'vehicle'>; lines: readonly FinalBillLine[]; title: string
-  totals: { subtotal: bigint; lineDiscount: bigint; orderDiscount: bigint; orderLabel?: string }
+  totals: { subtotal: bigint; lineDiscount?: bigint; orderDiscount?: bigint; orderLabel?: string }; draft?: DiscountDraft
 }) {
   return <article className="qb-quote-paper qs-paper" aria-label={title}>
     <header>
@@ -39,7 +39,7 @@ export function BillPaper({ pkb, lines, totals, title }: {
     </header>
     <ul className="qs-lines" aria-label="Item tagihan">
       {lines.map((line) => {
-        const discount = toCents(line.discount ?? line.suggested_discount)
+        const discount = draft ? draft.lineCents(line.line_id) : toCents(line.discount ?? line.suggested_discount)
         const reduced = toCents(line.qty) < toCents(line.quoted_qty)
         return <li key={line.line_id} className="qs-line">
           <span className="min-w-0 wrap-anywhere">{line.label}
@@ -50,12 +50,7 @@ export function BillPaper({ pkb, lines, totals, title }: {
         </li>
       })}
     </ul>
-    <dl className="qs-totals">
-      <div><dt>Subtotal</dt><dd>{formatRupiahCents(totals.subtotal)}</dd></div>
-      {totals.lineDiscount > 0n && <div><dt>Diskon item</dt><dd>− {formatRupiahCents(totals.lineDiscount)}</dd></div>}
-      {totals.orderDiscount > 0n && <div><dt>Diskon{totals.orderLabel ?? ''}</dt><dd>− {formatRupiahCents(totals.orderDiscount)}</dd></div>}
-      <div className="qs-grand"><dt>Total tagihan</dt><dd>{formatRupiahCents(totals.subtotal - totals.lineDiscount - totals.orderDiscount)}</dd></div>
-    </dl>
+    <BillTotals {...totals} total="Total tagihan" draft={draft} />
   </article>
 }
 
@@ -64,7 +59,7 @@ export function billTotals(bill: FinalBill) {
     orderLabel: bill.discount_type === 'percent' && bill.discount_value ? ` ${Number(bill.discount_value)}%` : undefined }
 }
 
-function OwnerBillDecision({ flow, pkbId, bill, onSaved }: { flow: EstimationFlow; pkbId: string; bill: FinalBill; onSaved: (message: string) => void }) {
+function OwnerBillDecision({ flow, pkb, bill, onSaved }: { flow: EstimationFlow; pkb: PkbDetail; bill: FinalBill; onSaved: (message: string) => void }) {
   const lines: EditorLine[] = bill.lines.map((line) => ({ id: line.line_id, label: line.label, detail: kindLabels[line.kind], amount: toCents(line.amount) }))
   const draft = useDiscountDraft(toCents(bill.subtotal), lines, {
     lines: Object.fromEntries(bill.lines.map((line) => [line.line_id, toCents(line.discount ?? line.suggested_discount)])),
@@ -81,16 +76,17 @@ function OwnerBillDecision({ flow, pkbId, bill, onSaved }: { flow: EstimationFlo
     if (outcome === 'approved' && draft.result.error) { setError(draft.result.error); return }
     setError('')
     const discount = outcome === 'approved' ? draft.payload() : { lineDiscounts: [], discountType: null, discountValue: null }
-    void command.execute((signal) => flow.api!.decideFinalBill(pkbId, bill.id, key, { outcome, ...discount, note: note.trim() || null }, signal),
+    void command.execute((signal) => flow.api!.decideFinalBill(pkb.id, bill.id, key, { outcome, ...discount, note: note.trim() || null }, signal),
       () => onSaved(outcome === 'approved' ? 'Tagihan aktual disetujui Owner dan siap dikirim ke pelanggan.' : 'Tagihan dikembalikan ke petugas.'),
       (failure) => setError(estimationError(failure)))
   }
   return <section aria-label="Persetujuan tagihan" className="qs-owner">
-    <h3 className="font-bold">Persetujuan Owner</h3>
-    <p className="field-hint">Diskon terisi dari ACC penawaran (diskon item disesuaikan dengan jumlah terpakai). Ubah bila perlu.</p>
-    <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
+    <h3>Diskon</h3>
+    <p className="field-hint -mt-4">Diskon terisi dari ACC penawaran (diskon item disesuaikan dengan jumlah terpakai). Ubah bila perlu.</p>
+    <fieldset disabled={command.pending} className="grid min-w-0 gap-5 border-0 p-0">
       <legend className="sr-only">Diskon dan catatan tagihan</legend>
       <DiscountFields draft={draft} lines={lines} name="bill-discount-kind" />
+      <BillPaper pkb={pkb} lines={bill.lines} title={`Tagihan aktual v${bill.version}`} totals={{ subtotal: toCents(bill.subtotal) }} draft={draft} />
       <label className="grid gap-1 text-sm font-semibold">Catatan (wajib bila dikembalikan)
         <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} /></label>
     </fieldset>
@@ -139,6 +135,7 @@ export function FinalBillSection({ pkb, flow, revision, onLocked }: {
   }
   const preview = data.preview
   const showPreview = !latest || latest.status === 'returned'
+  const deciding = latest?.status === 'pending' && data.can_decide
   return <div className="qs">
     <div className="qs-head">
       <p className="field-hint">Hanya item yang disetujui pelanggan dan benar-benar terpakai. Item ditolak tidak ikut ditagihkan.</p>
@@ -152,9 +149,9 @@ export function FinalBillSection({ pkb, flow, revision, onLocked }: {
       ? <BillPaper pkb={pkb} lines={preview.lines} title="Perkiraan tagihan aktual" totals={{ subtotal: toCents(preview.subtotal),
         lineDiscount: toCents(preview.suggested_line_discount), orderDiscount: toCents(preview.suggested_order_discount) }} />
       : <p className="field-hint">Belum ada item disetujui yang terpakai.</p>
-      : <BillPaper pkb={pkb} lines={latest!.lines} title={`Tagihan aktual v${latest!.version}`} totals={billTotals(latest!)} />}
-    {latest?.status === 'pending' && (data.can_decide
-      ? <OwnerBillDecision key={latest.id} flow={flow} pkbId={pkb.id} bill={latest} onSaved={saved} />
+      : !deciding && <BillPaper pkb={pkb} lines={latest!.lines} title={`Tagihan aktual v${latest!.version}`} totals={billTotals(latest!)} />}
+    {latest?.status === 'pending' && (deciding
+      ? <OwnerBillDecision key={latest.id} flow={flow} pkb={pkb} bill={latest} onSaved={saved} />
       : <p className="field-hint">Diajukan {latest.submitted_by ? latest.submitted_by + ' · ' : ''}{formatWorkshopTimestamp(latest.submitted_at)}.
         Menunggu Owner menyetujui dan menetapkan diskon akhir.</p>)}
     {latest?.status === 'approved' && <p className="field-hint">Disetujui {latest.decided_by ?? 'Owner'}

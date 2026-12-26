@@ -67,6 +67,6 @@ export function NotificationsPanel({ dismiss }: { dismiss: () => void }) {
           {result.data.items.map((item) => <NotificationItem key={item.id} item={item} onOpen={open} />)}
         </ul>
       </>)}
-    <Link className="notification-settings" to={settingsPath} onClick={dismiss}><Settings size={15} aria-hidden="true" /> Atur push notification</Link>
+    <Link className="notification-settings" to={settingsPath} onClick={dismiss}><Settings size={16} aria-hidden="true" /> Atur push notification</Link>
   </div>
 }

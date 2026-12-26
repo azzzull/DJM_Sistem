@@ -119,7 +119,7 @@ function NonStockItems({ job, items, editable, owner, onAction }: {
   onAction: (action: NonStockAction, item?: NonStockItem) => void
 }) {
   return <div className="grid min-w-0 gap-2">
-    {items.length > 0 && <ul aria-label="Barang Non-Stok" className="grid min-w-0 gap-2">
+    {items.length > 0 && <ul aria-label="Barang Non-Stok" className="divided-list">
       {items.map((item) => {
         const line = job.quotes[0]?.lines.find((line) => line.kind === 'non_stock' && line.reference_id === item.id)
         const approved = line?.decision?.outcome === 'approved'
@@ -133,7 +133,7 @@ function NonStockItems({ job, items, editable, owner, onAction }: {
         if (editable && approved && item.state === 'purchased' && job.status === 'in_progress') actions.push('install')
         if (job.status !== 'completed' && (item.state === 'proposed' || item.state === 'authorized')) actions.push('cancel')
         if (job.status !== 'completed' && (item.state === 'purchased' || item.state === 'installed')) actions.push('return')
-        return <li key={item.id} className="grid min-w-0 gap-2 rounded-lg border border-line p-2">
+        return <li key={item.id} className="grid min-w-0 gap-2">
           <p className="font-semibold wrap-anywhere">{item.label} · {quantityText(item.qty, item.unit)}</p>
           <p className="field-hint">{item.state === 'authorized' && ordered ? 'Dipesan · menunggu barang datang' : nonStockStates[item.state]}
             {item.state === 'authorized' && !approved && (line ? ' · Menunggu ACC pelanggan' : job.quotes[0]
@@ -195,13 +195,13 @@ function QuoteDetails({ quote, decide, issue, pkbNumber, completed, actionsOnly 
       {quote.status === 'superseded' && ' · Digantikan revisi'}</p>
     {decide && quote.lines.some(({ decision }) => !decision) && <Button variant="light" className="justify-self-start"
       onClick={decide}>Catat Keputusan</Button>}
-    <ul className="grid min-w-0 gap-2" aria-label={'Item penawaran versi ' + quote.version}>
+    <ul className="divided-list" aria-label={'Item penawaran versi ' + quote.version}>
       {quote.lines.map((line) => {
         const approved = line.decision?.outcome === 'approved'
         const available = (line.stock && stockMillis(line.stock.available) > 0n) ?? false
         const hasRemaining = (line.stock && stockMillis(line.stock.remaining) > 0n) ?? false
         const shortage = line.stock ? stockMillis(line.stock.remaining) - stockMillis(line.stock.available) : 0n
-        return <li key={line.id} className="grid min-w-0 gap-1 rounded-lg border border-line p-2">
+        return <li key={line.id} className="grid min-w-0 gap-1">
           <div className="flex min-w-0 flex-wrap items-start gap-2">
             <p className="min-w-0 grow font-semibold wrap-anywhere">{[line.label, line.sku, line.brand, line.part_number].filter(Boolean).join(' · ')}</p>
             <StatusBadge tone={approved ? 'green' : line.decision ? 'red' : 'amber'}>

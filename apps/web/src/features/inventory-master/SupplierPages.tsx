@@ -53,7 +53,7 @@ export function SupplierDirectoryPage({ path }: { path: string }) {
   ]
   return <>
     <DetailHeader title="Master Supplier" backTo={masterPath} backLabel="Kembali ke Master Data"
-      action={isOwner && <Button onClick={() => setCreating(true)}><Plus size={17} aria-hidden="true" />Tambah Supplier</Button>} />
+      action={isOwner && <Button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />Tambah Supplier</Button>} />
     <InventoryRead read={read} label="Daftar supplier">{(items) => <InventoryDirectory items={items} label="Supplier" path={path}
       columns={columns} options={statuses} statusOf={(item) => item.active ? 'active' : 'inactive'}
       searchValues={(item) => [item.name, item.phone, item.address]}
@@ -72,7 +72,7 @@ export function SupplierDetailPage({ path, id }: { path: string; id: string }) {
   return <>
     <DetailHeader title={item?.name ?? 'Detail Supplier'} backTo={path} backLabel="Kembali ke Supplier"
       action={item && isOwner && <Button onClick={() => setEditing(true)}>Edit Supplier</Button>} />
-    <p role="status" className={notice ? 'field-hint pb-3' : 'sr-only'}>{notice}</p>
+    <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     <InventoryRead read={read} label="Detail supplier">{(current) => current ? <>
       <DetailSection title="Informasi supplier">
         <InventoryFields values={[

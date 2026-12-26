@@ -1,6 +1,6 @@
 import { Fragment, useId } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
 import { PageHeader } from '../PageHeader'
@@ -11,16 +11,12 @@ export function ModuleCard({ title, description, icon: Icon, to, status }: {
   title: string; description: string; icon: LucideIcon; to?: string; status?: string
 }) {
   const content = <>
-    <div className="module-card-top">
-      <span className="management-icon"><Icon size={22} aria-hidden="true" /></span>
-      {status && <StatusBadge>{status}</StatusBadge>}
-      {to && <ArrowRight className="module-arrow" size={18} aria-hidden="true" />}
-    </div>
-    <h2>{title}</h2>
-    <p className="subheading">{description}</p>
+    <span className="management-icon"><Icon size={20} aria-hidden="true" /></span>
+    <div className="min-w-0"><h2>{title}</h2><p className="subheading">{description}</p></div>
+    {status ? <StatusBadge>{status}</StatusBadge> : to && <ChevronRight className="module-arrow" size={18} aria-hidden="true" />}
   </>
-  return to ? <Link to={to} className="card module-card">{content}</Link>
-    : <div className="card module-card">{content}</div>
+  return to ? <Link to={to} className="card module-card module-card--row">{content}</Link>
+    : <div className="card module-card module-card--row">{content}</div>
 }
 
 export type DataColumn<T> = {

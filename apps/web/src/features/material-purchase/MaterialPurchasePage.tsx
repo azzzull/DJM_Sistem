@@ -42,7 +42,7 @@ function MaterialPurchaseList() {
 
   return <>
     <PageHeader title="Belanja Material" description="Catat belanja sparepart dan lihat total pengeluaran."
-      action={<ButtonLink to={`${materialPurchasePath}/baru`}><Plus size={17} aria-hidden="true" />Catat Belanja</ButtonLink>} />
+      action={<ButtonLink to={`${materialPurchasePath}/baru`}><Plus size={16} aria-hidden="true" />Catat Belanja</ButtonLink>} />
     <div className="grid min-w-0 gap-4">
       <Card className="grid min-w-0 gap-4 p-4 sm:p-5">
         <div className="belanja-toolbar">
@@ -75,7 +75,7 @@ function BillsByDay({ bills, days }: { bills: PurchaseBill[]; days: { date: stri
       return <section key={date} className="grid min-w-0 gap-2" aria-label={formatPurchaseDate(date, true)}>
         <h3 className="belanja-day"><span>{formatPurchaseDate(date, true)}</span>
           <strong>{day ? money(day.total) : formatRupiahCents(0n)}</strong></h3>
-        <ul className="belanja-bills">
+        <ul className="divided-list">
           {items.map((bill) => <li key={bill.kind + bill.id}><BillRow bill={bill} /></li>)}
         </ul>
       </section>

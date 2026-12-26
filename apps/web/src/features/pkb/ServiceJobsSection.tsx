@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ClipboardList } from 'lucide-react'
+import { Check, ClipboardList } from 'lucide-react'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { formatWorkshopTimestamp as jobTime } from '../../shared/ui/dateTime'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -282,7 +282,7 @@ function PkbProgress({ phase }: { phase: PkbPhase }) {
   return <ol className="pkb-progress" aria-label="Tahap PKB">
     {pkbPhases.map(({ label }, index) => <li key={label} className="pkb-progress-item"
       aria-current={index === current ? 'step' : undefined} data-done={index < current || phase === 'done' ? 'true' : undefined}>
-      <span className="pkb-progress-dot" aria-hidden="true">{index < current || phase === 'done' ? '✓' : index + 1}</span>
+      <span className="pkb-progress-dot" aria-hidden="true">{index < current || phase === 'done' ? <Check size={14} strokeWidth={2.5} /> : index + 1}</span>
       <span className="pkb-progress-label">{label}</span>
     </li>)}
   </ol>
@@ -476,9 +476,9 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const hasHistory = recordCount > 0 || !!inspection || !!context?.mechanics.length
 
   const complaint = <section aria-label="Keluhan pelanggan" className="card grid min-w-0 gap-2 p-4 min-[701px]:p-5">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-brand">Keluhan pelanggan</h2>
+      <h2 className="text-base font-semibold">Keluhan pelanggan</h2>
       <p className="complaint-text wrap-anywhere whitespace-pre-wrap">{pkb.complaint || 'Belum ada keluhan tercatat.'}</p>
-      <p className="field-hint">Dasar dari daftar pekerjaan di bawah, baik permintaan pelanggan maupun rekomendasi mekanik.</p>
+      <p className="field-hint">Dasar dari daftar pekerjaan, baik permintaan pelanggan maupun rekomendasi mekanik.</p>
     </section>
   const inspectionPdf = data && plans.some(({ source }) => source === 'inspection')
     ? <InspectionPdfButton pkb={pkb} plans={plans} records={data.records} api={unified} /> : undefined
@@ -488,10 +488,8 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       {result.status === 'loading' && <LoadingState label="Memuat pekerjaan servis…" />}
       {result.status === 'error' && <ErrorState title="Data servis gagal dimuat" description={result.description} onRetry={retry} />}
       {data && (jobs.length ? <>
-        <ul className="grid min-w-0 gap-2" aria-label="Daftar pekerjaan" role="list">
-          {jobs.map((job) => <li key={job.id} className="min-w-0">
-            <Card className={`min-w-0 p-3 ${next?.jobId === job.id || job.status === 'in_progress' ? 'border-brand' : ''}`}>{renderJob(job)}</Card>
-          </li>)}
+        <ul className="divided-list" aria-label="Daftar pekerjaan" role="list">
+          {jobs.map((job) => <li key={job.id} className="min-w-0">{renderJob(job)}</li>)}
         </ul>
       </> : <EmptyState icon={ClipboardList} title="Belum ada pekerjaan."
         description={canWrite ? 'Mulai dari Langkah Berikutnya di atas.' : undefined} />)}
@@ -508,7 +506,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const quoteCollapsed = ((phase === 'work' || phase === 'approved') && !openQuote) || billOn
   const quoteSection = estimateJobs.length === 0 ? null : quoteCollapsed
     ? <Accordion title={billOn ? 'Penawaran' : 'Penawaran Disetujui'} summary={`${quotedJobs.length} pekerjaan`}>
-      {pdfButton}{quoteBill}
+      <div className="grid min-w-0 justify-items-start gap-4 *:max-w-full">{pdfButton}{quoteBill}</div>
     </Accordion>
     : <DetailSection title={phase === 'done' ? 'Ringkasan Penawaran' : 'Penawaran'} action={pdfButton}>
       {quoteBill}
@@ -533,7 +531,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     <div className="pkb-main" data-phase={phase}>
     <section aria-labelledby={nextTitleId} className="card next-card grid min-w-0 gap-3 p-4 min-[701px]:p-5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h2 id={nextTitleId} className="font-bold">Langkah Berikutnya</h2>
+        <h2 id={nextTitleId} className="text-base font-semibold">Langkah Berikutnya</h2>
         <StatusBadge tone={phase === 'done' ? 'green' : 'blue'}>{phaseTitles[phase]}</StatusBadge>
       </div>
       <p className="subheading wrap-anywhere">{[pkb.plate, pkb.vehicle, pkb.customer].filter(Boolean).join(' · ')}</p>

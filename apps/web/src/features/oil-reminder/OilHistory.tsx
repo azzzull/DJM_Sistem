@@ -127,7 +127,7 @@ export function VehicleOilSection({ vehicleId, active }: { vehicleId: string; ac
   const saved = (message: string) => { close(); setNotice(message); retry() }
   return <DetailSection title="Ganti oli" action={active && result.status === 'ready' && <Button variant="ghost" onClick={() => { setNotice(''); setDialog('record') }}>
     <Plus size={16} aria-hidden="true" />Catat dari luar DJM</Button>}>
-    <p role="status" className={notice ? 'belanja-notice' : 'sr-only'}>{notice}</p>
+    <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     {result.status === 'ready' ? <OilHistoryView history={result.data} onCorrect={(event) => { setNotice(''); setDialog(event) }} />
       : result.status === 'error' ? <ErrorState title="Riwayat ganti oli gagal dimuat" description={result.description} onRetry={retry} />
       : <LoadingState label="Memuat riwayat ganti oli…" />}

@@ -131,7 +131,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
       aria-label={brand.name} aria-describedby={countId}
       aria-expanded={expanded} aria-controls={expanded ? `${modelsId}-${layout}` : undefined}
       onClick={() => setSelected(expanded ? '' : brand.id)}>
-      <ChevronRight size={15} aria-hidden="true" className={expanded ? 'rotate-90' : undefined} />
+      <ChevronRight size={16} aria-hidden="true" className={expanded ? 'rotate-90' : undefined} />
       <span>
         {brand.name}
         {countId && <span id={countId} className="subheading block font-normal">{brand.modelCount.toLocaleString('id-ID')} model</span>}
@@ -186,7 +186,7 @@ function CatalogList({ api, canEdit, canDeactivate }: { api: CatalogApi; canEdit
       <DetailHeader title="Merek & Model Kendaraan" description="Kelola katalog yang dipakai saat memilih kendaraan."
         backTo={masterPath} backLabel="Kembali ke Master Data"
         action={<Button onClick={() => openEditor({ kind: 'brand', action: 'create' })}><Plus size={16} aria-hidden="true" />Tambah Merek</Button>} />
-      <p className={notice ? 'field-hint pb-3' : 'sr-only'} role="status">{notice}</p>
+      <p className={notice ? 'notice' : 'sr-only'} role="status">{notice}</p>
       <Card role="region" aria-labelledby={brandsId}>
         <div className="grid min-w-0 gap-3 border-b border-line p-4">
           <h2 id={brandsId} ref={brandsHeading} tabIndex={-1} className="font-bold">Daftar merek</h2>

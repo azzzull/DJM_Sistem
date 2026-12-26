@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router'
@@ -100,12 +101,12 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
       <ol className="stepper" aria-label="Langkah Buat PKB">
         {steps.map((label, index) => <li key={label} className="stepper-item"
           aria-current={step === index + 1 ? 'step' : undefined} data-done={step > index + 1 ? 'true' : undefined}>
-          <span className="stepper-dot" aria-hidden="true">{step > index + 1 ? '✓' : index + 1}</span>
+          <span className="stepper-dot" aria-hidden="true">{step > index + 1 ? <Check size={14} strokeWidth={2.5} /> : index + 1}</span>
           <span className="min-w-0 wrap-anywhere">{label}</span>
         </li>)}
       </ol>
       <div className="grid min-w-0 gap-4">
-        <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-6" inert={locked} hidden={step !== 1}>
+        <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-5" inert={locked} hidden={step !== 1}>
           <h2 className="font-bold">Pelanggan &amp; Kendaraan</h2>
           <CustomerVehicleFields api={api} customerDialogLayout="popup" selection={selection}
             setSelection={setSelection} refreshVersion={vehicleRevision} />
@@ -122,7 +123,7 @@ export default function PkbPage({ api = unavailableContextualApi }: { api?: Cont
               event.preventDefault()
             }
           }}>
-          <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-6" inert={locked}>
+          <Card className="grid min-w-0 gap-4 p-4 min-[701px]:p-5" inert={locked}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-bold">Informasi Kendaraan Masuk</h2>
               {selection.customer && <p className="subheading min-w-0 wrap-anywhere">{selection.customer.name}</p>}

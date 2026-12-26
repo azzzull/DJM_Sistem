@@ -35,7 +35,7 @@ export default function ServicePage() {
       } />
       <div className="toolbar">
         <div className="search-field">
-          <Search size={17} aria-hidden="true" />
+          <Search size={16} aria-hidden="true" />
           <FormField label={searchLabel} labelHidden>
             {(props) => <Input {...props} type="search" placeholder={searchLabel} value={query} onChange={(event) => setQuery(event.target.value)} />}
           </FormField>

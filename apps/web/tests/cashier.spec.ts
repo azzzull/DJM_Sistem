@@ -172,6 +172,10 @@ test('Nota langsung: Admin mengajukan, Owner ACC dengan diskon, lalu dibayar tun
   await decide.getByRole('radio', { name: 'Persen (%)' }).check()
   await decide.getByLabel('Persentase diskon').fill('10')
   await expect(decide.getByRole('status', { name: 'Ringkasan diskon' })).toContainText('Rp. 40.500')
+  // Alur: isi diskon dulu, bon hasilnya di bawah isian.
+  const discountBox = (await decide.getByLabel('Persentase diskon').boundingBox())!
+  const billBox = (await decide.getByRole('article', { name: 'Nota setelah diskon' }).boundingBox())!
+  expect(billBox.y).toBeGreaterThanOrEqual(discountBox.y + discountBox.height)
   await page.setViewportSize({ width: 320, height: 700 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
   await page.screenshot({ path: process.env.DJM_SHOT_DISCOUNT ?? 'test-results/kasir-diskon.png' })

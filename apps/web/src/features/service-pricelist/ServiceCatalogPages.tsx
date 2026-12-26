@@ -99,7 +99,7 @@ export function ServiceCatalogPage() {
   const [creating, setCreating] = useState(false)
   return <>
     <DetailHeader title="Katalog & Pricelist Jasa" backTo={masterPath} backLabel="Master Data" alignActionWithTitle
-      action={isOwner && <Button onClick={() => setCreating(true)}><Plus size={17} aria-hidden="true" />Tambah Jasa</Button>} />
+      action={isOwner && <Button onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />Tambah Jasa</Button>} />
     <ReadResult read={read} label="Katalog jasa">{(items) => <ServiceDirectory items={items} isOwner={isOwner} />}</ReadResult>
     {isOwner && creating && <ServiceForm api={api} onClose={() => setCreating(false)} onSaved={(item) => {
       setCreating(false)
@@ -149,7 +149,7 @@ export function ServiceCatalogDetailPage({ id }: { id: string }) {
   return <>
     <DetailHeader title={item?.name ?? 'Detail Jasa'} backTo={serviceCatalogPath} backLabel="Katalog Jasa" alignActionWithTitle
       action={isOwner && item?.editVersion && <Button onClick={() => setEditing(true)}>Edit Jasa</Button>} />
-    <p role="status" className={notice ? 'field-hint pb-3' : 'sr-only'}>{notice}</p>
+    <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     <ReadResult read={read} label="Detail jasa">{(current) => current ? <div className="grid min-w-0 gap-4">
       <DetailSection title="Informasi Jasa">
         <dl className="grid min-w-0 gap-3 wrap-anywhere min-[550px]:grid-cols-2">

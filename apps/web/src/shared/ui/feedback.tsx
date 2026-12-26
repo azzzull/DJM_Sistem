@@ -9,7 +9,7 @@ export function EmptyState({
 }: { title: string; description?: string; icon?: LucideIcon; action?: ReactNode }) {
   return (
     <div className="feedback">
-      <Icon size={27} aria-hidden="true" />
+      <Icon size={24} aria-hidden="true" />
       <p className="feedback-title">{title}</p>
       {description && <p className="subheading">{description}</p>}
       {action}
@@ -36,7 +36,7 @@ export function ErrorState({
 }: { onRetry?: () => void; title?: string; description?: string; retryLabel?: string; action?: ReactNode }) {
   return (
     <div className="card feedback">
-      <AlertCircle size={27} aria-hidden="true" />
+      <AlertCircle size={24} aria-hidden="true" />
       <div role="alert">
         <p className="feedback-title">{title}</p>
         <p className="subheading">{description}</p>
@@ -66,7 +66,7 @@ export function OfflineNotice() {
     <div role="status">
       {!online && (
         <div className="offline-notice">
-          <WifiOff size={17} aria-hidden="true" />
+          <WifiOff size={16} aria-hidden="true" />
           <span>Anda sedang offline. Halaman yang tersimpan masih bisa dibuka.</span>
         </div>
       )}

@@ -162,8 +162,8 @@ export function MechanicDirectoryPage() {
 
   return <>
     <DetailHeader title="Mekanik" description="Kelola data mekanik bengkel." backTo={masterPath} backLabel="Master Data"
-      action={<Button disabled={!api} onClick={() => openEditor({ action: 'create' })}><Plus size={17} aria-hidden="true" />Tambah Mekanik</Button>} />
-    <p className={notice ? 'field-hint wrap-anywhere pb-3' : 'sr-only'} role="status">{notice}</p>
+      action={<Button disabled={!api} onClick={() => openEditor({ action: 'create' })}><Plus size={16} aria-hidden="true" />Tambah Mekanik</Button>} />
+    <p className={notice ? 'notice' : 'sr-only'} role="status">{notice}</p>
     <Card className="management-panel">
       {api && <DataToolbar>
         <FormField label="Cari mekanik">

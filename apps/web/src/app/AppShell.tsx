@@ -1,4 +1,4 @@
-import { Bell, ChevronUp, ShieldCheck, ShoppingCart, Truck, Users } from 'lucide-react'
+import { Bell, ChevronUp, Database, ShieldCheck, ShoppingCart, Truck } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -90,7 +90,8 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
               <p className="nav-title">Pengawasan</p>
               <NavItems role={role} section={section} desktop items={['approvals', 'reports']} />
             </div>}
-            <ul className="nav-list sidebar-master">
+            <div><p className="nav-title">Pembelian dan data</p>
+            <ul className="nav-list">
               <li><Link to={materialPurchasePath} className="nav-link"
                 aria-current={belanjaActive ? (path === materialPurchasePath ? 'page' : 'location') : undefined}>
                 <ShoppingCart aria-hidden="true" /><span>Belanja Material</span>
@@ -100,9 +101,9 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
                 <Truck aria-hidden="true" /><span>Pengadaan</span>
               </Link></li>
               <li><Link to={masterPath} className="nav-link" aria-current={masterActive ? (path === masterPath ? 'page' : 'location') : undefined}>
-                <Users aria-hidden="true" /><span>Master Data</span>
+                <Database aria-hidden="true" /><span>Master Data</span>
               </Link></li>
-            </ul>
+            </ul></div>
           </nav>
           <div className="sidebar-profile">
             <Button variant="ghost" aria-label="Akun" aria-haspopup="dialog" className="sidebar-profile-trigger" onClick={account}>
@@ -151,11 +152,10 @@ function Topbar({ role, section, notify, account }: NavProps & { notify: (anchor
         <img src={logo} alt="" className="brand-mobile" />
         <div className="min-w-0">
           <span>{section ? sections[section].label : 'Diant Jaya Motor'}</span>
-          <small>Operasional Bengkel</small>
         </div>
       </div>
       <div className="topbar-actions">
-        <span className="role-chip"><ShieldCheck size={14} aria-hidden="true" /> {roleLabels[role]}</span>
+        <span className="role-chip">{roleLabels[role]}</span>
         <NotificationButton onClick={notify} />
         <Button className="avatar account-trigger" variant="ghost" aria-label="Akun" aria-haspopup="dialog" onClick={account}>
           {role === 'owner' ? 'OW' : 'AD'}

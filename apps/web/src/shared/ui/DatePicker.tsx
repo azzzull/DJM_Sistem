@@ -93,7 +93,7 @@ export function DatePicker({
       <span id={displayId} className={selected ? undefined : 'text-muted'}>
         {selected ? format(selected, 'd MMM yyyy', { locale }) : placeholder}
       </span>
-      <CalendarDays size={17} aria-hidden="true" />
+      <CalendarDays size={16} aria-hidden="true" />
     </button>
     {popoverSupported ? (
       <div ref={popup} id={popupId} popover="auto" role="dialog" aria-labelledby={titleId}

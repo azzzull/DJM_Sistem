@@ -22,3 +22,13 @@ Untuk modul Kendaraan, Merek/Model, Mekanik, Supplier, Sparepart, dan Lokasi Rak
 Detail Pelanggan mengambil kontak dan kendaraan dari UUID rute. `CustomerForm` dipakai untuk tambah/edit, dengan opsi nonaktifkan khusus Owner. Setelah tambah, rute detail memakai UUID yang dikonfirmasi server. Setelah edit atau nonaktifkan, detail dibaca ulang. Tombol Tambah Kendaraan siap membuka `AddVehicleDialog` dengan pelanggan dan kepemilikan yang sedang ditampilkan saat API registrasi checked dan deduplikasi tersedia. Tombol Buat PKB disiapkan di detail pelanggan dan terkunci sampai API PKB siap menerima `customer_id` detail dan memvalidasi pasangan kendaraannya secara atomik. Histori servis ditandai Fase 3.
 
 Styling responsif berada di `styles/management.css`. Gunakan tautan asli untuk navigasi, pertahankan focus ring, dan terapkan animasi hanya saat preferensi pengguna mengizinkan. Hindari scroll tambahan untuk tabel/kartu. Audit 320, 360, 375, 390, 430, 768, 1024, dan 1440 px untuk konten padat dan data panjang.
+
+## Aturan visual (addendum 26 Desember 2026)
+
+- Kartu: garis 1px, sudut `--radius-card`, tanpa bayangan. Bayangan (`--shadow-pop`) hanya untuk popover, menu, dan dialog.
+- Di dalam kartu pakai baris bersekat (`.divided-list`), bukan kotak kedua. Bon (`.qb-quote-paper`) adalah pengecualian karena mewakili dokumen.
+- Deret angka memakai satu bidang bersekat garis, bukan beberapa kartu.
+- Satu tombol utama merah per kelompok aksi; aksi lain putih bergaris. Judul memakai huruf kalimat, bukan kapital semua.
+- Ikon Lucide 14/16/18/20/24 px, tebal garis dari `index.css`. Jangan pakai karakter `←` atau `✓` sebagai ikon.
+- Masukan mendahului hasil: diskon diisi dulu, lalu `BillTotals` di bon menampilkan akibatnya.
+- Pesan berhasil memakai `.notice`; peringatan memakai warna `warning`.

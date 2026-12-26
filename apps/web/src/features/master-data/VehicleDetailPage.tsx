@@ -65,7 +65,7 @@ export function VehicleDetailPage({ id }: { id: string }) {
     {result.status === 'loading' && <LoadingState label="Memuat detail kendaraan…" />}
     {result.status === 'error' && <ErrorState title="Detail kendaraan gagal dimuat" description={result.description} onRetry={retry} />}
     {vehicle && <div className="stack">
-      {(notice || state?.registered === true) && <p role="status" className="card p-4">{notice || 'Kendaraan berhasil didaftarkan.'}</p>}
+      {(notice || state?.registered === true) && <p role="status" className="notice">{notice || 'Kendaraan berhasil didaftarkan.'}</p>}
       <DetailSection title="Identitas kendaraan" action={<VehicleStatusBadge active={vehicle.active} />}>
         <dl className="management-details">
           <div><dt>Nomor polisi</dt><dd>{vehicle.plate || '—'}</dd></div>

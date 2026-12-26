@@ -2,6 +2,17 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## UI · Perapian desain dan alur diskon · 26 Desember 2026
+
+- **Status: kode selesai di PR #2, belum di-merge.** Tidak ada perubahan RPC atau migration.
+- **Alur diskon.** Owner mengisi diskon lebih dulu; bon di bawahnya langsung menampilkan diskon item, diskon total, dan total akhir. Berlaku di ACC penawaran, ACC tagihan aktual, keputusan nota langsung, dan saat Owner menyusun penawaran.
+- **Kasir di HP.** Bon tampil sebelum panel pembayaran. Pesan berhasil memakai satu gaya hijau (`.notice`) di semua halaman.
+- **Sistem desain.** Sudut `--radius-control`/`--radius-card`, garis 1px tanpa bayangan (bayangan hanya untuk popover, menu, dialog), baris bersekat pengganti kotak di dalam kartu, warna literal dipindah ke token. Merah merek, merah aksi, dan warna panel "Pekerjaan Servis" tidak berubah. Aturan ada di [SHARED_MANAGEMENT_UI](uiux/SHARED_MANAGEMENT_UI.md).
+- **Ikon.** Lucide dengan tebal garis 1,75 dan tanpa ubin merah; panah dan centang teks diganti ikon.
+- **Laporan.** Grafik punya sumbu nilai di kiri, total periode, dan sorotan batang yang dipilih; sumber penjualan menampilkan persentase.
+- **Pesan pembaruan palsu.** "Versi baru DJM siap" tidak lagi muncul sekejap pada pemasangan pertama (`src/app/pwaUpdate.ts`).
+- **Uji 26 Desember 2026.** Lint, typecheck, 52 unit test, build, dan 192 uji Playwright lulus (termasuk pemeriksaan lebar layar yang sudah ada). Layar diperiksa lewat gambar 1280 dan 390 px dengan data tiruan, bukan di HP nyata.
+
 ## Perbaikan hasil audit · 26 Desember 2026
 
 - **Status: migration 060 diterapkan ke produksi 26 Desember 2026 12.18 WIB; frontend menunggu merge PR ke master.** Bukti di [MIGRATION_STATUS](../supabase/MIGRATION_STATUS.md).
