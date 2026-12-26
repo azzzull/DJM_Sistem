@@ -2,9 +2,18 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Data · Pengosongan data tes produksi · 26 Desember 2026
+
+- **Persetujuan.** Pengguna meminta semua isi dikosongkan karena seluruhnya data tes, dan menyetujui daftar tabelnya.
+- **Target.** Project `ymxaebpmxtsecbdrsfrr`, 08:56 UTC, satu transaksi `TRUNCATE ... RESTART IDENTITY` lewat Management API. Skema, RPC, dan ledger migration tidak berubah.
+- **Dikosongkan.** 92 tabel `djm`, termasuk katalog merek dan model dari migration 004. Nomor urut mulai lagi dari awal.
+- **Dipertahankan.** `auth.users`, `staff_profiles`, `pkb_quote_review_settings`, `push_config`, `push_subscriptions`.
+- **Pengaman riwayat.** 10 trigger TRUNCATE dimatikan di dalam transaksi itu saja. Setelahnya semua trigger `djm` aktif.
+- **Cadangan.** `cadangan-djm-2026-12-26.sql` diserahkan ke pengguna dan tidak disimpan di repo karena memuat data pelanggan. SHA-256 `d74a3562ac9bda8bb559e3c8a35282f8cce35eb300ad15dd77af1ca9bfcbb1db`. Pemulihannya diuji di PostgreSQL 16 lokal: 96 tabel sama persis.
+
 ## UI · Panah kembali dan tombol back HP · 26 Desember 2026
 
-- **Status: kode selesai, belum dirilis.** Tidak ada perubahan RPC atau migration.
+- **Status: dirilis ke produksi melalui PR #4.** Tidak ada perubahan RPC atau migration.
 - **Panah kembali.** Baris teks "Kembali ke …" diganti panah di samping judul. Nama tujuannya tetap dibaca pembaca layar.
 - **Tombol back HP** (`src/shared/pageHistory.ts`). Panah kembali tidak lagi menambah riwayat; Buat Penawaran punya entri riwayat sendiri; aplikasi terpasang yang dibuka langsung di halaman dalam mendapat Beranda di belakangnya. Setelah pengajuan pengadaan tersimpan, back tidak kembali ke form kosong. Back di halaman pertama tetap menutup aplikasi, sesuai perilaku Android.
 - **Uji.** `tests/back-navigation.spec.ts` dan `tests/pkb-non-stock-simple.spec.ts` menguji riwayat di browser. Hasil lokal: 194 uji Playwright, lint, dan pemeriksaan tipe lulus. Belum diuji di HP Android atau iPhone nyata, termasuk back saat dialog terbuka.
