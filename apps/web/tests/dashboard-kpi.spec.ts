@@ -36,6 +36,8 @@ test.describe('KPI PKB dari Supabase', () => {
     await expect(checkIn.locator('.metric-value')).toHaveText('0')
     await expect(checkIn.getByText('Belum ada hari ini · WIB')).toBeVisible()
     await page.getByRole('link', { name: 'Buka Servis', exact: true }).click()
+    // URL berubah sebelum halaman lazy tampil; tunggu Beranda benar-benar dilepas agar kembali memuat ulang angka.
+    await expect(checkIn).toHaveCount(0)
     await expect(page).toHaveURL('/servis')
     kpis = { ...kpis, checked_in_today: 3, in_progress: 2, awaiting_customer_approval: 1 }
     await page.goBack()

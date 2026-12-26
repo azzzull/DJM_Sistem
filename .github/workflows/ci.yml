@@ -28,11 +28,13 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:unit
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps --no-shell chromium
       # Backend dipalsukan oleh tests/supabase-mock.ts; tidak ada akses ke Supabase produksi.
       - run: npm run test:e2e -- --retries 1
         env:
           DJM_E2E_PWA_UPGRADE: 'true'
+          # Chromium penuh: versi headless shell selalu memblokir izin notifikasi.
+          PLAYWRIGHT_CHANNEL: chromium
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -47,7 +49,7 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 2s --health-retries 20
     steps:
@@ -58,4 +60,3 @@ jobs:
           PGHOST: 127.0.0.1
           PGPORT: 5432
           PGUSER: postgres
-          PGPASSWORD: postgres
