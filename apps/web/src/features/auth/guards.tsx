@@ -8,7 +8,10 @@ export function ProtectedRoute() {
   const { state } = useAuth()
   const { pathname, search, hash } = useLocation()
   const access = routeAccess(state, Date.now())
-  if (access === 'anonymous') return <Navigate replace to="/masuk" state={{ next: pathname + search + hash }} />
+  if (access === 'anonymous') {
+    const loggedOut = state.status === 'anonymous' && state.loggedOut
+    return <Navigate replace to="/masuk" state={loggedOut ? null : { next: pathname + search + hash }} />
+  }
   if (access === 'authenticated') return <Outlet />
   return <AuthStatus />
 }

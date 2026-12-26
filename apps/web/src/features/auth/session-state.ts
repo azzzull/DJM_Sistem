@@ -20,7 +20,8 @@ type SessionState = { session: Session; revision: number }
 
 export type AuthState =
   | { status: 'unconfigured' | 'restoring' | 'signing-out' | 'logout-error'; revision: number }
-  | { status: 'anonymous'; revision: number; notice?: 'ended' | 'local-logout' }
+  // loggedOut: tombol Keluar ditekan, jadi login berikutnya mulai dari Beranda.
+  | { status: 'anonymous'; revision: number; notice?: 'ended' | 'local-logout'; loggedOut?: boolean }
   | { status: 'error'; revision: number; issue: AuthIssue; session?: Session }
   | ({ status: 'checking' | 'denied' } & SessionState)
   // recheck: profil diperiksa ulang di belakang layar; halaman dan isian form tetap terbuka.
@@ -122,7 +123,7 @@ export function authReducer(state: AuthState, action: AuthAction): AuthState {
     case 'logout-finish':
       if (state.status !== 'signing-out') return state
       return action.localCleared
-        ? { status: 'anonymous', revision, notice: action.remoteFailed ? 'local-logout' : undefined }
+        ? { status: 'anonymous', revision, notice: action.remoteFailed ? 'local-logout' : undefined, loggedOut: true }
         : { status: 'logout-error', revision }
   }
 }

@@ -127,6 +127,10 @@ test('sesi melewati kedaluwarsa dan refresh yang ditolak menutup halaman Owner',
   await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
   await expect(page.getByText('Sesi berakhir. Silakan masuk kembali.')).toBeVisible()
   await noShell(page)
+  // Sesi yang habis sendiri kembali ke halaman terakhir.
+  await page.clock.setSystemTime(new Date())
+  await submitLogin(page, accounts.owner)
+  await expect(page).toHaveURL('/persetujuan')
 })
 
 test('logout memblokir rute dan refresh tidak memulihkan akun lama', async ({ page, context }) => {
@@ -138,6 +142,16 @@ test('logout memblokir rute dan refresh tidak memulihkan akun lama', async ({ pa
   await page.goto('/persetujuan')
   await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
   await noShell(page)
+})
+
+test('setelah Keluar, login berikutnya mulai dari Beranda', async ({ page, context }) => {
+  await stubSupabase(context)
+  await login(page, accounts.owner, '/persetujuan')
+  await expect(page.getByRole('heading', { name: 'Persetujuan', exact: true })).toBeVisible()
+  await logout(page)
+  await submitLogin(page, accounts.admin)
+  await expect(page.getByRole('navigation', { name: 'Navigasi utama' }).first()).toBeVisible()
+  await expect(page).toHaveURL('/')
 })
 
 test('logout lokal saat pencabutan server gagal tetap menghapus sesi perangkat', async ({ page, context }) => {
