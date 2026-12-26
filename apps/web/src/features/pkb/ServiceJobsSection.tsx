@@ -475,7 +475,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const custodyPending = Boolean(pkb.handoverRequested && !context?.custody) || context?.custody?.status === 'left'
   const hasHistory = recordCount > 0 || !!inspection || !!context?.mechanics.length
 
-  const complaint = <section aria-label="Keluhan pelanggan" className="card complaint-card grid min-w-0 gap-2 p-4 min-[701px]:p-5">
+  const complaint = <section aria-label="Keluhan pelanggan" className="card grid min-w-0 gap-2 p-4 min-[701px]:p-5">
       <h2 className="text-sm font-bold uppercase tracking-wide text-brand">Keluhan pelanggan</h2>
       <p className="complaint-text wrap-anywhere whitespace-pre-wrap">{pkb.complaint || 'Belum ada keluhan tercatat.'}</p>
       <p className="field-hint">Dasar dari daftar pekerjaan di bawah, baik permintaan pelanggan maupun rekomendasi mekanik.</p>
@@ -531,7 +531,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     <PkbProgress phase={phase} />
     <div className="pkb-layout">
     <div className="pkb-main" data-phase={phase}>
-    <section aria-labelledby={nextTitleId} className="card next-card grid min-w-0 gap-3 border-s-4 border-s-brand p-4 min-[701px]:p-5">
+    <section aria-labelledby={nextTitleId} className="card next-card grid min-w-0 gap-3 p-4 min-[701px]:p-5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h2 id={nextTitleId} className="font-bold">Langkah Berikutnya</h2>
         <StatusBadge tone={phase === 'done' ? 'green' : 'blue'}>{phaseTitles[phase]}</StatusBadge>

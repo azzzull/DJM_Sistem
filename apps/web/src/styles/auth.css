@@ -18,8 +18,10 @@
   .auth-password { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem; }
   .auth-password-toggle { min-block-size: 2.75rem; inline-size: 2.75rem; }
   .auth-notice, .auth-error { padding: 0.75rem; border-radius: 0.625rem; }
-  .auth-notice { margin-block-end: 1rem; color: #76511a; background: #fff5e4; }
+  .auth-notice { margin-block-end: 1rem; color: var(--color-warning-ink); background: var(--color-warning-surface); }
   .auth-error { color: var(--color-action); background: var(--color-red-surface); }
   .avatar.account-trigger { min-block-size: 0; padding: 0; border: 0; border-radius: 50%; background: #eee8e5; color: #6d514b; font-weight: 800; }
   .avatar.account-trigger:hover { background: #e6dedb; }
+  .avatar.account-trigger { position: relative; }
+  .avatar.account-trigger::after { content: ""; position: absolute; inset: -0.375rem; }
 }

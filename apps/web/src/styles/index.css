@@ -15,9 +15,13 @@
   --color-line: #e9e9ec;
   --color-surface: #fff;
   --color-canvas: #f6f7f9;
+  --color-warning-surface: #fff5e4;
+  --color-warning-ink: #76511a;
+  --color-success-surface: #e9f7f2;
+  --color-success-ink: #136c56;
   --font-sans: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --radius-card: 1rem;
-  --shadow-card: 0 5px 25px rgb(30 35 45 / 3.2%);
+  --radius-card: 1.125rem;
+  --shadow-card: 0 1px 2px rgb(30 35 45 / 4%), 0 8px 28px rgb(30 35 45 / 5%);
 }
 
 @layer base {

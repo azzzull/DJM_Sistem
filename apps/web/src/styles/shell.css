@@ -265,7 +265,7 @@
     .topbar-actions { flex: none; gap: 0.4375rem; }
     .brand-mobile { display: block; flex: none; inline-size: 2.875rem; block-size: 2.1875rem; object-fit: contain; }
     .avatar { inline-size: 2rem; block-size: 2rem; }
-    .role-chip { padding: 0.375rem 0.5rem; font-size: 0.6875rem; }
+    .role-chip { padding: 0.375rem 0.5rem; font-size: 0.75rem; }
 
     .content {
       max-inline-size: 37.5rem;
@@ -291,7 +291,7 @@
       gap: 0.1875rem;
       min-block-size: 2.75rem;
       padding: 0.125rem 0.0625rem;
-      font-size: 0.625rem;
+      font-size: 0.6875rem;
       line-height: 1.15;
       text-align: center;
     }
@@ -307,6 +307,7 @@
     .topbar-title { font-size: 0.75rem; }
     .topbar-title, .topbar-actions { gap: 0.25rem; }
     .role-chip { padding-inline: 0.375rem; }
-    .bottom-nav .nav-link { font-size: 0.5625rem; }
   }
+
+  @media (max-width: 340px) { .bottom-nav .nav-link { font-size: 0.5625rem; } }
 }

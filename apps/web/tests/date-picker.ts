@@ -6,7 +6,7 @@ export async function pickDate(page: Page, trigger: Locator, value: string, dial
   const [year = 0, month = 1, day = 1] = value.split('-').map(Number)
   await trigger.click()
   const dialog = page.getByRole('dialog', { name: dialogName, exact: true })
-  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('grid')).toBeVisible()
   const label = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
     .format(new Date(year, month - 1, day))
   const target = dialog.getByRole('button', { name: new RegExp('^' + label) })

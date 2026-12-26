@@ -1,17 +1,11 @@
-import { ArrowRight, Bell, FileText, Settings, ShoppingCart, Truck, Users } from 'lucide-react'
+import { ArrowRight, Bell, Settings, ShoppingCart, Truck, Users } from 'lucide-react'
 import { Link } from 'react-router'
 import { masterPath, procurementPath, sections, settingsPath } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
 import { PageHeader } from '../../shared/ui/PageHeader'
-import { Card, StatusBadge } from '../../shared/ui/primitives'
+import { Card } from '../../shared/ui/primitives'
 import { materialPurchasePath } from '../material-purchase/materialPurchaseApi'
 import { oilReminderPath } from '../oil-reminder/oilReminder'
-
-const supportingModules = [
-  { label: 'Pengingat Ganti Oli', description: 'Tindak lanjut pelanggan', icon: Bell },
-  { label: 'Pembelian & Jasa Luar', description: 'Part dan jasa bengkel rekanan', icon: Truck },
-  { label: 'Dokumen Bengkel', description: 'PKB, kwitansi, nota, dan surat titipan', icon: FileText },
-]
 
 export function MorePage({ role }: { role: Role }) {
   return (
@@ -42,30 +36,20 @@ export function MorePage({ role }: { role: Role }) {
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </li>
-          {supportingModules.map(({ label, description, icon: Icon }) => (Icon === Truck) ? (
-            <li key={label}><Link className="menu-row menu-link" to={procurementPath}>
+          <li>
+            <Link className="menu-row menu-link" to={oilReminderPath}>
+              <span className="menu-icon"><Bell size={21} aria-hidden="true" /></span>
+              <div className="min-w-0"><strong>Pengingat Ganti Oli</strong><small>Tindak lanjut pelanggan</small></div>
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </li>
+          <li>
+            <Link className="menu-row menu-link" to={procurementPath}>
               <span className="menu-icon"><Truck size={21} aria-hidden="true" /></span>
               <div className="min-w-0"><strong>Pengadaan</strong><small>Ajukan, beli, dan terima sparepart</small></div>
               <ArrowRight size={17} aria-hidden="true" />
-            </Link></li>
-          ) : (Icon === Bell) ? (
-            <li key={label}><Link className="menu-row menu-link" to={oilReminderPath}>
-              <span className="menu-icon"><Bell size={21} aria-hidden="true" /></span>
-              <div className="min-w-0"><strong>{label}</strong><small>{description}</small></div>
-              <ArrowRight size={17} aria-hidden="true" />
-            </Link></li>
-          ) : (
-            <li key={label}>
-              <div className="menu-row">
-                <span className="menu-icon"><Icon size={21} aria-hidden="true" /></span>
-                <div className="min-w-0">
-                  <strong>{label}</strong>
-                  <small>{description}</small>
-                </div>
-                <StatusBadge>Belum tersedia</StatusBadge>
-              </div>
-            </li>
-          ))}
+            </Link>
+          </li>
           <li>
             <Link className="menu-row menu-link" to={settingsPath}>
               <span className="menu-icon"><Settings size={21} aria-hidden="true" /></span>
