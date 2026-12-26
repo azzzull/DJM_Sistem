@@ -2,6 +2,11 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Auth · Login setelah Keluar mulai dari Beranda · 26 Desember 2026
+
+- Setelah tombol **Keluar** ditekan, login berikutnya membuka Beranda. Sesi yang habis sendiri dan tautan langsung tetap membuka halaman yang dituju. Tidak ada perubahan RPC atau migration.
+- **Uji.** `tests/auth.spec.ts` menguji kedua keadaan. Status rilis mengikuti PR.
+
 ## Data · Pengosongan data tes produksi · 26 Desember 2026
 
 - **Persetujuan.** Pengguna meminta semua isi dikosongkan karena seluruhnya data tes, dan menyetujui daftar tabelnya.
