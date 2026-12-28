@@ -4,12 +4,12 @@
 
 ## Perbaikan Tahap 2 · Kendali Owner atas penawaran · 28 Desember 2026
 
-- **Status: selesai di branch kerja, belum dirilis.** Kandidat migration 062 belum diterapkan ke produksi dan harus diterapkan sebelum frontend ini.
+- **Status: migration 062 diterapkan ke produksi 28 Desember 2026 16.46 WIB; frontend menunggu merge PR ke master.**
 - **Penawaran Owner.** Penawaran yang diterbitkan Owner langsung disetujui beserta diskonnya, juga saat syarat ACC Owner menyala. Bila ada penawaran Admin yang masih menunggu di PKB yang sama, hanya penawaran Owner yang disetujui.
 - **Isi yang dilihat Owner.** `djm_decide_pkb_quote_review` menerima `p_estimate_ids`. Bila isi antrean berbeda dari yang tampil di layar, keputusan ditolak (`DJ091`) dan Owner diminta memuat ulang.
 - **Antrean.** Pengajuan yang masih menunggu ACC selalu tampil lebih dulu di tahap Penawaran.
 - **Uji.** Lokal 28 Desember 2026: lint, typecheck, 54 unit test, 201 uji Playwright, dan 15 uji SQL lulus. Uji upgrade PWA tidak dijalankan lokal. Belum diuji di HP nyata atau terhadap server produksi.
-- **Berikutnya.** Izin penerapan 062 dan rilis frontend. Menyalakan syarat ACC Owner di produksi adalah langkah terpisah sesudahnya dan memerlukan izin sendiri.
+- **Berikutnya.** Merge PR. Menyalakan syarat ACC Owner di produksi adalah langkah terpisah sesudahnya dan memerlukan izin sendiri.
 
 ## Perbaikan Tahap 1 · 28 Desember 2026
 
