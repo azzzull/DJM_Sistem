@@ -75,7 +75,9 @@ function OwnerDecision({ flow, pkbId, review, jobs, paper }: {
     if (outcome === 'approved' && draft.result.error) { setError(draft.result.error); return }
     setError('')
     const discount = outcome === 'approved' ? draft.payload() : { lineDiscounts: [], discountType: null, discountValue: null }
-    void command.execute((signal) => flow.api!.decideReview(pkbId, review.id, key, { outcome, ...discount, note: note.trim() || null }, signal),
+    // Hanya penawaran yang benar-benar tampil di lembar.
+    const estimateIds = jobs.map((job) => job.quotes[0]!.id).filter((id) => review.estimate_ids.includes(id))
+    void command.execute((signal) => flow.api!.decideReview(pkbId, review.id, key, { outcome, ...discount, estimateIds, note: note.trim() || null }, signal),
       () => flow.saved(outcome === 'approved' ? 'Penawaran disetujui Owner. Sekarang dapat dikirim ke pelanggan.' : 'Penawaran dikembalikan ke petugas.'),
       (failure) => setError(estimationError(failure)))
   }

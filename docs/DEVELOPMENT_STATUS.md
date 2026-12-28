@@ -2,9 +2,18 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Perbaikan Tahap 2 · Kendali Owner atas penawaran · 28 Desember 2026
+
+- **Status: migration 062 diterapkan ke produksi 28 Desember 2026 16.46 WIB; frontend menunggu merge PR ke master.**
+- **Penawaran Owner.** Penawaran yang diterbitkan Owner langsung disetujui beserta diskonnya, juga saat syarat ACC Owner menyala. Bila ada penawaran Admin yang masih menunggu di PKB yang sama, hanya penawaran Owner yang disetujui.
+- **Isi yang dilihat Owner.** `djm_decide_pkb_quote_review` menerima `p_estimate_ids`. Bila isi antrean berbeda dari yang tampil di layar, keputusan ditolak (`DJ091`) dan Owner diminta memuat ulang.
+- **Antrean.** Pengajuan yang masih menunggu ACC selalu tampil lebih dulu di tahap Penawaran.
+- **Uji.** Lokal 28 Desember 2026: lint, typecheck, 54 unit test, 201 uji Playwright, dan 15 uji SQL lulus. Uji upgrade PWA tidak dijalankan lokal. Belum diuji di HP nyata atau terhadap server produksi.
+- **Berikutnya.** Merge PR. Menyalakan syarat ACC Owner di produksi adalah langkah terpisah sesudahnya dan memerlukan izin sendiri.
+
 ## Perbaikan Tahap 1 · 28 Desember 2026
 
-- **Status: migration 061 diterapkan ke produksi 28 Desember 2026 16.22 WIB; frontend menunggu merge PR ke master.** Lihat [MIGRATION_STATUS](../supabase/MIGRATION_STATUS.md).
+- **Status: migration 061 diterapkan ke produksi 28 Desember 2026 16.22 WIB; PR #7 di-merge ke master dan build produksi Cloudflare berhasil 28 Desember 2026 16.35 WIB.** Lihat [MIGRATION_STATUS](../supabase/MIGRATION_STATUS.md).
 - **Isian Rupiah.** Titik selalu pemisah ribuan dan koma selalu pecahan di semua form, sehingga mengetik `350.000` menjadi 350.000.
 - **Sesi.** Pembaruan token tidak lagi memuat ulang halaman atau mengosongkan form (`useAccessToken`). Token yang lewat waktu diperbarui dulu; pengguna keluar hanya bila server menolak, bukan karena jaringan putus.
 - **PDF penawaran.** Item ditolak tidak dicetak, diskon ACC Owner dipotong, dan PDF baru tersedia setelah ACC Owner. Total di Catat Keputusan memakai hitungan yang sama.
@@ -12,7 +21,7 @@
 - **Pekerjaan ditolak.** Pekerjaan yang semua itemnya ditolak tidak menahan tagihan aktual, status, dan serah terima. Revisi penawaran tetap tersedia di menu Lainnya.
 - **Batalkan PKB.** RPC baru `djm_cancel_pkb`: hanya Owner, wajib alasan. Ditolak bila ada pekerjaan selesai, sparepart keluar, uang muka, barang non-stok yang dibeli atau dipesan, atau tagihan yang berjalan.
 - **Uji.** Hasil lokal 28 Desember 2026: lint, typecheck, 54 unit test, 201 uji Playwright (termasuk uji upgrade PWA dan lebar 320–1440 px), dan 14 uji SQL lulus. Belum diuji di HP nyata atau terhadap server produksi.
-- **Berikutnya.** Merge PR; keputusan Owner di [OPEN_DECISIONS](decisions/OPEN_DECISIONS.md).
+- **Berikutnya.** Keputusan Owner di [OPEN_DECISIONS](decisions/OPEN_DECISIONS.md).
 
 ## Auth · Login setelah Keluar mulai dari Beranda · 26 Desember 2026
 
