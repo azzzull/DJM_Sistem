@@ -64,7 +64,9 @@ export type LineDiscount = { line_id: string; amount: string }
 export type QuoteReviewContext = { pkb_id: string; required: boolean; can_decide: boolean; reviews: QuoteReview[]; unsubmitted: string[]
   auto_submit: boolean }
 export type ReviewDecision = { outcome: 'approved' | 'returned'; discountType: 'percent' | 'amount' | null; discountValue: string | null; note: string | null
-  lineDiscounts?: LineDiscount[] }
+  lineDiscounts?: LineDiscount[]
+  /** Penawaran yang dilihat Owner; server menolak bila isinya sudah berbeda. */
+  estimateIds: string[] }
 export type DeferredRecommendation = { id: string; line_id: string; status: 'open' | 'done' | 'dismissed'; description: string
   follow_up_on: string | null; note: string | null; pkb_id: string; pkb_number: string; quoted_amount: string; created_at: string
   created_by: string | null; closed_at: string | null; closed_note: string | null; closed_pkb_id: string | null }
@@ -255,7 +257,8 @@ function createApi(token: AccessToken) {
       const row = await rpc('djm_get_pkb_quote_review', { p_pkb_id: pkbId }, signal)
       if (row.pkb_id !== pkbId) invalid()
       return { pkb_id: pkbId, required: boolean(row.required), can_decide: boolean(row.can_decide),
-        reviews: rows(row.reviews, quoteReview), unsubmitted: rows(row.unsubmitted, uuid), auto_submit: row.auto_submit === true }
+        // Yang masih menunggu ACC selalu di depan, walau ada pengajuan lain yang lebih baru.
+        reviews: rows(row.reviews, quoteReview).sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending')), unsubmitted: rows(row.unsubmitted, uuid), auto_submit: row.auto_submit === true }
     },
     async submitReview(pkbId: string, requestKey: string, estimateIds: string[], signal: AbortSignal) {
       const row = await rpc('djm_submit_pkb_quote_review', { p_pkb_id: pkbId, p_request_key: requestKey, p_estimate_ids: estimateIds }, signal)
@@ -265,7 +268,7 @@ function createApi(token: AccessToken) {
       // 048 mencabut overload 047; bila 048 aktif, keputusan selalu membawa daftar diskon item (boleh kosong).
       const row = await rpc('djm_decide_pkb_quote_review', { p_pkb_id: pkbId, p_review_id: reviewId, p_request_key: requestKey,
         p_outcome: fields.outcome, p_line_discounts: fields.lineDiscounts ?? [],
-        p_discount_type: fields.discountType, p_discount_value: fields.discountValue, p_note: fields.note }, signal)
+        p_discount_type: fields.discountType, p_discount_value: fields.discountValue, p_note: fields.note, p_estimate_ids: fields.estimateIds }, signal)
       if (row.id !== reviewId) invalid()
       return reviewId
     },
@@ -370,6 +373,7 @@ export function estimationError(error: unknown) {
     case '40001': return 'Data atau harga resmi berubah. Tutup dialog dan muat ulang.'
     case '42501': return 'Akses ditolak. Periksa peran atau sesi staf.'
     case 'DJ090': return 'Penawaran harus disetujui Owner sebelum keputusan pelanggan dicatat.'
+    case 'DJ091': return 'Isi penawaran berubah sejak Anda membukanya. Muat ulang halaman, lalu periksa lagi sebelum menyetujui.'
     case 'DJ089': return 'Persetujuan harga Owner tidak berlaku lagi. Muat ulang dan minta ulang harga.'
     case 'DJ070': return 'Harga perlu ditetapkan Owner di Master Data.'
     case 'DJ071': return 'Pekerjaan dan item harus disetujui pelanggan.'

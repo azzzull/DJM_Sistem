@@ -94,9 +94,21 @@ for (const role of ['admin', 'owner'] as const) {
     await expect(box.getByRole('status')).toContainText('Rp. 90.000')
     await box.getByRole('button', { name: /^Setujui/ }).click()
     await expect.poll(() => decided.length).toBe(1)
-    expect(decided[0]).toMatchObject({ p_pkb_id: pkbId, p_review_id: review.id, p_outcome: 'approved', p_discount_type: 'percent', p_discount_value: '10' })
+    expect(decided[0]).toMatchObject({ p_pkb_id: pkbId, p_review_id: review.id, p_outcome: 'approved', p_discount_type: 'percent', p_discount_value: '10',
+      p_estimate_ids: [quote.id] })
   })
 }
+
+test('Penawaran yang masih menunggu tetap tampil walau ada ACC yang lebih baru; isi berubah ditolak dengan pesan jelas', async ({ page, context }) => {
+  const base = pkbMock({ role: 'owner', quotes: [quote],
+    review: { reviews: [{ ...approvedReview, id: id(41), estimate_ids: [id(39)] }, review], unsubmitted: [] } })
+  await stubSupabase(context, { pkb: (rpc, args) => rpc === 'djm_decide_pkb_quote_review'
+    ? { status: 400, json: { code: 'DJ091', message: 'Isi penawaran berubah sejak dibuka.', details: null, hint: null } } : base(rpc, args) })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  const box = page.getByRole('region', { name: 'Persetujuan Owner' })
+  await box.getByRole('button', { name: /^Setujui/ }).click()
+  await expect(box.getByRole('alert')).toHaveText('Isi penawaran berubah sejak Anda membukanya. Muat ulang halaman, lalu periksa lagi sebelum menyetujui.')
+})
 
 const mainHeadings = (page: import('@playwright/test').Page) =>
   page.locator('.pkb-main > .pkb-phase-section').locator('h2').allInnerTexts()

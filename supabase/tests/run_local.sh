@@ -76,4 +76,6 @@ check "${prefix}_t85" 85_approved_bill_guard_and_reversals_local.sql
 
 stage 058 t86; migrate "${prefix}_t86" 59 61
 check "${prefix}_t86" 86_declined_jobs_and_pkb_cancel_local.sql
+stage 058 t87; migrate "${prefix}_t87" 59 62
+check "${prefix}_t87" 87_owner_quote_control_local.sql
 exit $status

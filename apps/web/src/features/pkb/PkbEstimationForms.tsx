@@ -592,7 +592,7 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
       return [{ line_id: id, amount }]
     })
     await api.decideReview(context.pkb_id, reviewId, decideKey.current, { outcome: 'approved', lineDiscounts,
-      discountType: payload.discountType, discountValue: payload.discountValue, note: null }, signal)
+      discountType: payload.discountType, discountValue: payload.discountValue, note: null, estimateIds: [...estimateIds] }, signal)
   }
   const revising = job.quotes.length > 0
 

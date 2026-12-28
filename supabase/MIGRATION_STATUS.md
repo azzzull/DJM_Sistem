@@ -2,6 +2,14 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Kandidat 062 · Kendali Owner atas penawaran
+
+- **Status: kandidat, BELUM diterapkan ke produksi.** Pengguna menyetujui pengerjaan di branch kerja pada 28 Desember 2026 tanpa penerapan ke produksi. Belum ada entri ledger.
+- **File.** `migrations/20261228006200_062_owner_quote_control.review.sql`, SHA-256 `DEF4455A0AB1D034CFE366E591CF23CA5A3D51AAD3768667EDE2D7B89CAD4058`.
+- **Isi.** `djm_submit_pkb_quote_review` mengembalikan antrean yang sudah memuat penawaran yang sama dan memisahkan penawaran Owner dari antrean petugas lain. `djm_decide_pkb_quote_review` diganti versi dengan `p_estimate_ids` (fungsi lama dihapus dalam transaksi yang sama). Tidak ada tabel atau data yang diubah, dan syarat ACC Owner tidak dinyalakan.
+- **Uji lokal PostgreSQL 16 PASS.** `tests/run_local.sh`: `tests/87_owner_quote_control_local.sql` 14 OK, dan tes 73, 75–86 tetap lulus.
+- **Urutan rilis.** Terapkan 062 sebelum frontend baru. Frontend lama tetap berjalan selama syarat ACC Owner belum menyala; nyalakan syarat itu setelah frontend baru dipakai semua perangkat.
+
 ## Migration 061 · Pekerjaan ditolak tidak menahan tagihan, pembatalan PKB oleh Owner
 
 - **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 061 dan PR ke master pada 28 Desember 2026. Dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-28 09:22:26Z (16.22 WIB). Tidak ada entri ledger untuk 20261228006100; ledger 050–061 perlu direkonsiliasi sebelum memakai `supabase db push`. Kepala file masih bertuliskan kandidat karena isi file dipertahankan sesuai SHA-256.
