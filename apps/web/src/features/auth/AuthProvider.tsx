@@ -8,6 +8,12 @@ import type { AccessToken, AuthState } from './session-state'
 
 const expiredCodes = new Set(['session_expired', 'session_not_found', 'refresh_token_not_found', 'refresh_token_already_used'])
 const verificationTimeout = 10_000
+
+/** Putuskan notifikasi push perangkat ini. Server menghapus alamat yang sudah mati pada pengiriman berikutnya. */
+async function endPushSubscription() {
+  const registration = await navigator.serviceWorker?.getRegistration()
+  await (await registration?.pushManager?.getSubscription())?.unsubscribe()
+}
 const sessionTiming = () => ({ now: Date.now(), online: navigator.onLine })
 
 type AuthContextValue = {
@@ -164,6 +170,8 @@ export function AuthProvider({ client, children }: { client: SupabaseClient | nu
     pendingLogout.current = request
     dispatch({ type: 'logout-start' })
     let remoteFailed = true
+    // Tidak ditunggu: menunda Keluar membuat sesi masih ada bila halaman langsung dimuat ulang.
+    endPushSubscription().catch(() => undefined)
     try {
       const { error } = await client.auth.signOut({ scope: 'local' })
       remoteFailed = Boolean(error)

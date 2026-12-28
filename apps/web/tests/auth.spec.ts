@@ -154,6 +154,18 @@ test('setelah Keluar, login berikutnya mulai dari Beranda', async ({ page, conte
   await expect(page).toHaveURL('/')
 })
 
+test('Keluar memutus langganan push perangkat walau server tidak terjangkau', async ({ page, context }) => {
+  await stubSupabase(context, { logout: () => ({ status: 500, json: { msg: 'Server tidak terjangkau' } }) })
+  await page.addInitScript(() => {
+    const subscription = { unsubscribe: async () => { sessionStorage.setItem('push-off', '1'); return true } }
+    navigator.serviceWorker.getRegistration = (async () => ({ pushManager: { getSubscription: async () => subscription } })) as never
+  })
+  await login(page, accounts.owner)
+  await logout(page)
+  await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toBeVisible()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('push-off'))).toBe('1')
+})
+
 test('logout lokal saat pencabutan server gagal tetap menghapus sesi perangkat', async ({ page, context }) => {
   await stubSupabase(context, {
     logout: () => ({ status: 500, json: { msg: 'Fixture tidak dapat mencabut refresh token' } }),

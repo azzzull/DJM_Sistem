@@ -2,6 +2,13 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Kandidat 063 · PKB Rp. 0 dan penitipan kendaraan
+
+- **Status: kandidat, BELUM diterapkan ke produksi.** Pengguna menyetujui pengerjaan di branch kerja pada 28 Desember 2026 tanpa penerapan ke produksi. Belum ada entri ledger.
+- **File.** `migrations/20261228006300_063_free_pkb_and_custody.review.sql`, SHA-256 `64F1B8A0C06E1112F8E5EE52B71A398D63CBAB6A17CDBE04E32F4C2452E01D4B`.
+- **Isi.** `djm_submit_pkb_final_bill` menerima tagihan Rp. 0 bila ada item terpakai; daftar barang titipan menerima `etoll` (constraint diganti yang lebih luas dan `djm_save_vehicle_overnight_custody` disesuaikan); trigger baru `close_custody_on_release` pada `djm.service_orders`. Data lama tidak diubah.
+- **Uji lokal PostgreSQL 16 PASS.** `tests/run_local.sh`: `tests/88_free_pkb_and_custody_local.sql` 8 OK, dan tes 73, 75–87 tetap lulus.
+
 ## Migration 062 · Kendali Owner atas penawaran
 
 - **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 062 dan PR ke master pada 28 Desember 2026. Dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-28 09:46:21Z (16.46 WIB). Tidak ada entri ledger untuk 20261228006200; ledger 050–062 perlu direkonsiliasi sebelum memakai `supabase db push`. Kepala file masih bertuliskan kandidat karena isi file dipertahankan sesuai SHA-256.

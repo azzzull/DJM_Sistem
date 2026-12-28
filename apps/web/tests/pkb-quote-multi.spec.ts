@@ -111,3 +111,52 @@ test('Kegagalan di pekerjaan kedua melaporkan yang sudah tersimpan', async ({ pa
   await expect(page.getByRole('status').filter({ hasText: 'Penawaran diajukan ke Owner untuk disetujui.' })).toContainText('Gagal untuk Servis rem')
   expect(issued).toHaveLength(2)
 })
+
+test('Menambah barang non-stok tidak membuang draf penawaran dan PKB dimuat ulang setelah kembali', async ({ page, context }) => {
+  const added: Record<string, unknown>[] = []
+  let loads = 0
+  await stubSupabase(context, {
+    inventory: () => ok([product]), catalogManagement: () => ok([]),
+    servicePricelist: (rpc) => rpc === 'djm_list_service_catalog' ? ok([]) : ok({ tariff: null, source: 'UNAVAILABLE' }),
+    pkb(rpc, args) {
+      if (rpc === 'djm_get_service_order') return ok({ id: pkbId, order_number: 'PKB-QA-041', status: 'diagnosing', checked_in_at: sentAt,
+        customer: 'Pelanggan Uji', vehicle: 'Pabrikan Uji Model Uji', plate: 'B 041 QA', complaint: 'Servis', note: null,
+        handover_requested: false, odometer_km: 42000, entrusted_items: [], created_by_name: 'Admin Uji', mechanics: [] })
+      if (rpc === 'djm_get_workshop_context') return ok({ pkb_id: pkbId, mechanics: [], custody: null, custody_history: [], custody_has_more: false, legacy_handover: null, inspection: null })
+      if (rpc === 'djm_get_vehicle_overnight_custody') return ok({ pkb_id: pkbId, status: 'undecided', version: 0, custody: null, custody_version: 0, reconfirm: false, details: null, letter: null })
+      if (rpc === 'djm_list_workshop_records') return ok({ pkb_id: pkbId, can_write: true, has_more: false, linked_job_ids: [jobA], records_has_more: false,
+        records: [], items: [{ id: jobA, description: 'Ganti filter oli', status: 'planned', version: 1, description_editable: true, start_block: 'approval_required',
+          created_at: sentAt, started_at: null, completed_at: null, mechanics_ready: false, mechanics: [] }] })
+      if (rpc === 'djm_save_pkb_non_stock') { added.push(args); return ok({ id: id(80) }) }
+      if (rpc === 'djm_get_pkb_estimation') {
+        loads += 1
+        return ok({ pkb_id: pkbId, model_id: modelId, year: 2020, vehicle_id: id(26), brand_id: id(25), configuration, can_write: true,
+          jobs: [{ id: jobA, description: 'Ganti filter oli', status: 'planned', version: 1, work_approved: false, legacy_quote: false, mechanics: [], quotes: [], issues: [],
+            non_stock_items: added.length ? [{ id: id(80), label: 'Karet pintu', qty: '1.000', unit: 'pcs', version: 1, state: 'authorized', selling_price: '25000.00',
+              proposed_price: '25000.00', budget: null, unit_cost: null, refund: null, seller: null, purchase_date: null, purchase_reference: null, audit: [] }] : [] }] })
+      }
+      return ok(null)
+    },
+  })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  await page.getByRole('button', { name: 'Buat Penawaran', exact: true }).first().click()
+  const offer = page.getByRole('form', { name: 'Buat Penawaran' })
+  await offer.getByRole('tab', { name: 'Sparepart' }).click()
+  await offer.getByRole('button', { name: 'Tambah Filter Uji' }).click()
+  await offer.getByRole('textbox', { name: 'Jumlah 1', exact: true }).fill('3')
+  await offer.getByRole('tab', { name: 'Non-stok' }).click()
+  await offer.getByRole('button', { name: 'Tambah Barang Non-Stok' }).click()
+  await offer.getByLabel(/^Nama barang/).fill('Karet pintu')
+  await offer.getByLabel(/^Harga jual per satuan/).fill('25000')
+  await offer.getByRole('button', { name: 'Simpan Barang' }).click()
+  await expect(offer.getByText('Barang non-stok ditambahkan dan masuk ke penawaran ini.')).toBeVisible()
+  expect(added).toHaveLength(1)
+  const draft = offer.getByRole('group', { name: 'Isi penawaran Ganti filter oli', exact: true }).first()
+  await expect(draft).toContainText('Karet pintu')
+  await expect(offer.getByRole('textbox', { name: 'Jumlah 1', exact: true })).toHaveValue('3')
+  const before = loads
+  await page.goBack()
+  await expect(offer).toBeHidden()
+  await expect.poll(() => loads).toBeGreaterThan(before)
+  await expect(page.getByText('Karet pintu').first()).toBeVisible()
+})

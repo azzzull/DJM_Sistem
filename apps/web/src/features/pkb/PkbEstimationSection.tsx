@@ -54,7 +54,7 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
   const deferred = deferredResult.status === 'ready' ? deferredResult.data : []
   // Keputusan pelanggan baru boleh dicatat setelah Owner menyetujui (bila ACC Owner aktif dan diwajibkan).
   const awaitingOwner = Boolean(review?.required) && (review!.unsubmitted.length > 0 || review!.reviews[0]?.status !== 'approved')
-  return { api, awaitingOwner, owner, result, retry, context, review, reviewResult, retryReview, selected, notice, open, close, saved,
+  return { api, refresh: onSaved, awaitingOwner, owner, result, retry, context, review, reviewResult, retryReview, selected, notice, open, close, saved,
     deferred, deferredResult, retryDeferred }
 }
 export type EstimationFlow = ReturnType<typeof usePkbEstimationFlow>
@@ -70,7 +70,7 @@ export function EstimateDialogs({ flow, pkb }: { flow: EstimationFlow; pkb: PkbD
   if (!api) return null
   return <>
     {context && selected?.action === 'quote' && <QuoteForm api={api} context={context} job={selected.job} pkbNumber={pkb.number}
-      vehicleLabel={[pkb.plate, pkb.vehicle, pkb.customer].filter(Boolean).join(' · ')} onClose={close} onSaved={saved} />}
+      vehicleLabel={[pkb.plate, pkb.vehicle, pkb.customer].filter(Boolean).join(' · ')} onClose={close} onSaved={saved} onChanged={flow.refresh} />}
     {selected?.action === 'decision' && context && <DecisionForm api={api} pkbId={pkb.id}
       pending={pendingQuotes(context)} reviews={flow.review?.reviews ?? []} onClose={close} onSaved={saved} />}
     {selected?.action === 'non-stock' && <NonStockForm api={api} pkbId={pkb.id} job={selected.job} item={selected.item}

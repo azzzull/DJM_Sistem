@@ -139,9 +139,9 @@ function planQty(value: string) { return value.includes('.') ? value.replace(/0+
 type QuoteCollector = (values: FormData) => QuoteDraft
 
 /** Bagian penawaran untuk satu pekerjaan. Dipakai di dalam form penawaran PKB yang memuat beberapa pekerjaan sekaligus. */
-function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSaved, onLines, active, tab, query, slot, included, showSubtotal }: {
+function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, reload, onLines, active, tab, query, slot, included, showSubtotal }: {
   api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; catalog: QuoteCatalog
-  register: (jobId: string, collector: QuoteCollector | null) => void; onSaved: (message: string) => void
+  register: (jobId: string, collector: QuoteCollector | null) => void; reload: (signal: AbortSignal) => Promise<void>
   onLines: (jobId: string, lines: EditorLine[]) => void
   active: boolean; tab: 'service' | 'part' | 'nonstock'; query: string; slot: HTMLElement | null; included: boolean; showSubtotal: boolean
 }) {
@@ -186,6 +186,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
   const [nsQty, setNsQty] = useState('1')
   const [nsPrice, setNsPrice] = useState('')
   const [nsError, setNsError] = useState('')
+  const [nsNotice, setNsNotice] = useState('')
   const [nsSourcing, setNsSourcing] = useState<'direct' | 'order'>('direct')
   const [nsCost, setNsCost] = useState('')
   const [nsEta, setNsEta] = useState('')
@@ -400,9 +401,11 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
               <Button disabled={asking.pending} onClick={() => {
                 setAskError('')
                 if (askPrice && !moneyPattern.test(askPrice)) { setAskError('Periksa usulan harga dalam Rupiah.'); return }
-                void asking.execute((signal) => api.requestPrice(context.pkb_id, job.id, service, askKey,
-                  { suggested: askPrice || null, note: askNote.trim() || null }, signal),
-                () => onSaved('Permintaan harga dikirim ke Owner.'), (failure) => setAskError(estimationError(failure)))
+                // Draf penawaran tetap terbuka; hanya data pekerjaan yang dimuat ulang.
+                void asking.execute(async (signal) => {
+                  await api.requestPrice(context.pkb_id, job.id, service, askKey, { suggested: askPrice || null, note: askNote.trim() || null }, signal)
+                  await reload(signal)
+                }, () => { setAskOpen(false); setAskPrice(''); setAskNote('') }, (failure) => setAskError(estimationError(failure)))
               }}>{asking.pending ? 'Mengirim…' : 'Kirim ke Owner'}</Button>
               <Button variant="ghost" disabled={asking.pending} onClick={() => setAskOpen(false)}>Batal</Button>
             </div>
@@ -447,7 +450,8 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
       </>}
       {tab === 'nonstock' && <>
       <div className="grid min-w-0 gap-2">
-        {!nsOpen && <Button variant="light" className="justify-self-start" onClick={() => setNsOpen(true)}>Tambah Barang Non-Stok</Button>}
+        {nsNotice && !nsOpen && <p role="status" className="field-hint">{nsNotice}</p>}
+        {!nsOpen && <Button variant="light" className="justify-self-start" onClick={() => { setNsNotice(''); setNsOpen(true) }}>Tambah Barang Non-Stok</Button>}
         {nsOpen && <div className="grid min-w-0 gap-2 rounded-lg border border-line p-3">
           <fieldset className="grid min-w-0 gap-2">
             <legend className="text-sm font-semibold">Cara pengadaan</legend>
@@ -491,9 +495,15 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, onSa
               data.sourcing = nsSourcing
                 if (nsCost) data.proposed_cost = nsCost
                 if (nsSourcing === 'order' && nsEta) data.eta = nsEta
-              void nsCommand.execute((signal) => api.nonStock(context.pkb_id, job.id, undefined, nsKey, 'add', data, signal),
-                () => onSaved(owner ? 'Barang non-stok ditambahkan dan langsung disetujui. Barang otomatis masuk saat penawaran disusun.'
-                  : 'Barang non-stok diajukan ke Owner. Otomatis masuk saat penawaran disusun setelah harga jual di-ACC.'),
+              void nsCommand.execute(async (signal) => {
+                await api.nonStock(context.pkb_id, job.id, undefined, nsKey, 'add', data, signal)
+                await reload(signal)
+              }, () => {
+                setNsOpen(false)
+                setNsLabel(''); setNsUnit('pcs'); setNsQty('1'); setNsPrice(''); setNsCost(''); setNsEta('')
+                setNsNotice(owner ? 'Barang non-stok ditambahkan dan masuk ke penawaran ini.'
+                  : 'Barang non-stok diajukan ke Owner. Bisa masuk penawaran setelah harga jual di-ACC.')
+              },
                 (failure) => setNsError(estimationError(failure)))
             }}>{nsCommand.pending ? 'Menyimpan…' : owner ? 'Simpan Barang' : 'Usulkan ke Owner'}</Button>
             <Button variant="ghost" disabled={nsCommand.pending} onClick={() => setNsOpen(false)}>Batal</Button>
@@ -527,9 +537,18 @@ function hasUnquotedNonStock(job: EstimateJob) {
     !job.quotes[0]?.lines.some((line) => line.kind === 'non_stock' && line.reference_id === item.id))
 }
 
-export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose, onSaved }: OperationProps & {
-  api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; vehicleLabel?: string
+export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, vehicleLabel, onClose, onSaved, onChanged }: OperationProps & {
+  api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; vehicleLabel?: string; onChanged: () => void
 }) {
+  const [context, setContext] = useState(opened)
+  const job = context.jobs.find(({ id }) => id === openedJob.id) ?? openedJob
+  const changed = useRef<(() => void) | null>(null)
+  const reload = async (signal: AbortSignal) => {
+    changed.current = onChanged
+    setContext(await api.load(context.pkb_id, signal))
+  }
+  // Halaman PKB baru dimuat ulang setelah form ditutup lewat cara apa pun, karena memuatnya sekarang akan menutup draf.
+  useEffect(() => () => changed.current?.(), [])
   const { api: inventory } = useInventory()
   const { api: serviceCatalog } = useServicePricelist()
   const planApi = useWorkshopPlanApi()
@@ -707,7 +726,7 @@ export function QuoteForm({ api, context, job, pkbNumber, vehicleLabel, onClose,
         <input type="search" className="field-control qb-search-input" aria-label="Cari" placeholder={tab === 'service' ? 'Cari jasa…' : 'Cari nama, merek, SKU…'}
           value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
       {list.map((entry) => <QuoteJobSection key={entry.id} api={api} context={context} job={entry} pkbNumber={pkbNumber} catalog={catalogData}
-        register={register} onSaved={onSaved} onLines={onLines} active={entry.id === activeId} tab={tab} query={query}
+        register={register} reload={reload} onLines={onLines} active={entry.id === activeId} tab={tab} query={query}
         slot={slots[entry.id] ?? null} included={included.has(entry.id) && !saved.current.has(entry.id)} showSubtotal={included.size > 1} />)}
     </section>}
   </OperationForm>
