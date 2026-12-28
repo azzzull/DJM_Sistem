@@ -4,14 +4,14 @@
 
 ## Perbaikan Tahap 3, bagian pertama · 28 Desember 2026
 
-- **Status: selesai di branch kerja, belum dirilis.** Kandidat migration 063 belum diterapkan ke produksi dan sebaiknya diterapkan sebelum frontend ini.
+- **Status: migration 063 diterapkan ke produksi 28 Desember 2026 17.01 WIB; frontend menunggu merge PR ke master.**
 - **PKB Rp. 0.** Tagihan aktual garansi/gratis bisa diajukan, di-ACC, diberi kwitansi, dan kendaraannya diserahkan. Tagihan tanpa item terpakai tetap ditolak.
 - **Titip kendaraan.** "E-Toll / E-Money" bisa disimpan. Serah terima PKB otomatis mencatat kendaraan sudah diambil dan menutup rencana menginap.
 - **Diskon penawaran.** Setelah satu pekerjaan direvisi, diskon di layar dihitung hanya dari versi yang masih berlaku.
 - **Buat Penawaran.** Menambah barang non-stok atau meminta harga ke Owner tidak lagi menutup form; halaman PKB dimuat ulang setelah form ditutup.
 - **Notifikasi.** Keluar memutus langganan push di perangkat itu, juga saat server tidak terjangkau. Push perlu diaktifkan lagi setelah login berikutnya. Sesi yang berakhir sendiri tanpa menekan Keluar belum tercakup.
 - **Uji.** Lokal 28 Desember 2026: lint, typecheck, 55 unit test, 203 uji Playwright, dan 16 uji SQL lulus. Uji upgrade PWA tidak dijalankan lokal. Push nyata, HP nyata, dan server produksi belum diuji.
-- **Berikutnya.** Izin penerapan 063 dan rilis frontend.
+- **Berikutnya.** Merge PR.
 
 ## Perbaikan Tahap 2 · Kendali Owner atas penawaran · 28 Desember 2026
 
