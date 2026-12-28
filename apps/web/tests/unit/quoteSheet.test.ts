@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { quoteSheet } from '../../src/features/pkb/quoteSheet.ts'
+import { quoteDiscount, quoteSheet } from '../../src/features/pkb/quoteSheet.ts'
 
 const line = (label: string, qty: string, price: string, amount: string) => ({
   id: label, kind: 'part', reference_id: label, label, qty, unit: 'pcs', price, amount,
@@ -49,4 +49,11 @@ test('PDF membuang item yang ditolak dan memotong diskon ACC Owner', () => {
   assert.equal(quoteSheet(pkb, jobs('rejected'), [review({ discount_type: 'amount', discount_value: '999999.00' })]).total, 0n)
   // Pengajuan yang belum di-ACC atau versi penawaran lain tidak memotong apa pun.
   assert.equal(quoteSheet(pkb, jobs(null), [review({ status: 'returned' }), review({ estimate_ids: ['Lama'] })]).total, 61000000n)
+})
+
+test('diskon 10% untuk dua pekerjaan hanya tersisa di pekerjaan yang belum direvisi', () => {
+  // ACC Owner atas 175.000 + 87.654,30; pekerjaan kedua lalu direvisi menjadi 50.000 tanpa ACC baru.
+  const review = { status: 'approved', estimate_ids: ['q1', 'q2'], discount_type: 'percent', discount_value: '10.00', line_discounts: [] } as never
+  const discount = quoteDiscount([{ id: 'a', quoteId: 'q1', amount: 17500000n }, { id: 'b', quoteId: 'q3', amount: 5000000n }], [review])
+  assert.deepEqual(discount, { item: 0n, order: 1750000n })
 })

@@ -12,6 +12,7 @@ import { formatRupiahCents } from '../../shared/rupiah'
 import { BillTotals, DiscountFields, useDiscountDraft } from './DiscountEditor'
 import type { DiscountDraft, EditorLine } from './DiscountEditor'
 import { toCents } from './discountMath'
+import { quoteDiscount } from './quoteSheet'
 import { DeferDialog, DeferredBadge } from './PkbDeferred'
 import { useCommand } from './useCommand'
 
@@ -120,9 +121,10 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
   const approvedReviews = (flow.review?.reviews ?? []).filter((item) => item.status === 'approved' &&
     item.estimate_ids.some((estimate) => shownQuotes.has(estimate)))
   const lineDiscount = new Map(approvedReviews.flatMap((item) => item.line_discounts.map((entry) => [entry.line_id, entry.amount] as const)))
-  const lineDiscountTotal = quoted.flatMap((job) => job.quotes[0]!.lines).reduce((sum, line) => sum + toCents(lineDiscount.get(line.id) ?? '0'), 0n)
-  const orderDiscountTotal = approvedReviews.reduce((sum, item) => sum + toCents(item.discount_amount) - toCents(item.line_discount_amount), 0n)
-  const singlePercent = approvedReviews.length === 1 && approvedReviews[0]!.discount_type === 'percent' ? approvedReviews[0]!.discount_value : null
+  // Diskon total dihitung ulang dari baris yang masih tampil; bagian versi yang sudah direvisi tidak ikut.
+  const shownDiscount = quoteDiscount(quoted.flatMap((job) => job.quotes[0]!.lines.map((line) => (
+    { id: line.id, quoteId: job.quotes[0]!.id, amount: toCents(line.amount) }))), approvedReviews)
+  const singlePercent = approvedReviews.length === 1 && [...shownQuotes].every((estimate) => approvedReviews[0]!.estimate_ids.includes(estimate)) && approvedReviews[0]!.discount_type === 'percent' ? approvedReviews[0]!.discount_value : null
   const [deferring, setDeferring] = useState<QuotedLine | null>(null)
   const rejectedCount = quoted.flatMap((job) => job.quotes[0]!.lines).filter((line) => line.decision?.outcome === 'rejected').length
   const deferredByLine = new Map(flow.deferred.map((item) => [item.line_id, item]))
@@ -163,7 +165,7 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
         </li>
       })}
     </ul>
-    <BillTotals subtotal={subtotalRaw} lineDiscount={lineDiscountTotal} orderDiscount={orderDiscountTotal}
+    <BillTotals subtotal={subtotalRaw} lineDiscount={shownDiscount.item} orderDiscount={shownDiscount.order}
       orderLabel={singlePercent ? ` ${Number(singlePercent)}%` : ''} draft={draft} />
   </article>
   )

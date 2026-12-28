@@ -2,14 +2,25 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Perbaikan Tahap 3, bagian pertama · 28 Desember 2026
+
+- **Status: migration 063 diterapkan ke produksi 28 Desember 2026 17.01 WIB; frontend menunggu merge PR ke master.**
+- **PKB Rp. 0.** Tagihan aktual garansi/gratis bisa diajukan, di-ACC, diberi kwitansi, dan kendaraannya diserahkan. Tagihan tanpa item terpakai tetap ditolak.
+- **Titip kendaraan.** "E-Toll / E-Money" bisa disimpan. Serah terima PKB otomatis mencatat kendaraan sudah diambil dan menutup rencana menginap.
+- **Diskon penawaran.** Setelah satu pekerjaan direvisi, diskon di layar dihitung hanya dari versi yang masih berlaku.
+- **Buat Penawaran.** Menambah barang non-stok atau meminta harga ke Owner tidak lagi menutup form; halaman PKB dimuat ulang setelah form ditutup.
+- **Notifikasi.** Keluar memutus langganan push di perangkat itu, juga saat server tidak terjangkau. Push perlu diaktifkan lagi setelah login berikutnya. Sesi yang berakhir sendiri tanpa menekan Keluar belum tercakup.
+- **Uji.** Lokal 28 Desember 2026: lint, typecheck, 55 unit test, 203 uji Playwright, dan 16 uji SQL lulus. Uji upgrade PWA tidak dijalankan lokal. Push nyata, HP nyata, dan server produksi belum diuji.
+- **Berikutnya.** Merge PR.
+
 ## Perbaikan Tahap 2 · Kendali Owner atas penawaran · 28 Desember 2026
 
-- **Status: migration 062 diterapkan ke produksi 28 Desember 2026 16.46 WIB; frontend menunggu merge PR ke master.**
+- **Status: migration 062 diterapkan ke produksi 28 Desember 2026 16.46 WIB; PR #8 di-merge ke master 28 Desember 2026 16.52 WIB.**
 - **Penawaran Owner.** Penawaran yang diterbitkan Owner langsung disetujui beserta diskonnya, juga saat syarat ACC Owner menyala. Bila ada penawaran Admin yang masih menunggu di PKB yang sama, hanya penawaran Owner yang disetujui.
 - **Isi yang dilihat Owner.** `djm_decide_pkb_quote_review` menerima `p_estimate_ids`. Bila isi antrean berbeda dari yang tampil di layar, keputusan ditolak (`DJ091`) dan Owner diminta memuat ulang.
 - **Antrean.** Pengajuan yang masih menunggu ACC selalu tampil lebih dulu di tahap Penawaran.
 - **Uji.** Lokal 28 Desember 2026: lint, typecheck, 54 unit test, 201 uji Playwright, dan 15 uji SQL lulus. Uji upgrade PWA tidak dijalankan lokal. Belum diuji di HP nyata atau terhadap server produksi.
-- **Berikutnya.** Merge PR. Menyalakan syarat ACC Owner di produksi adalah langkah terpisah sesudahnya dan memerlukan izin sendiri.
+- **Berikutnya.** Menyalakan syarat ACC Owner di produksi adalah langkah terpisah sesudahnya dan memerlukan izin sendiri.
 
 ## Perbaikan Tahap 1 · 28 Desember 2026
 
