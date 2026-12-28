@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
 import { catalogRpc } from '../vehicle-catalog/catalogApi'
 import { parseUniversalIds } from './universalIds'
 
@@ -18,8 +18,7 @@ const none: ReadonlySet<string> = new Set()
 
 /** Daftar sparepart yang berlaku untuk semua kendaraan. Kosong bila flag mati. */
 export function useUniversalParts() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   const rpc = useMemo(() => token ? catalogRpc(token) : null, [token])
   const [ids, setIds] = useState<ReadonlySet<string>>(none)
   const [version, setVersion] = useState(0)

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken, useAuth } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { catalogRpc } from './catalogApi'
 
 export const transmissions = {
@@ -78,7 +79,7 @@ function list<T>(value: unknown, parse: (entry: unknown) => T) {
   return value.map(parse)
 }
 
-function createConfigurationApi(token: string) {
+function createConfigurationApi(token: AccessToken) {
   const rpc = catalogRpc(token)
   return {
     list: async (signal: AbortSignal, modelId: string | null = null) =>
@@ -115,7 +116,7 @@ function createConfigurationApi(token: string) {
 
 export function useConfigurations() {
   const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   const api = useMemo(() => token ? createConfigurationApi(token) : null, [token])
   return { api, owner: state.status === 'authenticated' && state.staff.role === 'owner' }
 }

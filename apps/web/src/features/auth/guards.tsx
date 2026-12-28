@@ -7,7 +7,7 @@ import { routeAccess } from './session-state'
 export function ProtectedRoute() {
   const { state } = useAuth()
   const { pathname, search, hash } = useLocation()
-  const access = routeAccess(state, Date.now())
+  const access = routeAccess(state)
   if (access === 'anonymous') {
     const loggedOut = state.status === 'anonymous' && state.loggedOut
     return <Navigate replace to="/masuk" state={loggedOut ? null : { next: pathname + search + hash }} />
@@ -18,7 +18,7 @@ export function ProtectedRoute() {
 
 export function OwnerOnlyRoute({ children, forbidden }: { children: ReactNode; forbidden: ReactNode }) {
   const { state } = useAuth()
-  const access = routeAccess(state, Date.now(), true)
+  const access = routeAccess(state, true)
   if (access === 'authenticated') return children
   if (access === 'forbidden') return forbidden
   if (access === 'anonymous') return <Navigate replace to="/masuk" />

@@ -73,4 +73,7 @@ stage 058 t85; migrate "${prefix}_t85" 59 59
 check "${prefix}_t85" 73_pkb_quote_flow_final_bill_local.sql
 migrate "${prefix}_t85" 60 60
 check "${prefix}_t85" 85_approved_bill_guard_and_reversals_local.sql
+
+stage 058 t86; migrate "${prefix}_t86" 59 61
+check "${prefix}_t86" 86_declined_jobs_and_pkb_cancel_local.sql
 exit $status

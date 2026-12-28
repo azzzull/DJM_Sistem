@@ -44,7 +44,7 @@ export default function PkbDetailPage({ id }: { id: string }) {
     {result.status === 'loading' && <LoadingState label="Memuat PKB…" />}
     {result.status === 'error' && <ErrorState title="PKB gagal dimuat" description={result.description} onRetry={retry} />}
     {pkb && api && <div className="stack">
-      <ServiceJobsSection key={pkb.id} pkb={pkb} api={api.jobs}
+      <ServiceJobsSection key={pkb.id} pkb={pkb} api={api.jobs} cancelPkb={api.cancel}
         vehicleInfo={vehicleInfo} customerSection={customerSection} getCustomer={getCustomer}
         loadMechanics={mechanicApi?.listActive} onRefreshPkb={retry} />
     </div>}

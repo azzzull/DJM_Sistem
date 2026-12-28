@@ -30,7 +30,7 @@ export const stageTones: Record<JobStage, 'neutral' | 'red' | 'green' | 'amber' 
 export const stageHints: Record<JobStage, string> = {
   needs_quote: 'Belum ada penawaran untuk pekerjaan ini.',
   awaiting_customer: 'Menunggu persetujuan pelanggan.',
-  rejected: 'Pelanggan menolak penawaran. Revisi penawaran bila perlu.',
+  rejected: 'Pelanggan menolak semua item. Revisi penawaran bila harga atau item berubah.',
   needs_mechanic: 'Pilih mekanik yang mengerjakan.',
   ready: 'Sudah disetujui. Siap dimulai.',
   in_progress: 'Catat progres, lalu selesaikan bila pekerjaan beres.',
@@ -96,7 +96,10 @@ export const pkbPhases: readonly { phase: PkbPhase; label: string }[] = [
 export type PhaseJob = { status: FlowJob['status']; stage: JobStage }
 const quoteStages: readonly JobStage[] = ['needs_quote', 'awaiting_customer', 'rejected']
 
-export function pkbPhase(status: string, jobs: readonly PhaseJob[]): PkbPhase {
+export function pkbPhase(status: string, all: readonly PhaseJob[]): PkbPhase {
+  // Pekerjaan yang ditolak pelanggan tidak menahan pekerjaan lain (061), kecuali memang semuanya ditolak.
+  const kept = all.filter(({ stage }) => stage !== 'rejected')
+  const jobs = kept.length ? kept : all
   if (status === 'completed' || status === 'ready_for_pickup') return 'done'
   if (jobs.length > 0 && jobs.every(({ status: job }) => job === 'completed')) return 'done'
   if (['in_progress', 'waiting_parts', 'on_hold', 'quality_check'].includes(status)) return 'work'
@@ -111,5 +114,5 @@ export function pkbPhase(status: string, jobs: readonly PhaseJob[]): PkbPhase {
 
 /** Ada pekerjaan (biasanya tambahan saat pengerjaan) yang masih menunggu penawaran atau keputusan pelanggan. */
 export function hasOpenQuote(jobs: readonly PhaseJob[]) {
-  return jobs.some(({ status, stage }) => status !== 'completed' && quoteStages.includes(stage))
+  return jobs.some(({ status, stage }) => status !== 'completed' && stage !== 'rejected' && quoteStages.includes(stage))
 }

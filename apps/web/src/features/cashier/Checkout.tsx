@@ -27,9 +27,10 @@ export function quickCash(due: bigint) {
 /**
  * Panel pembayaran kasir. `due` null = tagihan belum di-ACC (pembayaran dicatat sebagai uang muka).
  * `requireFull` untuk nota langsung yang wajib lunas sekali bayar.
+ * `locked` saat hasil simpan belum pasti: isian tidak berubah agar Bayar mengulang permintaan yang sama.
  */
-export function CheckoutPanel({ due, requireFull = false, withNote = false, pending, error, onPay, onChange, footer }: {
-  due: bigint | null; requireFull?: boolean; withNote?: boolean; pending: boolean; error: string
+export function CheckoutPanel({ due, requireFull = false, withNote = false, pending, locked = false, error, onPay, onChange, footer }: {
+  due: bigint | null; requireFull?: boolean; withNote?: boolean; pending: boolean; locked?: boolean; error: string
   onPay: (payment: CheckoutPayment) => void; onChange?: () => void; footer?: ReactNode
 }) {
   const [method, setMethod] = useState<PaymentMethod>('cash')
@@ -57,7 +58,7 @@ export function CheckoutPanel({ due, requireFull = false, withNote = false, pend
       <span>{due === null ? 'Uang muka' : requireFull ? 'Total bayar' : 'Sisa tagihan'}</span>
       <strong>{due === null ? 'Tagihan menunggu ACC' : formatRupiahCents(due)}</strong>
     </div>
-    <fieldset disabled={pending} className="checkout-fields">
+    <fieldset disabled={pending || locked} className="checkout-fields">
       <legend className="sr-only">Rincian pembayaran</legend>
       <div className="checkout-methods" role="radiogroup" aria-label="Metode pembayaran">
         {methods.map(({ value, label, icon: Icon }) => <label key={value} className="checkout-method">

@@ -234,3 +234,82 @@ test('Retur sebelum tagihan disetujui tercatat sekali; setelah disetujui server 
   await expect(page.getByRole('button', { name: 'Catat Retur' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Tambah Pekerjaan/ })).toHaveCount(0)
 })
+
+const withSecondJob = (mock: ReturnType<typeof pkbMock>, cancel?: (args: Record<string, unknown>) => { status: number; json: object }) => {
+  let cancelled = false
+  return (rpc: string, args: Record<string, unknown>) => {
+    const base = mock(rpc, args)
+    const json = base.json as Record<string, unknown> & { items: object[]; jobs: object[] }
+    if (rpc === 'djm_cancel_pkb' && cancel) { const result = cancel(args); cancelled = result.status === 200; return result }
+    if (rpc === 'djm_get_service_order' && cancelled) return ok({ ...json, status: 'cancelled' })
+    if (rpc === 'djm_list_workshop_records') return ok({ ...json, can_write: !cancelled, linked_job_ids: [jobA, id(12)], items: [...json.items,
+      { id: id(12), description: 'Servis AC', status: 'planned', version: 1, description_editable: false, start_block: 'approval_required',
+        created_at: at, started_at: null, completed_at: null, mechanics_ready: false, mechanics: [] }] })
+    if (rpc === 'djm_get_pkb_estimation') return ok({ ...json, can_write: !cancelled, jobs: [...json.jobs, { id: id(12), description: 'Servis AC', status: 'planned', version: 1,
+      work_approved: false, legacy_quote: false, mechanics: [], issues: [], non_stock_items: [],
+      quotes: [{ ...quote('rejected', 'rejected'), id: id(35), lines: lines('rejected', 'rejected').map((line, index) => ({ ...line, id: id(36 + index) })) }] }] })
+    return base
+  }
+}
+
+test('Satu pekerjaan selesai dan satu ditolak: tagihan aktual tetap terbuka', async ({ page, context }) => {
+  await stubSupabase(context, { pkb: withSecondJob(pkbMock({ quotes: [quote('approved', 'approved')], jobStatus: 'completed',
+    review: { can_decide: true, reviews: [approvedReview] }, calls: [],
+    bill: () => ({ pkb_id: pkbId, can_decide: true, ready: true, open_jobs: 0, preview, bills: [] }) })) })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  await expect(page.getByRole('heading', { name: 'Tagihan Aktual' })).toBeVisible()
+  await expect(page.getByText('Semua pekerjaan yang disetujui sudah selesai.')).toBeVisible()
+  await page.getByRole('region', { name: 'Langkah Berikutnya' }).getByText('Lainnya', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Revisi Penawaran PKB' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Batalkan PKB' })).toHaveCount(0)
+})
+
+test('PDF penawaran hanya tersedia setelah ACC Owner', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  const opts: Options = { quotes: [quote()], review: { can_decide: false, reviews: [review] }, calls }
+  await stubSupabase(context, { pkb: (rpc, args) => pkbMock(opts)(rpc, args) })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  await expect(page.getByRole('article', { name: 'Lembar penawaran' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Unduh PDF Penawaran' })).toHaveCount(0)
+  opts.review = { can_decide: false, reviews: [approvedReview] }
+  await page.reload()
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Unduh PDF Penawaran' }).click()
+  const file = await download
+  if (process.env.DJM_PDF_DIR) await file.saveAs(process.env.DJM_PDF_DIR + '/penawaran.pdf')
+  // Keputusan pelanggan menampilkan total setelah diskon, sama dengan ACC Owner.
+  await page.getByRole('button', { name: 'Pelanggan Menyetujui Penawaran' }).click()
+  await expect(page.getByRole('dialog', { name: 'Catat Keputusan Pelanggan' })).toContainText('Total disetujui Rp. 171.000')
+})
+
+test('Owner membatalkan PKB dengan alasan; penolakan server dijelaskan', async ({ page, context }) => {
+  const sent: Record<string, unknown>[] = []
+  await stubSupabase(context, { pkb: withSecondJob(pkbMock({ quotes: [quote('rejected', 'rejected')], review: { can_decide: true, reviews: [approvedReview] }, calls: [] }),
+    (args) => { sent.push(args); return sent.length === 1 ? { status: 400, json: { code: '23514', message: 'x', details: 'cancel_paid' } }
+      : { status: 200, json: { pkb_id: pkbId, status: 'cancelled' } } }) })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  await expect(page.getByRole('button', { name: /^Revisi Penawaran/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Unduh PDF Penawaran' })).toHaveCount(0)
+  await page.getByRole('region', { name: 'Langkah Berikutnya' }).getByText('Lainnya', { exact: true }).click()
+  await page.getByRole('button', { name: 'Batalkan PKB' }).click()
+  const popup = page.getByRole('dialog', { name: 'Batalkan PKB?' })
+  await popup.getByRole('button', { name: 'Batalkan PKB' }).click()
+  await expect(popup.getByRole('alert')).toContainText('Isi alasan')
+  await popup.getByLabel('Alasan').fill('Pelanggan menolak semua item')
+  await noOverflow(page)
+  await popup.getByRole('button', { name: 'Batalkan PKB' }).click()
+  await expect(popup.getByRole('alert')).toContainText('Uang muka belum dikembalikan')
+  if (process.env.DJM_PDF_DIR) { await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: process.env.DJM_PDF_DIR + '/batal.png' }) }
+  await popup.getByRole('button', { name: 'Batalkan PKB' }).click()
+  await expect(page.getByText('PKB ini sudah dibatalkan.')).toBeVisible()
+  expect(sent).toHaveLength(2)
+  expect(sent[1]).toMatchObject({ p_pkb_id: pkbId, p_note: 'Pelanggan menolak semua item' })
+})
+
+test('Admin tidak melihat tombol Batalkan PKB', async ({ page, context }) => {
+  await stubSupabase(context, { pkb: withSecondJob(pkbMock({ quotes: [quote('rejected', 'rejected')], review: { can_decide: false, reviews: [approvedReview] }, calls: [] })) })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  await page.getByRole('region', { name: 'Langkah Berikutnya' }).getByText('Lainnya', { exact: true }).click()
+  await expect(page.getByRole('button', { name: /^Riwayat:/ }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Batalkan PKB' })).toHaveCount(0)
+})

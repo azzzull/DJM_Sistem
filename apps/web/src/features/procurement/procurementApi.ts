@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { pkbIdPattern } from '../../app/navigation'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import { noToken } from '../auth/session-state'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import type { Variant } from '../inventory-master/sparepartVariant'
 
@@ -67,10 +69,10 @@ function receiptId(response: { id?: string } | null) {
   return response.id
 }
 
-function createProcurementApi(token: string) {
+function createProcurementApi(token: AccessToken) {
   async function rpc<T>(name: string, args: object, signal?: AbortSignal): Promise<T> {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
-    const query = supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + token)
+    const query = supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + await token())
     if (signal) query.abortSignal(signal)
     const { data, error, status } = await query
     if (error) throw Object.assign(new Error(error.message), { code: error.code, status })
@@ -100,9 +102,8 @@ function createProcurementApi(token: string) {
 export type ProcurementApi = ReturnType<typeof createProcurementApi>
 
 export function useProcurement() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => createProcurementApi(token), [token])
+  const token = useAccessToken()
+  return useMemo(() => createProcurementApi(token ?? noToken), [token])
 }
 
 export function procurementError(error: unknown, writing = false) {

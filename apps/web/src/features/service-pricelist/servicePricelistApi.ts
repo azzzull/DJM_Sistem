@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { rupiahInputCents } from '../../shared/rupiah'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken, useAuth } from '../auth/AuthProvider'
+import { noToken } from '../auth/session-state'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import { listVehicleCatalog } from '../vehicle-catalog/catalogApi'
 import { parseConfiguration } from '../vehicle-catalog/configurationApi'
@@ -82,11 +84,11 @@ export function serviceSaveError(error: unknown) {
     uncertain: message === null }
 }
 
-function createApi(token: string) {
+function createApi(token: AccessToken) {
   async function rpc(name: string, args: Record<string, unknown> | undefined, signal: AbortSignal) {
     if (!supabase || !token) throw new Error('API katalog jasa belum tersedia.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+      .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan jasa gagal.'), { code: error.code, status })
     return data as unknown
   }
@@ -135,7 +137,7 @@ export type ServicePricelistApi = ReturnType<typeof createApi>
 
 export function useServicePricelist() {
   const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
-  const api = useMemo(() => createApi(token), [token])
+  const token = useAccessToken()
+  const api = useMemo(() => createApi(token ?? noToken), [token])
   return { api, isOwner: state.status === 'authenticated' && state.staff.role === 'owner' }
 }

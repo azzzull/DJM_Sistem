@@ -6,18 +6,15 @@ import { Input } from './primitives'
 type RupiahInputProps = Omit<ComponentProps<typeof Input>, 'type' | 'value' | 'defaultValue' | 'onChange' | 'onFocus' | 'onBlur' | 'onPaste' | 'inputMode' | 'pattern'> & {
   value: string
   onValueChange: (value: string) => void
-  draftLocale?: 'id-ID' | 'en-US'
 }
 
-export function RupiahInput({ value, onValueChange, draftLocale = 'en-US', ...props }: RupiahInputProps) {
+export function RupiahInput({ value, onValueChange, ...props }: RupiahInputProps) {
   const [selection, setSelection] = useState<{
     input: HTMLInputElement; caret: number; editing: boolean
   } | null>(null)
   const editing = selection?.editing ?? false
   const draftNotation = editing || (value.endsWith('.') && rupiahDraftPattern.test(value))
-  const display = draftNotation ? formatRupiahDraft(value, draftLocale) : formatRupiahInput(value)
-  const draftGrouping = draftLocale === 'id-ID' ? '.' : ','
-  const grouping = draftNotation ? draftGrouping : '.'
+  const display = draftNotation ? formatRupiahDraft(value) : formatRupiahInput(value)
 
   useLayoutEffect(() => {
     if (selection && document.activeElement === selection.input) {
@@ -25,9 +22,9 @@ export function RupiahInput({ value, onValueChange, draftLocale = 'en-US', ...pr
     }
   }, [selection])
 
+  // Titik selalu ribuan dan koma selalu pecahan, baik diketik maupun ditampilkan: "350.000" tidak pernah menjadi 350.
   function ungroup(text: string) {
-    const digits = text.replaceAll(grouping, '')
-    return grouping === ',' ? digits : digits.replaceAll(',', '.')
+    return text.replaceAll('.', '').replaceAll(',', '.')
   }
 
   function applyEdit(input: HTMLInputElement, value: string, caret: number) {
@@ -35,11 +32,11 @@ export function RupiahInput({ value, onValueChange, draftLocale = 'en-US', ...pr
       setSelection({ input, caret: Math.min(caret, display.length), editing })
       return
     }
-    const formatted = formatRupiahDraft(value, draftLocale)
+    const formatted = formatRupiahDraft(value)
     let remaining = caret
     let cursor = 0
     for (; cursor < formatted.length && remaining > 0; cursor++) {
-      if (formatted[cursor] !== draftGrouping) remaining--
+      if (formatted[cursor] !== '.') remaining--
     }
     onValueChange(value)
     setSelection({ input, caret: cursor, editing: true })
@@ -66,18 +63,12 @@ export function RupiahInput({ value, onValueChange, draftLocale = 'en-US', ...pr
           const native = event.nativeEvent instanceof InputEvent ? event.nativeEvent : null
           let edited = input.value
           let caret = input.selectionStart ?? edited.length
-          if (native?.data === ',' || native?.data === '.') {
-            // Preserve the typed decimal independently of the previous grouping notation.
-            const before = ungroup(edited.slice(0, caret - 1)) + '.'
-            applyEdit(input, before + ungroup(edited.slice(caret)), before.length)
-            return
-          }
           if (native?.data && native.data.length > 1 && native.data === edited) {
             const replacement = parseRupiahInput(edited) ?? edited
             applyEdit(input, replacement, replacement.length)
             return
           }
-          if (display[caret] === grouping && edited === display.slice(0, caret) + display.slice(caret + 1)) {
+          if (display[caret] === '.' && edited === display.slice(0, caret) + display.slice(caret + 1)) {
             // If the browser removed a grouping separator, remove the neighboring digit instead.
             const digit = native?.inputType === 'deleteContentBackward' ? caret - 1
               : native?.inputType === 'deleteContentForward' ? caret : -1

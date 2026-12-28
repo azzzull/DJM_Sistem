@@ -16,6 +16,10 @@ export type ProfileResult =
   | { status: 'anonymous' }
   | { status: 'error'; issue: AuthIssue }
 
+/** Membaca token terbaru saat permintaan dikirim, supaya objek API tidak dibuat ulang tiap token berganti. */
+export type AccessToken = () => Promise<string>
+export const noToken: AccessToken = async () => ''
+
 type SessionState = { session: Session; revision: number }
 
 export type AuthState =
@@ -57,7 +61,7 @@ export function expiration(session: Session) {
   return (session.expires_at ?? 0) * 1000
 }
 
-function isLive(session: Session, now: number) {
+export function isLive(session: Session, now: number) {
   const deadline = expiration(session)
   return Number.isFinite(deadline) && deadline > now && Boolean(session.user?.id && session.access_token)
 }
@@ -102,6 +106,10 @@ export function authReducer(state: AuthState, action: AuthAction): AuthState {
     case 'verified':
       if (state.revision !== action.revision ||
         !(state.status === 'checking' || (state.status === 'authenticated' && state.recheck))) return state
+      // Token lewat waktu di tengah pemeriksaan ulang (HP terkunci): halaman tetap, token baru memicu pemeriksaan berikutnya.
+      if (state.status === 'authenticated' && action.result.status !== 'denied' && !isLive(state.session, action.now)) {
+        return { ...state, recheck: false }
+      }
       if (action.result.status === 'anonymous' || !isLive(state.session, action.now)) {
         return { status: 'anonymous', revision, notice: 'ended' }
       }
@@ -128,8 +136,8 @@ export function authReducer(state: AuthState, action: AuthAction): AuthState {
   }
 }
 
-export function routeAccess(state: AuthState, now: number, ownerOnly = false) {
+// Token yang lewat waktu tidak menutup halaman: AuthProvider memintanya diperbarui dan server menolak token basi.
+export function routeAccess(state: AuthState, ownerOnly = false) {
   if (state.status !== 'authenticated') return state.status
-  if (!isLive(state.session, now)) return 'anonymous'
   return ownerOnly && state.staff.role !== 'owner' ? 'forbidden' : 'authenticated'
 }

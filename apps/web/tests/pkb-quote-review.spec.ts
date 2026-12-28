@@ -40,13 +40,13 @@ test('Setelah ACC Owner: CTA pelanggan menyetujui penawaran', async ({ page, con
   const popup = page.getByRole('dialog', { name: 'Catat Keputusan Pelanggan' })
   await expect(popup).toContainText('Semua disetujui: pekerjaan langsung dapat dikerjakan.')
   await popup.getByRole('button', { name: 'Tolak Semua' }).click()
-  await expect(popup).toContainText('Ada item ditolak: penawaran dikembalikan ke Owner')
+  await expect(popup).toContainText('Item yang ditolak tidak dikerjakan dan tidak ditagihkan')
 })
 
 test('Ada item ditolak: Revisi Penawaran v2 lalu kembali ke Owner', async ({ page, context }) => {
   await stubSupabase(context, { pkb: pkbMock({ role: 'admin', quotes: [withDecision('rejected')], review: { reviews: [approvedReview], unsubmitted: [] } }) })
   await login(page, accounts.admin, `/servis/${pkbId}`)
-  await expect(page.getByText('Semua item ditolak · perlu revisi').first()).toBeVisible()
+  await expect(page.getByText('Semua item ditolak').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Revisi Penawaran (v2)' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pelanggan Menyetujui Penawaran' })).toHaveCount(0)
 })

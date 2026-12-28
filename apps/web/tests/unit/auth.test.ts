@@ -52,12 +52,11 @@ test('profil harus sesuai user sesi, aktif, dan memiliki role yang sah', () => {
 })
 
 test('hanya role terverifikasi membuka operasi dan hanya Owner membuka rute Owner', () => {
-  assert.equal(routeAccess(initial, timing.now), 'restoring')
-  assert.equal(routeAccess(authenticated('admin'), timing.now), 'authenticated')
-  assert.equal(routeAccess(authenticated('admin'), timing.now, true), 'forbidden')
-  assert.equal(routeAccess(authenticated('owner'), timing.now, true), 'authenticated')
-  assert.equal(routeAccess(authenticated('owner'), timing.now), 'authenticated')
-  assert.equal(routeAccess(authenticated('owner'), 60_000, true), 'anonymous')
+  assert.equal(routeAccess(initial), 'restoring')
+  assert.equal(routeAccess(authenticated('admin')), 'authenticated')
+  assert.equal(routeAccess(authenticated('admin'), true), 'forbidden')
+  assert.equal(routeAccess(authenticated('owner'), true), 'authenticated')
+  assert.equal(routeAccess(authenticated('owner')), 'authenticated')
 })
 
 test('respon profil dan hasil restore lama diabaikan setelah ganti akun', () => {
@@ -65,7 +64,7 @@ test('respon profil dan hasil restore lama diabaikan setelah ganti akun', () => 
   const ownerCheck = authReducer(initial, { type: 'session', session: ownerSession, ...timing })
   const newSession = session('admin')
   const adminCheck = authReducer(ownerCheck, { type: 'session', session: newSession, ...timing })
-  assert.equal(routeAccess(adminCheck, timing.now, true), 'checking')
+  assert.equal(routeAccess(adminCheck, true), 'checking')
   assert.equal(authReducer(adminCheck, {
     type: 'verified', revision: ownerCheck.revision, now: timing.now,
     result: { status: 'authenticated', staff: profile('owner', 'owner') },
@@ -80,31 +79,31 @@ test('rotasi token dan offline mempertahankan halaman, lalu profil diperiksa ula
   const owner = authenticated('owner')
   assert.equal(authReducer(owner, { type: 'offline' }), owner)
   const refreshed = authReducer(owner, { type: 'session', session: session('owner', 'new-token'), ...timing })
-  assert.equal(routeAccess(refreshed, timing.now), 'authenticated')
+  assert.equal(routeAccess(refreshed), 'authenticated')
   assert.equal(sessionOf(refreshed)?.access_token, 'new-token')
   const verify = (result: ProfileResult) => authReducer(refreshed, { type: 'verified', revision: refreshed.revision, now: timing.now, result })
-  assert.equal(routeAccess(verify({ status: 'error', issue: 'timeout' }), timing.now), 'authenticated')
-  assert.equal(routeAccess(verify({ status: 'denied' }), timing.now), 'denied')
-  assert.equal(routeAccess(verify({ status: 'anonymous' }), timing.now), 'anonymous')
-  assert.equal(routeAccess(verify({ status: 'authenticated', staff: profile('owner', 'admin') }), timing.now, true), 'forbidden')
+  assert.equal(routeAccess(verify({ status: 'error', issue: 'timeout' })), 'authenticated')
+  assert.equal(routeAccess(verify({ status: 'denied' })), 'denied')
+  assert.equal(routeAccess(verify({ status: 'anonymous' })), 'anonymous')
+  assert.equal(routeAccess(verify({ status: 'authenticated', staff: profile('owner', 'admin') }), true), 'forbidden')
   const otherAccount = authReducer(owner, { type: 'session', session: session('admin'), ...timing })
-  assert.equal(routeAccess(otherAccount, timing.now), 'checking')
+  assert.equal(routeAccess(otherAccount), 'checking')
   assert.equal('staff' in otherAccount, false)
 })
 
 test('offline saat pemeriksaan pertama, retry, dan logout tetap memblokir', () => {
   const owner = authenticated('owner')
   const offline = authReducer(authReducer(initial, { type: 'session', session: session('owner'), ...timing }), { type: 'offline' })
-  assert.equal(routeAccess(offline, timing.now), 'error')
+  assert.equal(routeAccess(offline), 'error')
   const retry = authReducer(offline, { type: 'retry', ...timing })
-  assert.equal(routeAccess(retry, timing.now), 'checking')
+  assert.equal(routeAccess(retry), 'checking')
   const loggingOut = authReducer(owner, { type: 'logout-start' })
   assert.equal('staff' in loggingOut, false)
   assert.equal(sessionOf(loggingOut), undefined)
   assert.equal(authReducer(loggingOut, { type: 'session', session: session('owner'), ...timing }), loggingOut)
   assert.equal(routeAccess(authReducer(loggingOut, {
     type: 'logout-finish', localCleared: false, remoteFailed: true,
-  }), timing.now), 'logout-error')
+  })), 'logout-error')
 })
 
 test('menolak akses sesuai migration 002 dan menyimpan kegagalan RPC lain sebagai error', () => {

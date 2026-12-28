@@ -24,7 +24,7 @@ export function LoginPage() {
   const [visible, setVisible] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const access = routeAccess(state, Date.now())
+  const access = routeAccess(state)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

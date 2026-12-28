@@ -16,7 +16,7 @@ import { centsValue, toCents } from '../pkb/discountMath'
 import { quantityText } from '../pkb/PkbEstimationForms'
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
-import { cashierError, methodLabel } from './cashierApi'
+import { cashierError, cashierUnconfirmed, methodLabel } from './cashierApi'
 import type { CashierApi, CounterSale, SalePart, SaleStatus, SaleSummary } from './cashierApi'
 import { saleDocument } from './cashierDocument'
 import { money } from './money'
@@ -81,13 +81,14 @@ export function CounterSaleList({ api, query, status, revision, onOpen, onPendin
 
 type DraftLine = { part: SalePart; qty: string }
 
-export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; onDismiss: () => void; onSaved: (id: string) => void }) {
+export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; onDismiss: (unconfirmed: boolean) => void; onSaved: (id: string) => void }) {
   const searchId = useId()
   const [query, setQuery] = useState('')
   const [lines, setLines] = useState<DraftLine[]>([])
   const [buyer, setBuyer] = useState({ name: '', phone: '', note: '' })
   const [error, setError] = useState('')
   const [key, setKey] = useState(() => crypto.randomUUID())
+  const [locked, setLocked] = useState(false)
   const command = useCommand()
   const term = query.trim()
   const read = useCallback((signal: AbortSignal) => api.searchParts(term, signal), [api, term])
@@ -113,15 +114,15 @@ export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; on
     if (phone && !/^\+?\d{6,15}$/.test(phone)) { setError('Nomor telepon tidak valid (6–15 digit).'); return }
     void command.execute((signal) => api.createSale(key, { name: buyer.name.trim(), phone, note: buyer.note.trim() },
       lines.map((line) => ({ sparepart_id: line.part.id, qty: line.qty.trim().replace(',', '.') })), signal),
-    onSaved, (failure) => setError(cashierError(failure)))
+    onSaved, (failure) => { setLocked(cashierUnconfirmed(failure, locked)); setError(cashierError(failure)) })
   }
   return <DialogShell open layout="sheet" title="Nota Penjualan Langsung" description="Nota diajukan ke Owner. Stok berkurang saat Owner menyetujui."
-    onDismiss={onDismiss} allowClose={() => !command.pending}
+    onDismiss={() => onDismiss(locked)} allowClose={() => !command.pending}
     footer={<>
-      <Button variant="ghost" disabled={command.pending} onClick={onDismiss}>Batal</Button>
+      <Button variant="ghost" disabled={command.pending} onClick={() => onDismiss(locked)}>Batal</Button>
       <Button disabled={command.pending} onClick={submit}>{command.pending ? 'Mengajukan…' : 'Ajukan ke Owner'}</Button>
     </>}>
-    <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
+    <fieldset disabled={command.pending || locked} className="grid min-w-0 gap-3 border-0 p-0">
       <legend className="sr-only">Isi nota</legend>
       <div className="form-field">
         <label className="field-label" htmlFor={searchId}>Cari sparepart</label>
@@ -245,13 +246,14 @@ function SalePayment({ api, sale, onSaved }: { api: CashierApi; sale: CounterSal
   const total = toCents(sale.grand_total)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [error, setError] = useState('')
+  const [locked, setLocked] = useState(false)
   const command = useCommand()
-  return <CheckoutPanel due={total} requireFull pending={command.pending} error={error}
+  return <CheckoutPanel due={total} requireFull pending={command.pending} locked={locked} error={error}
     onChange={() => { setKey(crypto.randomUUID()); setError('') }}
     onPay={(payment) => void command.execute((signal) => api.paySale(sale.id, key, payment.method, payment.reference,
       payment.tendered !== null ? centsValue(payment.tendered) : null, signal),
     (number) => onSaved(`Nota ${number} lunas.${payment.tendered !== null && payment.tendered > total ? ` Kembalian ${formatRupiahCents(payment.tendered - total)}.` : ''}`),
-    (failure) => setError(cashierError(failure)))} />
+    (failure) => { setLocked(cashierUnconfirmed(failure, locked)); setError(cashierError(failure)) })} />
 }
 
 export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: CashierApi; id: string; onBack: () => void; onChanged: () => void }) {

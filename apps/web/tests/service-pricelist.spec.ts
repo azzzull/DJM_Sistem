@@ -207,6 +207,14 @@ test('Owner dapat menyimpan draf tanpa harga dan mengaktifkan tarif nol setelah 
   await page.getByRole('button', { name: 'Tambah Jasa' }).click()
   const dialog = page.getByRole('dialog')
   const generalTariff = dialog.getByRole('textbox', { name: 'Tarif Umum' })
+  // Titik yang diketik adalah pemisah ribuan, bukan pecahan.
+  for (const [typed, shown] of [['350.000', '350.000'], ['1.500.000', '1.500.000'], ['190.000,25', '190.000,25']] as const) {
+    await generalTariff.pressSequentially(typed)
+    await expect(generalTariff).toHaveValue(shown)
+    await generalTariff.press('Tab')
+    await expect(generalTariff).toHaveValue(shown)
+    await generalTariff.clear()
+  }
   await generalTariff.pressSequentially('50000')
   await expect(generalTariff).toHaveValue('50.000')
   await generalTariff.press('Backspace')

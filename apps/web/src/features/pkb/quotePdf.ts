@@ -88,7 +88,21 @@ export function downloadQuotePdf(sheet: QuoteSheet, logo: ArrayBuffer, printedAt
     pdf.text(money(section.subtotal), cols.amount, y, { align: 'right' })
     y += 9
   }
-  ensure(30)
+  const deductions = [['Diskon item', sheet.discount.item], ['Diskon total', sheet.discount.order]] as const
+  ensure(48)
+  if (sheet.subtotal !== sheet.total) {
+    pdf.setFont('helvetica', 'normal').setFontSize(9.5)
+    pdf.text('Jumlah sebelum diskon', margin + 82, y)
+    pdf.text(money(sheet.subtotal), right - 1, y, { align: 'right' })
+    y += 5
+    for (const [label, value] of deductions) {
+      if (value === 0n) continue
+      pdf.text(label, margin + 82, y)
+      pdf.text(money(-value), right - 1, y, { align: 'right' })
+      y += 5
+    }
+    y += 2
+  }
   pdf.setDrawColor('#ED1B24').setLineWidth(0.5).line(margin + 80, y - 3, right, y - 3)
   pdf.setFont('helvetica', 'bold').setFontSize(12)
   pdf.text('TOTAL KESELURUHAN', margin + 82, y + 3)

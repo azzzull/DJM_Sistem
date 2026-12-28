@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { useEffect } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 
 export type InboxPriceRequest = {
@@ -57,10 +58,10 @@ export function inboxTotal(inbox: Inbox) {
   return inbox.price_requests.length + inbox.non_stock.length + inbox.procurements.length
 }
 
-function createApprovalsApi(token: string) {
+function createApprovalsApi(token: AccessToken) {
   async function rpc(name: string, args: object, signal?: AbortSignal) {
     if (!supabase) throw new Error('Layanan persetujuan belum tersedia.')
-    const query = supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + token)
+    const query = supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + await token())
     if (signal) query.abortSignal(signal)
     const { data, error, status } = await query
     if (error) throw Object.assign(new Error('Permintaan persetujuan gagal.'), { code: error.code, status })
@@ -83,8 +84,7 @@ function createApprovalsApi(token: string) {
 export type ApprovalsApi = ReturnType<typeof createApprovalsApi>
 
 export function useApprovalsApi() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   return useMemo(() => token && supabase ? createApprovalsApi(token) : null, [token])
 }
 

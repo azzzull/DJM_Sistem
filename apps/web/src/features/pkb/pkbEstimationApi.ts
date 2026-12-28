@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import { parseConfiguration } from '../vehicle-catalog/configurationApi'
 import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
@@ -224,11 +225,11 @@ function deferred(value: unknown): DeferredRecommendation {
     closed_note: nullable(row.closed_note, string), closed_pkb_id: nullable(row.closed_pkb_id, uuid) }
 }
 
-function createApi(token: string) {
+function createApi(token: AccessToken) {
   async function rpc(name: string, args: object, signal: AbortSignal) {
     if (!supabase) throw new Error('Layanan estimasi belum tersedia.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', 'Bearer ' + token).abortSignal(signal)
+      .setHeader('Authorization', 'Bearer ' + await token()).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan PKB gagal.'), { code: error.code, status, details: error.details })
     return record(data)
   }
@@ -347,8 +348,7 @@ function createApi(token: string) {
 }
 
 export function usePkbEstimation() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   return useMemo(() => token ? createApi(token) : null, [token])
 }
 export type EstimateApi = NonNullable<ReturnType<typeof usePkbEstimation>>

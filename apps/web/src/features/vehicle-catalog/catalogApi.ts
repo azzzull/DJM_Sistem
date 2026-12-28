@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken, useAuth } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import type { CatalogCreate } from '../pkb/contextualApi'
 import type { Brand } from '../pkb/selection'
@@ -62,22 +63,22 @@ export function catalogWriteError(error: unknown, fallback: string) {
   }
 }
 
-export function catalogRpc(token: string) {
+export function catalogRpc(token: AccessToken) {
   return async (name: string, args: Record<string, unknown> | undefined, signal: AbortSignal) => {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+      .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan katalog gagal.'), { code: error.code, status })
     return data as unknown
   }
 }
 
-export async function listVehicleCatalog(token: string, signal: AbortSignal): Promise<Brand[]> {
+export async function listVehicleCatalog(token: AccessToken, signal: AbortSignal): Promise<Brand[]> {
   const data = await catalogRpc(token)('djm_list_vehicle_catalog', undefined, signal)
   return list(data, (brand) => ({ ...identity(brand), models: list(row(brand).models, identity) }))
 }
 
-function createCatalogApi(token: string) {
+function createCatalogApi(token: AccessToken) {
   const rpc = catalogRpc(token)
   const create: CatalogCreate = async ({ brandId, name }, signal) => {
     const response = brandId
@@ -118,7 +119,7 @@ function createCatalogApi(token: string) {
 
 export function useVehicleCatalogManagement() {
   const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   const api = useMemo(() => token ? createCatalogApi(token) : null, [token])
   const owner = state.status === 'authenticated' && state.staff.role === 'owner'
   return { api, canEdit: owner || Boolean(state.status === 'authenticated'),

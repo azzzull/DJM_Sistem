@@ -28,13 +28,11 @@ test('input Rupiah menerima angka atau nominal Indonesia dan hanya mengirim desi
 })
 
 test('input aktif mengelompokkan digit sambil menyimpan pecahan dan presisi', () => {
-  assert.equal(formatRupiahDraft('50000'), '50,000')
-  assert.equal(formatRupiahDraft('5000'), '5,000')
-  assert.equal(formatRupiahDraft('5000.'), '5,000.')
-  assert.equal(formatRupiahDraft('5000.50'), '5,000.50')
-  assert.equal(formatRupiahDraft('5000.', 'id-ID'), '5.000,')
-  assert.equal(formatRupiahDraft('5000.50', 'id-ID'), '5.000,50')
-  assert.equal(formatRupiahDraft('9999999999999999.99'), '9,999,999,999,999,999.99')
+  assert.equal(formatRupiahDraft('50000'), '50.000')
+  assert.equal(formatRupiahDraft('5000'), '5.000')
+  assert.equal(formatRupiahDraft('5000.'), '5.000,')
+  assert.equal(formatRupiahDraft('5000.50'), '5.000,50')
+  assert.equal(formatRupiahDraft('9999999999999999.99'), '9.999.999.999.999.999,99')
   assert.equal(parseRupiahInput('9,999,999,999,999,999.99'), '9999999999999999.99')
 })
 
