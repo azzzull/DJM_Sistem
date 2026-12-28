@@ -2,13 +2,14 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
-## Kandidat 061 · Pekerjaan ditolak tidak menahan tagihan, pembatalan PKB oleh Owner
+## Migration 061 · Pekerjaan ditolak tidak menahan tagihan, pembatalan PKB oleh Owner
 
-- **Status: kandidat, BELUM diterapkan ke produksi.** Pengguna menyetujui pengerjaan di branch kerja pada 28 Desember 2026 tanpa penerapan ke produksi. Belum ada entri ledger.
+- **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 061 dan PR ke master pada 28 Desember 2026. Dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-28 09:22:26Z (16.22 WIB). Tidak ada entri ledger untuk 20261228006100; ledger 050–061 perlu direkonsiliasi sebelum memakai `supabase db push`. Kepala file masih bertuliskan kandidat karena isi file dipertahankan sesuai SHA-256.
 - **File.** `migrations/20261228006100_061_declined_jobs_and_pkb_cancel.review.sql`, SHA-256 `D8C62B8C8E608094B17860A200AFE1B4A33348774453759F5F0E44135FA79653`. Additive terhadap 001–060.
 - **Isi.** Fungsi internal `djm.service_job_declined`; penyesuaian `djm.derive_pkb_status`, `djm.require_jobs_done_before_release`, `djm_get_pkb_final_bill`, `djm_submit_pkb_final_bill`, dan `djm_decide_pkb_final_bill` agar pekerjaan yang semua itemnya ditolak tidak dihitung; trigger yang menolak penawaran baru setelah tagihan di-ACC; RPC baru `djm_cancel_pkb` (hanya Owner). Status PKB yang masih terbuka disinkronkan ulang saat penerapan.
 - **Uji lokal PostgreSQL 16 PASS.** `tests/run_local.sh`: `tests/86_declined_jobs_and_pkb_cancel_local.sql` 17 OK, dan tes 73, 75–85 tetap lulus.
-- **Urutan rilis.** Terapkan 061 sebelum frontend baru. Tanpa 061, tombol Batalkan PKB menampilkan pesan belum tersedia dan PKB dengan pekerjaan ditolak tetap belum bisa ditagih.
+- **Preflight PASS.** Isi 321 fungsi produksi sama dengan lokal 001–060 (41 fungsi hanya berbeda akhir baris CRLF).
+- **Postflight produksi PASS.** 323 fungsi beserta hak aksesnya, trigger, dan constraint identik dengan lokal 001–061. Jumlah baris 96 tabel dan status PKB yang terbuka tidak berubah. RPC `djm_cancel_pkb` belum dicoba lewat aplikasi produksi.
 
 ## Migration 060 · Kunci PKB setelah tagihan di-ACC, pembatalan nota dan belanja
 
