@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import { parseNotifications, parseOwnerLinks } from './notificationsParse'
 
 export type { AppNotification, NotificationFeed, OwnerLink } from './notificationsParse'
 
-function createNotificationsApi(token: string) {
+function createNotificationsApi(token: AccessToken) {
   async function rpc(name: string, args: object, signal?: AbortSignal) {
     if (!supabase) throw new Error('Layanan notifikasi belum tersedia.')
-    const query = supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + token)
+    const query = supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + await token())
     if (signal) query.abortSignal(signal)
     const { data, error, status } = await query
     if (error) throw Object.assign(new Error('Permintaan notifikasi gagal.'), { code: error.code, status })
@@ -37,8 +38,7 @@ function createNotificationsApi(token: string) {
 export type NotificationsApi = ReturnType<typeof createNotificationsApi>
 
 export function useNotificationsApi() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   return useMemo(() => token && supabase ? createNotificationsApi(token) : null, [token])
 }
 

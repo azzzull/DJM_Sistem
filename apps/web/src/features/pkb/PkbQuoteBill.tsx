@@ -49,7 +49,7 @@ function Timeline({ phase }: { phase: Phase }) {
 
 const phaseText: Record<Phase, { tone: 'amber' | 'green' | 'red' | 'neutral'; label: string }> = {
   draft: { tone: 'neutral', label: 'Belum diajukan ke Owner' }, owner: { tone: 'amber', label: 'Menunggu ACC Owner' },
-  returned: { tone: 'red', label: 'Dikembalikan Owner' }, revise: { tone: 'red', label: 'Semua item ditolak · perlu revisi' }, customer: { tone: 'green', label: 'Siap dikirim ke pelanggan' },
+  returned: { tone: 'red', label: 'Dikembalikan Owner' }, revise: { tone: 'red', label: 'Semua item ditolak' }, customer: { tone: 'green', label: 'Siap dikirim ke pelanggan' },
   decided: { tone: 'green', label: 'Pelanggan sudah memutuskan' },
 }
 
@@ -181,7 +181,7 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
       <Button className="justify-self-start" onClick={() => flow.open({ action: 'decision' })}>Pelanggan Menyetujui Penawaran</Button>
     </div>}
     {phase === 'revise' && canAct && rejectedJob && <div className="qs-cta">
-      <p className="qs-note">Ada item yang ditolak pelanggan. Revisi harga atau item{reviewOn ? ', ajukan ke Owner untuk disetujui,' : ''} lalu kirim sebagai versi {version + 1}.</p>
+      <p className="qs-note">Semua item ditolak pelanggan. Bila harga atau item berubah, revisi penawaran{reviewOn ? ', ajukan ke Owner untuk disetujui,' : ''} lalu kirim sebagai versi {version + 1}.</p>
       <Button className="justify-self-start" onClick={() => flow.open({ action: 'quote', job: rejectedJob })}>Revisi Penawaran (v{version + 1})</Button>
     </div>}
     {phase === 'decided' && (rejectedCount === 0

@@ -2,6 +2,18 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Perbaikan Tahap 1 · 28 Desember 2026
+
+- **Status: migration 061 diterapkan ke produksi 28 Desember 2026 16.22 WIB; frontend menunggu merge PR ke master.** Lihat [MIGRATION_STATUS](../supabase/MIGRATION_STATUS.md).
+- **Isian Rupiah.** Titik selalu pemisah ribuan dan koma selalu pecahan di semua form, sehingga mengetik `350.000` menjadi 350.000.
+- **Sesi.** Pembaruan token tidak lagi memuat ulang halaman atau mengosongkan form (`useAccessToken`). Token yang lewat waktu diperbarui dulu; pengguna keluar hanya bila server menolak, bukan karena jaringan putus.
+- **PDF penawaran.** Item ditolak tidak dicetak, diskon ACC Owner dipotong, dan PDF baru tersedia setelah ACC Owner. Total di Catat Keputusan memakai hitungan yang sama.
+- **Kasir.** Bila hasil simpan belum pasti, isian pembayaran, pengembalian dana, dan nota baru terkunci; mengulang memakai kunci permintaan yang sama.
+- **Pekerjaan ditolak.** Pekerjaan yang semua itemnya ditolak tidak menahan tagihan aktual, status, dan serah terima. Revisi penawaran tetap tersedia di menu Lainnya.
+- **Batalkan PKB.** RPC baru `djm_cancel_pkb`: hanya Owner, wajib alasan. Ditolak bila ada pekerjaan selesai, sparepart keluar, uang muka, barang non-stok yang dibeli atau dipesan, atau tagihan yang berjalan.
+- **Uji.** Hasil lokal 28 Desember 2026: lint, typecheck, 54 unit test, 201 uji Playwright (termasuk uji upgrade PWA dan lebar 320–1440 px), dan 14 uji SQL lulus. Belum diuji di HP nyata atau terhadap server produksi.
+- **Berikutnya.** Merge PR; keputusan Owner di [OPEN_DECISIONS](decisions/OPEN_DECISIONS.md).
+
 ## Auth · Login setelah Keluar mulai dari Beranda · 26 Desember 2026
 
 - Setelah tombol **Keluar** ditekan, login berikutnya membuka Beranda. Sesi yang habis sendiri dan tautan langsung tetap membuka halaman yang dituju. Tidak ada perubahan RPC atau migration.

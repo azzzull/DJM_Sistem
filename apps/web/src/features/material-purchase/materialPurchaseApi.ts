@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import { noToken } from '../auth/session-state'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 export const materialPurchasePath = '/belanja'
 
@@ -93,10 +95,10 @@ function report(value: unknown): PurchaseReport {
     }) }
 }
 
-function createMaterialPurchaseApi(token: string) {
+function createMaterialPurchaseApi(token: AccessToken) {
   async function rpc(name: string, args: object, signal?: AbortSignal): Promise<unknown> {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
-    const query = supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + token)
+    const query = supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + await token())
     if (signal) query.abortSignal(signal)
     const { data, error, status } = await query
     if (error) throw Object.assign(new Error(error.message), { code: error.code, status, details: error.details })
@@ -129,9 +131,8 @@ function createMaterialPurchaseApi(token: string) {
 export type MaterialPurchaseApi = ReturnType<typeof createMaterialPurchaseApi>
 
 export function useMaterialPurchase() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => createMaterialPurchaseApi(token), [token])
+  const token = useAccessToken()
+  return useMemo(() => createMaterialPurchaseApi(token ?? noToken), [token])
 }
 
 export function materialPurchaseError(error: unknown) {

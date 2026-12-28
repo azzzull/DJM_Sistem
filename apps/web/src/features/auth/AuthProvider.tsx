@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useReducer, useRef } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { isAuthRetryableFetchError } from '@supabase/supabase-js'
 import type { AuthError, SupabaseClient } from '@supabase/supabase-js'
 import { verifyStaff } from './profile'
-import { authReducer, expiration, routeAccess, sessionOf } from './session-state'
-import type { AuthState } from './session-state'
+import { authReducer, expiration, isLive, sessionOf } from './session-state'
+import type { AccessToken, AuthState } from './session-state'
 
 const expiredCodes = new Set(['session_expired', 'session_not_found', 'refresh_token_not_found', 'refresh_token_already_used'])
 const verificationTimeout = 10_000
@@ -11,6 +12,7 @@ const sessionTiming = () => ({ now: Date.now(), online: navigator.onLine })
 
 type AuthContextValue = {
   state: AuthState
+  accessToken: AccessToken | null
   signIn: (email: string, password: string) => Promise<string | null>
   signOut: () => Promise<void>
   retry: () => void
@@ -31,6 +33,20 @@ export function AuthProvider({ client, children }: { client: SupabaseClient | nu
   const [state, dispatch] = useReducer(authReducer, { status: client ? 'restoring' : 'unconfigured', revision: 0 })
   const pendingLogout = useRef<{ cleared: boolean } | null>(null)
   const session = sessionOf(state)
+  const latestSession = useRef(session)
+  useLayoutEffect(() => { latestSession.current = session }, [session])
+
+  const userId = state.status === 'authenticated' ? state.session.user.id : null
+  const role = state.status === 'authenticated' ? state.staff.role : null
+  // Berganti hanya bila akun atau peran berganti; pembaruan token tidak memuat ulang halaman yang sedang diisi.
+  const accessToken = useMemo<AccessToken | null>(() => !client || !userId || !role ? null : async () => {
+    const current = latestSession.current
+    if (current && current.user.id === userId && isLive(current, Date.now())) return current.access_token
+    const { data, error } = await client.auth.getSession()
+    if (data.session?.user.id === userId) return data.session.access_token
+    // Tanpa token permintaan tidak dikirim: gangguan jaringan dilaporkan apa adanya, selain itu sesi memang berakhir.
+    throw isAuthRetryableFetchError(error) ? error : Object.assign(new Error('Sesi berakhir.'), { status: 401 })
+  }, [client, userId, role])
 
   useEffect(() => {
     if (!client) return
@@ -101,23 +117,36 @@ export function AuthProvider({ client, children }: { client: SupabaseClient | nu
   }, [client, state])
 
   useEffect(() => {
-    if (!session) return
+    if (!client || !session) return
+    let active = true
+    let refreshing = false
     const check = () => {
-      if (expiration(session) <= Date.now()) dispatch({ type: 'expired', session })
+      if (refreshing || expiration(session) > Date.now()) return
+      refreshing = true
+      // getSession memperbarui token yang lewat waktu. Sesi berakhir hanya bila server menolak;
+      // gangguan jaringan membiarkan halaman terbuka dan dicoba lagi saat online atau aplikasi dibuka.
+      void client.auth.getSession().then(({ data, error }) => {
+        if (!active) return
+        if (data.session) dispatch({ type: 'session', session: data.session, ...sessionTiming() })
+        else if (!isAuthRetryableFetchError(error)) dispatch({ type: 'expired', session })
+      }).catch(() => undefined).finally(() => { refreshing = false })
     }
     // A browser can suspend timers while the app is in the background.
     const delay = Math.min(Math.max(expiration(session) - Date.now(), 0), 2_147_483_647)
     const timer = window.setTimeout(check, delay)
     window.addEventListener('pageshow', check)
     window.addEventListener('focus', check)
+    window.addEventListener('online', check)
     document.addEventListener('visibilitychange', check)
     return () => {
+      active = false
       window.clearTimeout(timer)
+      window.removeEventListener('online', check)
       window.removeEventListener('pageshow', check)
       window.removeEventListener('focus', check)
       document.removeEventListener('visibilitychange', check)
     }
-  }, [session])
+  }, [client, session])
 
   async function signIn(email: string, password: string) {
     if (!client || pendingLogout.current || !navigator.onLine) return loginError()
@@ -148,7 +177,7 @@ export function AuthProvider({ client, children }: { client: SupabaseClient | nu
 
   function retry() { dispatch({ type: 'retry', ...sessionTiming() }) }
 
-  return <AuthContext.Provider value={{ state, signIn, signOut, retry }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ state, accessToken, signIn, signOut, retry }}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {
@@ -157,7 +186,9 @@ export function useAuth() {
   return auth
 }
 
+export function useAccessToken() { return useAuth().accessToken }
+
 export function useCurrentStaff() {
   const { state } = useAuth()
-  return state.status === 'authenticated' && routeAccess(state, Date.now()) === 'authenticated' ? state.staff : null
+  return state.status === 'authenticated' ? state.staff : null
 }

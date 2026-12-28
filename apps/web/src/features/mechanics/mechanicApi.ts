@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken, useAuth } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 
 export type MechanicOption = {
@@ -33,11 +34,11 @@ function fields(draft: MechanicDraft) {
   return { p_name: draft.name, p_phone: draft.phone || null, p_specialization: draft.specialization || null }
 }
 
-function createMechanicApi(token: string) {
+function createMechanicApi(token: AccessToken) {
   async function rpc(name: string, args: Record<string, string | number | null>, signal: AbortSignal): Promise<unknown> {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+      .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan mekanik gagal.'), { code: error.code, status })
     return data
   }
@@ -100,7 +101,7 @@ export type LoadActiveMechanics = (signal: AbortSignal) => Promise<MechanicOptio
 
 export function useMechanicManagement() {
   const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   const api = useMemo(() => token ? createMechanicApi(token) : null, [token])
   const isOwner = state.status === 'authenticated' && state.staff.role === 'owner'
   return { api, canDeactivate: isOwner, canReactivate: Boolean(isOwner) }

@@ -16,7 +16,7 @@ test('total keseluruhan menjumlahkan baris penawaran terbaru tanpa penawaran yan
     job('Ganti oli', 'sent', [line('Oli', '4.000', '100000.00', '400000.00'), line('Filter', '1.000', '50000.50', '50000.50')]),
     job('Ganti rem', 'sent', [line('Kampas', '2.000', '125000.00', '250000.00')]),
     job('Lama', 'superseded', [line('X', '1', '999', '999')]),
-  ] as never)
+  ] as never, [])
   assert.equal(sheet.sections.length, 2)
   assert.equal(sheet.sections[0]!.subtotal, 45000050n)
   assert.equal(sheet.total, 70000050n)
@@ -26,8 +26,27 @@ test('dokumen pelanggan hanya memuat nama item dan harga, tanpa asal harga atau 
   const custom = { ...line('Jasa Service', '1.000', '350000.00', '350000.00'), brand: 'Merek X', part_number: 'PN-1',
     price_source: 'OWNER_CUSTOM', price_reason: 'Pelanggan lama' }
   const sheet = quoteSheet({ number: 'PKB-2', customer: 'Budi', plate: 'B 1 A', vehicle: 'Kia' } as never,
-    [job('Servis', 'sent', [custom as never])] as never)
+    [job('Servis', 'sent', [custom as never])] as never, [])
   const serialized = JSON.stringify(sheet, (_, value) => typeof value === 'bigint' ? value.toString() : value)
   assert.equal(sheet.sections[0]!.lines[0]!.label, 'Jasa Service')
   for (const secret of ['OWNER_CUSTOM', 'Pelanggan lama', 'Merek X', 'PN-1']) assert.equal(serialized.includes(secret), false)
+})
+
+test('PDF membuang item yang ditolak dan memotong diskon ACC Owner', () => {
+  const pkb = { number: 'PKB-3', customer: 'Budi', plate: 'B 1 A', vehicle: 'Kia' } as never
+  const review = (value: Partial<Record<string, unknown>>) => ({ status: 'approved', estimate_ids: ['Oli', 'Rem'], discount_type: 'percent',
+    discount_value: '10.00', line_discounts: [{ line_id: 'Filter', amount: '10000.00' }], ...value }) as never
+  const jobs = (outcome: 'approved' | 'rejected' | null) => [
+    job('Oli', 'sent', [line('Oli mesin', '1.000', '300000.00', '300000.00'), line('Filter', '1.000', '60000.00', '60000.00')]),
+    job('Rem', 'sent', [{ ...line('Kampas', '1.000', '250000.00', '250000.00'), decision: outcome && { outcome } } as never]),
+  ] as never
+  // Tanpa penolakan: sama dengan grand_total ACC Owner, (610.000 − 10.000) × 90%.
+  const full = quoteSheet(pkb, jobs(null), [review({})])
+  assert.deepEqual([full.subtotal, full.discount, full.total], [61000000n, { item: 1000000n, order: 6000000n }, 54000000n])
+  const partial = quoteSheet(pkb, jobs('rejected'), [review({})])
+  assert.deepEqual(partial.sections.map(({ title }) => title), ['Oli'])
+  assert.equal(partial.total, 31500000n)
+  assert.equal(quoteSheet(pkb, jobs('rejected'), [review({ discount_type: 'amount', discount_value: '999999.00' })]).total, 0n)
+  // Pengajuan yang belum di-ACC atau versi penawaran lain tidak memotong apa pun.
+  assert.equal(quoteSheet(pkb, jobs(null), [review({ status: 'returned' }), review({ estimate_ids: ['Lama'] })]).total, 61000000n)
 })

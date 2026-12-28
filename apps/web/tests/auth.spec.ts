@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { accounts, login, logout, stubSupabase, submitLogin } from './supabase-mock'
+import { accounts, login, logout, stubSupabase, submitLogin, tokenResponse } from './supabase-mock'
 
 function heldRequest() {
   let release = () => {}
@@ -226,4 +226,36 @@ test('offline sebentar dan token yang diperbarui tidak menutup form yang sedang 
   await refreshed
   await expect.poll(() => checks).toBeGreaterThan(before)
   await expect(name).toHaveValue('Supplier belum disimpan')
+})
+
+test('HP terkunci lebih dari satu jam: gangguan jaringan dan token baru tidak menghapus isian Catat Belanja', async ({ page, context }) => {
+  let down = false
+  let renewals = 0
+  let reads = 0
+  const used: string[] = []
+  await page.clock.install()
+  await stubSupabase(context, {
+    refresh() { renewals += 1; return down ? { status: 503, json: { msg: 'Fixture unavailable' } }
+      : { status: 200, json: tokenResponse(accounts.owner, Date.now() + 4_000_000) } },
+    materialPurchase: (rpc) => { if (rpc === 'djm_list_material_parts') reads += 1; return { status: 200, json: [] } },
+    inventory: () => ({ status: 200, json: [] }),
+  })
+  page.on('request', (request) => { if (request.url().includes('/rpc/')) used.push(request.headers().authorization ?? '') })
+  await login(page, accounts.owner, '/belanja/baru')
+  const note = page.getByLabel(/^Catatan/)
+  await note.fill('Belum disimpan')
+  const before = reads
+  down = true
+  await page.clock.fastForward(3_700_000)
+  await expect.poll(() => renewals).toBeGreaterThan(0)
+  await expect(note).toHaveValue('Belum disimpan')
+  await expect(page.getByRole('heading', { name: 'Masuk', exact: true })).toHaveCount(0)
+  down = false
+  const failed = renewals
+  await page.clock.fastForward(120_000)
+  await page.evaluate(() => window.dispatchEvent(new Event('online')))
+  await expect.poll(() => renewals).toBeGreaterThan(failed)
+  await expect(note).toHaveValue('Belum disimpan')
+  expect(reads).toBe(before)
+  expect(used).not.toContain('Bearer ')
 })

@@ -31,10 +31,11 @@ import { planQuantity, useWorkshopPlanApi } from './workshopPlanApi'
 import type { WorkshopPlan } from './workshopPlanApi'
 import { loadOvernightLetterLogo } from './overnightLetter'
 import { quoteSheet } from './quoteSheet'
-import type { EstimateJob } from './pkbEstimationApi'
+import type { EstimateJob, QuoteReview } from './pkbEstimationApi'
 import { useCommand } from './useCommand'
 import { useRead } from './useRead'
-import type { PkbDetail } from './pkbApi'
+import { CancelPkbDialog } from './CancelPkbDialog'
+import type { PkbApi, PkbDetail } from './pkbApi'
 import { VehicleCustodySection } from './VehicleCustodySection'
 
 type Dialog = ServiceFormAction | { action: 'unified_record' } |
@@ -261,7 +262,7 @@ function PlanSummary({ plan }: { plan: WorkshopPlan }) {
 
 type NextStep = { label: string; hint: string; onClick: () => void; disabled?: boolean; jobId?: string }
 
-function QuotePdfButton({ pkb, jobs }: { pkb: PkbDetail; jobs: readonly EstimateJob[] }) {
+function QuotePdfButton({ pkb, jobs, reviews }: { pkb: PkbDetail; jobs: readonly EstimateJob[]; reviews: readonly QuoteReview[] }) {
   const { pending, execute } = useCommand()
   const [error, setError] = useState('')
   return <div className="grid min-w-0 justify-items-start gap-1">
@@ -269,7 +270,7 @@ function QuotePdfButton({ pkb, jobs }: { pkb: PkbDetail; jobs: readonly Estimate
       setError('')
       void execute(async (signal) => {
         const [logo, pdf] = await Promise.all([loadOvernightLetterLogo(signal), import('./quotePdf')])
-        pdf.downloadQuotePdf(quoteSheet(pkb, jobs), logo, new Date())
+        pdf.downloadQuotePdf(quoteSheet(pkb, jobs, reviews), logo, new Date())
         return 'ok'
       }, () => undefined, () => setError('PDF penawaran gagal dibuat. Coba lagi.'))
     }}>{pending ? 'Menyiapkan PDF…' : 'Unduh PDF Penawaran'}</Button>
@@ -293,8 +294,8 @@ const phaseTitles: Record<PkbPhase, string> = {
   approved: 'Tahap Persiapan Kerja', work: 'Tahap Pengerjaan', done: 'Tahap Selesai',
 }
 
-export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, getCustomer, loadMechanics, onRefreshPkb }: {
-  pkb: PkbDetail; api: ServiceJobsApi; vehicleInfo: ReactNode; customerSection?: ReactNode
+export function ServiceJobsSection({ pkb, api, cancelPkb, vehicleInfo, customerSection, getCustomer, loadMechanics, onRefreshPkb }: {
+  pkb: PkbDetail; api: ServiceJobsApi; cancelPkb: PkbApi['cancel']; vehicleInfo: ReactNode; customerSection?: ReactNode
   getCustomer?: ContextualApi['getCustomer']; loadMechanics?: LoadActiveMechanics; onRefreshPkb: () => void
 }) {
   const { id: pkbId, status } = pkb
@@ -302,6 +303,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const [inspectionOffset, setInspectionOffset] = useState(0)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [stateJob, setStateJob] = useState<ServiceJob | null>(null)
+  const [cancelling, setCancelling] = useState(false)
   const [notice, setNotice] = useState('')
   const [estimationRevision, setEstimationRevision] = useState(0)
   // Tagihan aktual sudah di-ACC: server (060) menolak pekerjaan, pengeluaran, dan retur baru.
@@ -386,7 +388,10 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   // Langkah per pekerjaan (mekanik, mulai, selesai) ada di kartu masing-masing agar pekerjaan bisa dikerjakan
   // bertahap atau bersamaan. Kotak Langkah Berikutnya hanya memuat langkah tingkat PKB (penawaran dan keputusan).
   const jobSteps: readonly JobStep[] = ['assign', 'start', 'complete']
-  const firstStep = planned.find(({ step }) => step && !jobSteps.includes(step))
+  // Pekerjaan yang ditolak pelanggan tidak menahan pekerjaan lain; revisi menjadi langkah utama hanya bila semuanya ditolak.
+  const kept = planned.filter(({ stage }) => stage !== 'rejected')
+  const allRejected = planned.length > 0 && kept.length === 0
+  const firstStep = planned.find(({ step }) => step && !jobSteps.includes(step) && (step !== 'revise' || allRejected))
   const cardSteps = planned.filter(({ step }) => step && jobSteps.includes(step))
   const doneCount = planned.filter(({ job }) => job.status === 'completed').length
   function workState(job: ServiceJob) {
@@ -410,8 +415,8 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
       jobId: firstStep.job.id, onClick: () => runStep(firstStep.job, firstStep.step!) }
     return null
   })()
-  const waiting = !next && !cardSteps.length && jobs.length > 0
-    ? jobs.map((job) => plan(job).stage).find((stage) => stage !== 'completed') : undefined
+  const waiting = !next && !cardSteps.length
+    ? (allRejected ? planned : kept).find(({ stage }) => stage !== 'completed')?.stage : undefined
   const allDone = !next && jobs.length > 0 && !waiting
 
   const pkbMenu: ActionMenuItem[] = []
@@ -428,9 +433,13 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
     if (mutable && job.status === 'in_progress' && job.mechanicsReady) {
       pkbMenu.push({ key: `progress-${job.id}`, label: `Catat Progres: ${short(job.description)}`, onSelect: () => open({ action: 'progress', job }) })
     }
-    if (estimate && canQuote && job.status !== 'completed' && !estimate.legacy_quote && estimate.quotes.length > 0 && step !== 'revise') {
+    if (estimate && canQuote && job.status !== 'completed' && !estimate.legacy_quote && estimate.quotes.length > 0 &&
+      !billLocked && !(step === 'revise' && allRejected)) {
       pkbMenu.push({ key: `revise-${job.id}`, label: 'Revisi Penawaran PKB', onSelect: () => flow.open({ action: 'quote', job: estimate }) })
     }
+  }
+  if (flow.owner && canWrite && !billLocked && doneCount === 0) {
+    pkbMenu.push({ key: 'cancel', label: 'Batalkan PKB', onSelect: () => { setNotice(''); setCancelling(true) } })
   }
   const seen = new Set<string>()
   const menuItems = pkbMenu.filter(({ key }) => key.startsWith('revise-') ? !seen.has('revise') && !!seen.add('revise') : true)
@@ -500,7 +509,10 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const quoteBill = <QuoteBill pkb={pkb} flow={flow} jobs={estimateJobs}>
     {(estimate) => <EstimateJobDetails job={estimate} flow={flow} pkbNumber={pkb.number} actionsOnly locked={billLocked} />}
   </QuoteBill>
-  const pdfButton = quotedJobs.length > 0 ? <QuotePdfButton pkb={pkb} jobs={quotedJobs} /> : undefined
+  // PDF hanya untuk penawaran yang boleh dikirim ke pelanggan: sudah di-ACC Owner dan masih punya item yang tidak ditolak.
+  const quoteReady = flow.reviewResult.status !== 'loading' && !flow.awaitingOwner && quotedJobs.some(({ quotes }) =>
+    quotes[0]!.lines.some(({ decision }) => decision?.outcome !== 'rejected'))
+  const pdfButton = quoteReady ? <QuotePdfButton pkb={pkb} jobs={quotedJobs} reviews={flow.review?.reviews ?? []} /> : undefined
   // Saat pengerjaan, penawaran yang sudah diputuskan dilipat; penawaran tambahan yang masih terbuka tetap tampil.
   const billOn = Boolean(flow.api) && phase === 'done'
   const quoteCollapsed = ((phase === 'work' || phase === 'approved') && !openQuote) || billOn
@@ -526,20 +538,21 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
   const quoting = flow.selected?.action === 'quote'
   return <>
     <div hidden={quoting}>
-    <PkbProgress phase={phase} />
+    {status !== 'cancelled' && <PkbProgress phase={phase} />}
     <div className="pkb-layout">
     <div className="pkb-main" data-phase={phase}>
     <section aria-labelledby={nextTitleId} className="card next-card grid min-w-0 gap-3 p-4 min-[701px]:p-5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h2 id={nextTitleId} className="text-base font-semibold">Langkah Berikutnya</h2>
-        <StatusBadge tone={phase === 'done' ? 'green' : 'blue'}>{phaseTitles[phase]}</StatusBadge>
+        {status === 'cancelled' ? <StatusBadge tone="neutral">Dibatalkan</StatusBadge>
+          : <StatusBadge tone={phase === 'done' ? 'green' : 'blue'}>{phaseTitles[phase]}</StatusBadge>}
       </div>
       <p className="subheading wrap-anywhere">{[pkb.plate, pkb.vehicle, pkb.customer].filter(Boolean).join(' · ')}</p>
       <p ref={noticeRef} tabIndex={-1} role="status" className={notice || flow.notice ? 'field-hint wrap-anywhere' : 'sr-only'}>
         {notice || flow.notice}
       </p>
       {canWrite && cardSteps.length > 0 && <div className="grid min-w-0 gap-1">
-        {jobs.length > 1 && <p className="font-semibold">{doneCount} dari {jobs.length} pekerjaan selesai</p>}
+        {kept.length > 1 && <p className="font-semibold">{doneCount} dari {kept.length} pekerjaan selesai</p>}
         {[...running].map(([label, names]) => <p key={label} className="wrap-anywhere">{label}: {names.join(', ')}.</p>)}
       </div>}
       {next ? <>
@@ -550,9 +563,9 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
         </div>
       </> : <>
         <p className="wrap-anywhere text-muted">
-          {!canWrite ? 'Anda hanya bisa melihat PKB ini.'
+          {status === 'cancelled' ? 'PKB ini sudah dibatalkan.' : !canWrite ? 'Anda hanya bisa melihat PKB ini.'
             : cardSteps.length > 0 ? 'Mulai dan selesaikan tiap pekerjaan dari daftar pekerjaan, satu per satu atau bersamaan.'
-            : allDone ? 'Semua pekerjaan sudah selesai.'
+            : allDone ? kept.length < jobs.length ? 'Semua pekerjaan yang disetujui sudah selesai.' : 'Semua pekerjaan sudah selesai.'
               : waiting ? stageHints[waiting] || 'Menunggu langkah berikutnya.'
                 : pendingInspection ? 'Pemeriksa sudah tercatat. Lanjutkan dengan menyimpan hasil pengecekan.'
                   : 'Belum ada langkah yang perlu dikerjakan.'}
@@ -625,5 +638,7 @@ export function ServiceJobsSection({ pkb, api, vehicleInfo, customerSection, get
         refresh()
       }} />}
     <EstimateDialogs flow={flow} pkb={pkb} />
+    {cancelling && <CancelPkbDialog cancel={cancelPkb} pkb={pkb} onDismiss={() => setCancelling(false)}
+      onSaved={() => { setCancelling(false); onRefreshPkb() }} />}
   </>
 }

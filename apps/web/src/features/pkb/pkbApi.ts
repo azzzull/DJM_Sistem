@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import { pkbIdPattern } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
@@ -73,11 +74,11 @@ function count(value: unknown): number {
   return value
 }
 
-function publicApi(token: string) {
+function publicApi(token: AccessToken) {
   async function rpc(name: string, args: object, signal: AbortSignal): Promise<unknown> {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+      .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan PKB gagal.'), { code: error.code, details: error.details, status })
     return data
   }
@@ -121,6 +122,10 @@ function publicApi(token: string) {
         customerId: row.customer_id === undefined ? null : uuid(row.customer_id),
         entrustedItems: strings(row.entrusted_items), creator: nullableText(row.created_by_name) }
     },
+    async cancel(id: string, requestKey: string, note: string, signal: AbortSignal) {
+      const row = record(await rpc('djm_cancel_pkb', { p_pkb_id: id, p_request_key: requestKey, p_note: note }, signal))
+      if (row.pkb_id !== id || row.status !== 'cancelled') throw new Error('Pembatalan PKB belum terkonfirmasi.')
+    },
     async listScoped(scope: 'active' | 'history', query: string, limit: number, offset: number, signal: AbortSignal) {
       const row = record(await rpc('djm_list_pkb_scoped', { p_scope: scope, p_query: query, p_limit: limit, p_offset: offset }, signal))
       if (!Array.isArray(row.items) || row.items.length > limit || typeof row.total !== 'number' ||
@@ -140,7 +145,6 @@ export type PkbApi = ReturnType<typeof publicApi>
 export type PkbDetail = Awaited<ReturnType<PkbApi['detail']>>
 
 export function usePkbApi() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   return useMemo(() => token && supabase ? publicApi(token) : null, [token])
 }

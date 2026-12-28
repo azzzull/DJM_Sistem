@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import { finalBill } from '../pkb/pkbEstimationApi'
 import type { FinalBill } from '../pkb/pkbEstimationApi'
@@ -129,11 +130,11 @@ function page<T>(value: unknown, parse: (value: unknown) => T, limit: number) {
   return { row, items, total }
 }
 
-function publicApi(token: string) {
+function publicApi(token: AccessToken) {
   async function rpc(name: string, args: object, signal: AbortSignal): Promise<unknown> {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+      .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan kasir gagal.'), { code: error.code, details: error.details, status })
     return data
   }
@@ -187,8 +188,7 @@ function publicApi(token: string) {
 export type CashierApi = ReturnType<typeof publicApi>
 
 export function useCashierApi() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   return useMemo(() => token && supabase ? publicApi(token) : null, [token])
 }
 
@@ -217,6 +217,17 @@ const details: Record<string, string> = {
   not_settled: 'Tagihan belum di-ACC Owner atau pembayaran belum sama dengan total.',
   not_paid: 'Kendaraan dapat diserahkan setelah tagihan lunas.',
   request_mismatch: 'Permintaan simpan sebelumnya berbeda. Tutup dialog dan ulangi.',
+}
+
+/**
+ * Tidak ada jawaban pasti dari server: simpanan mungkin sudah masuk, jadi kirim ulang harus memakai isian dan kunci yang sama.
+ * Bila sudah terkunci, hanya penolakan aturan kasir (`details`) yang membuka kunci; sesi habis atau server sibuk
+ * tidak membuktikan percobaan sebelumnya gagal.
+ */
+export function cashierUnconfirmed(error: unknown, locked: boolean) {
+  const failure = (error ?? {}) as { code?: unknown; details?: unknown; status?: unknown }
+  if (typeof failure.details === 'string' && Object.hasOwn(details, failure.details)) return false
+  return locked || (!failure.code && failure.status !== 401)
 }
 
 export function cashierError(error: unknown) {

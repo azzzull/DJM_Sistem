@@ -247,3 +247,34 @@ test('Owner membatalkan nota yang sudah disetujui; Admin tidak melihat aksinya',
   await expect(page.getByRole('button', { name: 'Batalkan Nota' })).toHaveCount(0)
   await noOverflow(page)
 })
+
+test('Respons pembayaran hilang: isian terkunci dan Bayar mengulang permintaan yang sama', async ({ page, context }) => {
+  const { state, handler } = pkbState()
+  const attempts: Record<string, unknown>[] = []
+  await stubSupabase(context, { cashier: (rpc, args) => {
+    if (rpc !== 'djm_record_pkb_payment') return handler(rpc, args)
+    attempts.push(args)
+    // Percobaan pertama tersimpan di server, tetapi jawabannya tidak sampai.
+    if (attempts.length === 1) { handler(rpc, args); return { status: 504, json: { message: 'Gateway Timeout' } } }
+    if (attempts.length === 2) return { status: 401, json: { code: 'PGRST303', message: 'JWT expired' } }
+    return { status: 200, json: { id: id(30), receipt_id: null, receipt_number: null } }
+  } })
+  await login(page, accounts.admin, '/kasir')
+  await page.getByRole('button', { name: 'Buka tagihan PKB-2026-00051' }).click()
+  const pay = page.getByRole('region', { name: 'Pembayaran' })
+  await pay.getByLabel('Uang diterima').fill('50.000')
+  await pay.getByRole('button', { name: 'Bayar Rp. 50.000' }).click()
+  await expect(pay.getByRole('alert')).toContainText('belum terkonfirmasi')
+  await expect(pay.getByLabel('Uang diterima')).toBeDisabled()
+  // Sesi habis saat mengulang tidak membuktikan percobaan pertama gagal: isian tetap terkunci.
+  await pay.getByRole('button', { name: 'Bayar Rp. 50.000' }).click()
+  await expect(pay.getByRole('alert')).toContainText('Sesi tidak berlaku')
+  await expect(pay.getByLabel('Uang diterima')).toBeDisabled()
+  await pay.getByRole('button', { name: 'Bayar Rp. 50.000' }).click()
+  await expect(page.getByText('Pembayaran tersimpan.')).toBeVisible()
+  expect(attempts).toHaveLength(3)
+  expect(attempts[1]).toEqual(attempts[0])
+  expect(attempts[2]).toEqual(attempts[0])
+  expect(state.payments).toHaveLength(1)
+  await expect(pay.getByLabel('Uang diterima')).toBeEnabled()
+})

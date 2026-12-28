@@ -67,3 +67,12 @@ test('tahap PKB diturunkan dari pekerjaan karena status server berhenti di Penge
   assert.equal(pkbPhase('completed', [{ status: 'planned', stage: 'ready' }]), 'done')
   assert.equal(hasOpenQuote([{ status: 'in_progress', stage: 'in_progress' }]), false)
 })
+
+test('pekerjaan yang ditolak tidak menahan pekerjaan lain sampai tagihan', async () => {
+  const { pkbPhase, hasOpenQuote } = await import('../../src/features/pkb/jobFlow.ts')
+  const declined = { status: 'planned' as const, stage: 'rejected' as const }
+  assert.equal(pkbPhase('in_progress', [{ status: 'completed', stage: 'completed' }, declined]), 'done')
+  assert.equal(pkbPhase('approved', [{ status: 'planned', stage: 'ready' }, declined]), 'approved')
+  assert.equal(pkbPhase('approved', [declined]), 'quote')
+  assert.equal(hasOpenQuote([{ status: 'completed', stage: 'completed' }, declined]), false)
+})

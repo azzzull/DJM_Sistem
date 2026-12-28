@@ -1,15 +1,17 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import { noToken } from '../auth/session-state'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import { parseReport } from '../reports/reportMath'
 import type { ReportUnit } from '../reports/reportMath'
 import { list, parseHistory, parseReminders, parseSummary, uuid } from './oilReminder'
 import type { ContactMethod, Reminder, ReminderView } from './oilReminder'
 
-function createOilReminderApi(token: string) {
+function createOilReminderApi(token: AccessToken) {
   async function rpc(name: string, args: object, signal: AbortSignal): Promise<unknown> {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
-    const { data, error, status } = await supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + token).abortSignal(signal)
+    const { data, error, status } = await supabase.schema('public').rpc(name, args).setHeader('Authorization', 'Bearer ' + await token()).abortSignal(signal)
     if (error) throw Object.assign(new Error(error.message), { code: error.code, status, details: error.details })
     return data
   }
@@ -37,9 +39,8 @@ export const reminderPageSize = 20
 export type OilReminderApi = ReturnType<typeof createOilReminderApi>
 
 export function useOilReminder() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
-  return useMemo(() => createOilReminderApi(token), [token])
+  const token = useAccessToken()
+  return useMemo(() => createOilReminderApi(token ?? noToken), [token])
 }
 
 export function oilReminderError(error: unknown) {

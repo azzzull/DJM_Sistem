@@ -47,7 +47,7 @@ function PriceField({ label, price, onChange, required, hint }: {
   const free = rupiahInputCents(price.value) === 0n
   return <div className="grid min-w-0 gap-2">
     <FormField label={label} required={required} hint={hint}>{(props) => <RupiahInput {...props} name={label} required={required}
-      draftLocale="id-ID"
+     
       value={price.value} onValueChange={(value) => onChange({ value, free: free && rupiahInputCents(value) === 0n && price.free })} />}</FormField>
     {free && <label className="flex min-h-12 items-center gap-2">
       <input type="checkbox" name={`Gratis ${label}`} className="size-5 shrink-0 accent-[var(--color-action)]" required

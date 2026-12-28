@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import type { ContextualApi, CustomerDetail, CustomerDraft } from './contextualApi'
 import type { Customer } from './selection'
@@ -47,17 +48,17 @@ function payload(draft: CustomerDraft) {
     p_address: draft.address || null, p_note: draft.note || null }
 }
 
-function rpcFor(token: string) {
+function rpcFor(token: AccessToken) {
   return async (name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> => {
     if (!supabase || !token) throw new Error('Sesi pelanggan belum tersedia.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+      .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan pelanggan gagal.'), { code: error.code, status })
     return data
   }
 }
 
-export function createCustomerApi(token: string): ContextualApi {
+export function createCustomerApi(token: AccessToken): ContextualApi {
   const rpc = rpcFor(token)
   return {
     searchCustomers: async (query, signal) => list(await rpc('djm_search_customers', { p_query: query }, signal)),
@@ -95,8 +96,7 @@ function count(value: unknown): number {
 }
 
 export function useCustomerListApi() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   return useMemo(() => {
     if (!token) return null
     const rpc = rpcFor(token)
@@ -118,7 +118,6 @@ export function useCustomerListApi() {
 }
 
 export function useCustomerApi(base: ContextualApi) {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   return useMemo(() => token && !base.searchCustomers ? { ...base, ...createCustomerApi(token) } : base, [base, token])
 }

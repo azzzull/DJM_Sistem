@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import { noToken } from '../auth/session-state'
 import { listVehicleCatalog, useVehicleCatalogManagement } from '../vehicle-catalog/catalogApi'
 import { useVehicleRegistry } from '../vehicles/vehicleApi'
 import { CustomerProfileCard } from './CustomerProfileCard'
@@ -16,8 +17,7 @@ import { unavailableContextualApi } from './contextualApi'
 import { useRead } from './useRead'
 
 export function useVehicleReads() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken() ?? noToken
   return {
     loadVehicles: useCallback((id: string, signal: AbortSignal) => listCustomerVehicles(token, id, signal), [token]),
     loadCatalog: useCallback((signal: AbortSignal) => listVehicleCatalog(token, signal), [token]),

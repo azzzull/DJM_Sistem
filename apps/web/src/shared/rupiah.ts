@@ -45,9 +45,7 @@ export function formatRupiahInput(value: string) {
   return amount === null ? value : formatUnsignedCents(amount)
 }
 
-export function formatRupiahDraft(value: string, locale: 'id-ID' | 'en-US' = 'en-US') {
+export function formatRupiahDraft(value: string) {
   const [whole = '', fraction] = value.split('.')
-  const grouping = locale === 'id-ID' ? '.' : ','
-  const decimal = locale === 'id-ID' ? ',' : '.'
-  return whole.replace(/\B(?=(?:[0-9]{3})+$)/g, grouping) + (fraction === undefined ? '' : decimal + fraction)
+  return whole.replace(/\B(?=(?:[0-9]{3})+$)/g, '.') + (fraction === undefined ? '' : ',' + fraction)
 }

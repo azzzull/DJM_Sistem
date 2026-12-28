@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { pkbIdPattern } from '../../app/navigation'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import type { WorkshopRecordSource } from './serviceJobsApi'
 
@@ -64,11 +65,11 @@ export function planQuantity(value: string) {
   return rest ? `${whole},${rest}` : whole
 }
 
-function createApi(token: string) {
+function createApi(token: AccessToken) {
   async function rpc(name: string, args: object, signal: AbortSignal): Promise<unknown> {
     if (!supabase || !token) throw new Error('Layanan rekomendasi belum tersedia.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+      .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan rekomendasi gagal.'), { code: error.code, details: error.details, status })
     return data
   }
@@ -98,7 +99,6 @@ function createApi(token: string) {
 export type WorkshopPlanApi = ReturnType<typeof createApi>
 
 export function useWorkshopPlanApi() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   return useMemo(() => token ? createApi(token) : null, [token])
 }

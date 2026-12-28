@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken, useAuth } from '../auth/AuthProvider'
+import { noToken } from '../auth/session-state'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import { listVehicleCatalog } from '../vehicle-catalog/catalogApi'
 import { parseLinkedConfiguration } from '../vehicle-catalog/configurationApi'
@@ -205,11 +207,11 @@ function receipt(value: unknown, status: PartStatus) {
   return uuid(result.id)
 }
 
-function createInventoryApi(token: string, isOwner: boolean) {
+function createInventoryApi(token: AccessToken, isOwner: boolean) {
   async function rpc(name: string, args: Args, signal: AbortSignal): Promise<unknown> {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+      .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
     if (error) {
       const duplicateVariant = error.code === '23505'
         && (error.message.includes('spareparts_variant_key_unique') || error.message.includes('Varian sparepart'))
@@ -423,9 +425,9 @@ export type InventoryApi = ReturnType<typeof createInventoryApi>
 
 export function useInventory() {
   const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   const isOwner = state.status === 'authenticated' && state.staff.role === 'owner'
-  const api = useMemo(() => createInventoryApi(token, isOwner), [token, isOwner])
+  const api = useMemo(() => createInventoryApi(token ?? noToken, isOwner), [token, isOwner])
   return { api, isOwner }
 }
 

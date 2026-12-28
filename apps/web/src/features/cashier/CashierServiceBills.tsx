@@ -14,7 +14,7 @@ import { BillPaper, billTotals } from '../pkb/PkbFinalBill'
 import { pkbStatusLabels, pkbStatusTone } from '../pkb/pkbApi'
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
-import { cashierError, methodLabel, paymentMethods } from './cashierApi'
+import { cashierError, cashierUnconfirmed, methodLabel, paymentMethods } from './cashierApi'
 import type { CashierApi, CashierPkbSummary, PaymentMethod, PkbCashier } from './cashierApi'
 import { invoiceDocument, invoiceNumber, receiptDocument } from './cashierDocument'
 import { CheckoutPanel } from './Checkout'
@@ -67,7 +67,7 @@ export function ServiceBillList({ api, query, onOpen }: { api: CashierApi; query
 }
 
 function RefundDialog({ api, pkb, onDismiss, onSaved }: {
-  api: CashierApi; pkb: PkbCashier; onDismiss: () => void; onSaved: () => void
+  api: CashierApi; pkb: PkbCashier; onDismiss: (unconfirmed: boolean) => void; onSaved: () => void
 }) {
   const paid = signedCents(pkb.net_paid)
   const [amount, setAmount] = useState('')
@@ -76,6 +76,7 @@ function RefundDialog({ api, pkb, onDismiss, onSaved }: {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [key, setKey] = useState(() => crypto.randomUUID())
+  const [locked, setLocked] = useState(false)
   const command = useCommand()
   const edit = <T,>(set: (value: T) => void) => (value: T) => { set(value); setKey(crypto.randomUUID()); setError('') }
   const submit = () => {
@@ -84,15 +85,15 @@ function RefundDialog({ api, pkb, onDismiss, onSaved }: {
     if (cents > paid) { setError(`Pengembalian maksimal ${formatRupiahCents(paid)}.`); return }
     if (note.trim().length < 3) { setError('Isi alasan pengembalian.'); return }
     void command.execute((signal) => api.recordPayment(pkb.pkb_id, key, { kind: 'refund', amount: centsValue(cents), method,
-      reference: reference.trim() || null, note: note.trim() }, signal), onSaved, (failure) => setError(cashierError(failure)))
+      reference: reference.trim() || null, note: note.trim() }, signal), onSaved, (failure) => { setLocked(cashierUnconfirmed(failure, locked)); setError(cashierError(failure)) })
   }
   return <DialogShell open layout="popup" title="Kembalikan Dana" description={`${pkb.order_number} · sudah dibayar ${formatRupiahCents(paid)}`}
-    onDismiss={onDismiss} allowClose={() => !command.pending}
+    onDismiss={() => onDismiss(locked)} allowClose={() => !command.pending}
     footer={<>
-      <Button variant="ghost" disabled={command.pending} onClick={onDismiss}>Batal</Button>
+      <Button variant="ghost" disabled={command.pending} onClick={() => onDismiss(locked)}>Batal</Button>
       <Button disabled={command.pending} onClick={submit}>{command.pending ? 'Menyimpan…' : 'Simpan Pengembalian'}</Button>
     </>}>
-    <fieldset disabled={command.pending} className="grid min-w-0 gap-3 border-0 p-0">
+    <fieldset disabled={command.pending || locked} className="grid min-w-0 gap-3 border-0 p-0">
       <legend className="sr-only">Rincian pengembalian dana</legend>
       <FormField label="Nominal" required>{(props) => <RupiahInput {...props} value={amount} onValueChange={edit(setAmount)} />}</FormField>
       <FormField label="Metode">
@@ -140,13 +141,14 @@ function ServicePayment({ api, pkb, onSaved }: { api: CashierApi; pkb: PkbCashie
   const balance = pkb.balance === null ? null : signedCents(pkb.balance)
   const [key, setKey] = useState(() => crypto.randomUUID())
   const [error, setError] = useState('')
+  const [locked, setLocked] = useState(false)
   const command = useCommand()
-  return <CheckoutPanel key={pkb.net_paid} due={balance} withNote pending={command.pending} error={error}
+  return <CheckoutPanel key={pkb.net_paid} due={balance} withNote pending={command.pending} locked={locked} error={error}
     onChange={() => { setKey(crypto.randomUUID()); setError('') }}
     onPay={(payment) => void command.execute((signal) => api.recordPayment(pkb.pkb_id, key, { kind: 'payment', amount: centsValue(payment.amount),
       method: payment.method, reference: payment.reference, note: payment.note }, signal),
     (result) => { setKey(crypto.randomUUID()); onSaved(result.receiptNumber, payment.tendered !== null ? payment.tendered - payment.amount : 0n) },
-    (failure) => setError(cashierError(failure)))} />
+    (failure) => { setLocked(cashierUnconfirmed(failure, locked)); setError(cashierError(failure)) })} />
 }
 
 export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: string; onBack: () => void }) {
@@ -230,7 +232,7 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
         </div>}
       </aside>
     </div>
-    {dialog?.kind === 'refund' && <RefundDialog api={api} pkb={pkb} onDismiss={() => setDialog(null)}
+    {dialog?.kind === 'refund' && <RefundDialog api={api} pkb={pkb} onDismiss={(unconfirmed) => { setDialog(null); if (unconfirmed) reload() }}
       onSaved={() => { setNotice('Pengembalian dana tersimpan.'); setDialog(null); reload() }} />}
     {dialog?.kind === 'release' && <ReleaseDialog api={api} pkb={pkb} asked={dialog.asked} receipt={dialog.receipt}
       onDismiss={() => { if (dialog.asked) setNotice('Kendaraan menunggu diambil. Gunakan Serah Terima Kendaraan saat pelanggan datang.'); setDialog(null) }}

@@ -63,7 +63,7 @@ function SaleTab({ api, open, onOpen }: { api: CashierApi; open: string | null; 
           revision={revision} onOpen={onOpen} onPending={onPending} />
       </Card>
     </>}
-    {creating && <NewSaleDialog api={api} onDismiss={() => setCreating(false)}
+    {creating && <NewSaleDialog api={api} onDismiss={(unconfirmed) => { setCreating(false); if (unconfirmed) setRevision((value) => value + 1) }}
       onSaved={(id) => { setCreating(false); setRevision((value) => value + 1); onOpen(id) }} />}
   </>
 }

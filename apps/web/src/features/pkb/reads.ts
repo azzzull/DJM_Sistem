@@ -1,4 +1,5 @@
 import { supabase } from '../auth/supabase'
+import type { AccessToken } from '../auth/session-state'
 import type { Vehicle } from './selection'
 import { parseConfiguration } from '../vehicle-catalog/configurationApi'
 
@@ -28,9 +29,9 @@ function nullableText(value: unknown): string | null {
   return value.trim() || null
 }
 
-export async function listCustomerVehicles(token: string, customerId: string, signal: AbortSignal): Promise<Vehicle[]> {
+export async function listCustomerVehicles(token: AccessToken, customerId: string, signal: AbortSignal): Promise<Vehicle[]> {
   const { data, error } = await requireClient().rpc('djm_list_customer_vehicles', { p_customer_id: customerId })
-    .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+    .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
   if (error) throw error
 
   return rows(data).map((item) => {

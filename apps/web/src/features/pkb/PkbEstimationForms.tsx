@@ -28,8 +28,9 @@ import { useWorkshopPlanApi } from './workshopPlanApi'
 import type { WorkshopPlan } from './workshopPlanApi'
 import { RegisteredConfigurationSummary } from '../vehicle-catalog/RegisteredConfigurationField'
 import { approvalChannels, estimationError } from './pkbEstimationApi'
-import type { EstimateApi, EstimateContext, EstimateJob, Issue, NonStockAction, NonStockItem, Quote, QuoteLineInput, QuotedLine } from './pkbEstimationApi'
+import type { EstimateApi, EstimateContext, EstimateJob, Issue, NonStockAction, NonStockItem, Quote, QuoteLineInput, QuotedLine, QuoteReview } from './pkbEstimationApi'
 import type { PkbDetail } from './pkbApi'
+import { quoteDiscount } from './quoteSheet'
 import { useCommand } from './useCommand'
 import { useRead } from './useRead'
 import { sparepartTitle } from '../inventory-master/sparepartProducts'
@@ -872,8 +873,8 @@ function QuantityField({ label, value, onChange, whole }: { label: string; value
 export type PendingQuote = { job: EstimateJob; quote: Quote }
 
 /** Satu popup untuk semua item penawaran yang belum diputuskan: centang = Disetujui, tanpa centang = Ditolak. */
-export function DecisionForm({ api, pkbId, pending, onClose, onSaved }: OperationProps & {
-  api: EstimateApi; pkbId: string; pending: PendingQuote[]
+export function DecisionForm({ api, pkbId, pending, reviews, onClose, onSaved }: OperationProps & {
+  api: EstimateApi; pkbId: string; pending: PendingQuote[]; reviews: readonly QuoteReview[]
 }) {
   const entries = pending.flatMap(({ job, quote }) => quote.lines.filter((line) => !line.decision)
     .map((line) => ({ job, quote, line })))
@@ -882,10 +883,15 @@ export function DecisionForm({ api, pkbId, pending, onClose, onSaved }: Operatio
   const [keys] = useState(() => new Map(entries.map(({ line }) => [line.id, crypto.randomUUID()])))
   const saved = useRef(new Set<string>())
   const accepted = entries.filter(({ line }) => approved[line.id])
-  const total = accepted.reduce((sum, { line }) => sum + estimateCents(line.amount), 0n)
+  const kept = pending.flatMap(({ quote }) => quote.lines
+    .filter((line) => line.decision ? line.decision.outcome === 'approved' : approved[line.id])
+    .map((line) => ({ id: line.id, quoteId: quote.id, amount: estimateCents(line.amount) })))
+  const discount = quoteDiscount(kept, reviews)
+  const discountTotal = discount.item + discount.order
+  const total = kept.reduce((sum, { amount }) => sum + amount, 0n) - discountTotal
   const setAll = (value: boolean) => setApproved(Object.fromEntries(entries.map(({ line }) => [line.id, value])))
   return <OperationForm title="Catat Keputusan Pelanggan" submit={`Simpan ${entries.length} Keputusan`}
-    notice={() => accepted.length === entries.length ? "Keputusan pelanggan tercatat. Pekerjaan dapat dikerjakan." : "Ada item ditolak. Revisi penawaran lalu ajukan ke Owner."} ready={entries.length > 0} onClose={onClose} onSaved={onSaved}
+    notice={() => accepted.length === entries.length ? 'Keputusan pelanggan tercatat. Pekerjaan dapat dikerjakan.' : 'Keputusan pelanggan tercatat. Item yang ditolak tidak dikerjakan dan tidak ditagihkan.'} ready={entries.length > 0} onClose={onClose} onSaved={onSaved}
     save={async (values, _key, signal) => {
       const at = field(values, 'confirmedAt')
       if (!channel || !at) throw new Error('Isi kanal dan waktu konfirmasi.')
@@ -932,10 +938,10 @@ export function DecisionForm({ api, pkbId, pending, onClose, onSaved }: Operatio
         </ul>
       </li>)}
     </ul>
-    <p className="font-semibold" role="status">{accepted.length} disetujui · {entries.length - accepted.length} ditolak · Total disetujui {formatRupiahCents(total)}</p>
+    <p className="font-semibold" role="status">{accepted.length} disetujui · {entries.length - accepted.length} ditolak · Total disetujui {formatRupiahCents(total)}{discountTotal > 0n && ` (setelah diskon ${formatRupiahCents(discountTotal)})`}</p>
     <p className="field-hint">{entries.length > 0 && accepted.length === entries.length
       ? 'Semua disetujui: pekerjaan langsung dapat dikerjakan.'
-      : 'Ada item ditolak: penawaran dikembalikan ke Owner untuk revisi harga atau diskon, lalu dikirim ulang ke pelanggan sebagai versi berikutnya.'}</p>
+      : 'Item yang ditolak tidak dikerjakan dan tidak ditagihkan. Revisi penawaran hanya bila harga atau isi item berubah.'}</p>
     <ChannelField value={channel} onChange={setChannel} label="Kanal konfirmasi" />
     <FormField label="Waktu konfirmasi (WIB)" required>{(props) =>
       <DateTimePicker {...props} name="confirmedAt" timeZone={workshopTimeZone} />}</FormField>

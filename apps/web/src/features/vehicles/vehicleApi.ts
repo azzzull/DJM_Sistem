@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useAuth } from '../auth/AuthProvider'
+import { useAccessToken } from '../auth/AuthProvider'
+import type { AccessToken } from '../auth/session-state'
 import { supabase } from '../auth/supabase'
 import type { VehicleRegistrationResult } from '../pkb/contextualApi'
 import { candidatesAreClear, identityFields } from '../pkb/vehicleRegistration'
@@ -139,11 +140,11 @@ function candidatePage(value: unknown): CandidatePage {
   return { items: candidates, hasMore, classification, totalMatches }
 }
 
-function registryApi(token: string) {
+function registryApi(token: AccessToken) {
   async function rpc(name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
-      .setHeader('Authorization', `Bearer ${token}`).abortSignal(signal)
+      .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
     if (error) throw Object.assign(new Error('Permintaan kendaraan gagal.'), { code: error.code, status })
     return data
   }
@@ -223,7 +224,6 @@ function registryApi(token: string) {
 }
 
 export function useVehicleRegistry() {
-  const { state } = useAuth()
-  const token = state.status === 'authenticated' ? state.session.access_token : ''
+  const token = useAccessToken()
   return useMemo(() => token ? registryApi(token) : null, [token])
 }
