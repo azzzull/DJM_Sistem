@@ -251,7 +251,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
   // Baris berharga untuk total estimasi dan diskon Owner; kunci `jobId|jenis|ref` dipetakan ke id baris setelah penawaran terbit.
   const serviceLabel = catalog[0].find(({ id }) => id === service)?.name ?? 'Jasa'
   const editorLines: EditorLine[] = [
-    ...(service !== none && tariff !== null ? [{ id: `${job.id}|labor|${service}`, label: serviceLabel, detail: job.description, amount: estimateCents(tariff) }] : []),
+    ...(service !== none && tariff !== null ? [{ id: `${job.id}|labor|${service}`, label: serviceLabel, detail: job.description, amount: estimateCents(tariff), labor: true }] : []),
     ...parts.flatMap(({ partId }, index) => {
       const amount = lineTotals[index]
       const part = activeParts.find(({ id }) => id === partId)

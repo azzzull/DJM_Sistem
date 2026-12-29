@@ -2,6 +2,14 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Harga borongan jasa · 29 Desember 2026
+
+- **Status: frontend di branch, belum dirilis. Tidak perlu migration.**
+- **Perilaku.** Di bagian Diskon (Buat Penawaran, persetujuan penawaran, dan tagihan aktual) ada "Harga jasa": Sesuai rincian, Borongan, Potong %, atau Potong Rp. Hasilnya dibagi ke setiap baris jasa menurut nilainya dan disimpan sebagai diskon item, jadi rincian jasa tetap ada dan harga Master tidak berubah. Sparepart tidak ikut.
+- **Siapa.** Sama dengan diskon lain: Owner, atau Admin saat mode tanpa ACC menyala.
+- **Batasan.** Borongan tidak bisa lebih tinggi dari total rincian. Jasa yang ditolak pelanggan membawa bagian potongannya. Di dokumen cetak, borongan tampil sebagai diskon per jasa, belum sebagai satu harga.
+- **Pengujian.** Lint, typecheck, 60 unit test, dan suite Playwright penuh (221 lulus, 1 dilewati) lulus secara lokal.
+
 ## Revisi hasil demo · Batas diskon Admin · 29 Desember 2026
 
 - **Status: kandidat migration 075 dan frontend di branch; belum diterapkan dan belum dirilis.**

@@ -57,7 +57,7 @@ const phaseText: Record<Phase, { tone: 'amber' | 'green' | 'red' | 'neutral'; la
 function reviewLines(jobs: readonly EstimateJob[], review: QuoteReview): EditorLine[] {
   return jobs.flatMap((job) => job.quotes.filter((quote) => review.estimate_ids.includes(quote.id)).flatMap((quote) =>
     quote.lines.map((line) => ({ id: line.id, label: [line.label, line.brand].filter(Boolean).join(' '), detail: job.description,
-      amount: toCents(line.amount) }))))
+      amount: toCents(line.amount), labor: line.kind === 'labor' }))))
 }
 
 /** Owner mengisi diskon lebih dulu; bon di bawahnya langsung menampilkan hasil yang akan diterima pelanggan. */

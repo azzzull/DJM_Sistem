@@ -37,6 +37,7 @@
   - Admin boleh menetapkan harga jasa manual hanya untuk PKB itu. Harga jasa yang sudah di Master tetap hanya diubah Owner.
   - Tambahan jasa dan sparepart saat PKB berjalan cukup konfirmasi lisan pelanggan, dengan catatan item, jam, admin, dan nama penyetuju. Ini mengganti butir (4) keputusan 20 Des 2026 (tambahan menunggu ACC Owner) untuk pekerjaan baru di PKB yang sudah punya pekerjaan disetujui. Owner diberi tahu dan tetap meng-ACC tagihan aktual. Migration 072.
   - Pemasok daftar harga HMID adalah Hyundai Motor Indonesia. Migration 073.
+  - Total harga jasa boleh dibuat harga borongan atau dipotong (persen/nominal) tanpa mengubah rincian dan harga Master. **Masih terbuka:** tampilan borongan di dokumen pelanggan.
   - Mode tanpa ACC Owner memakai migration 074: nilai awal mati, berlaku untuk penawaran, tagihan aktual, dan nota langsung. Diskon yang disetujui Admin tidak boleh membuat harga di bawah modal (diputuskan pengguna: "Diskon admin gaboleh lebih kurang dari harga modal"; migration 075). Catatan konfirmasi telepon tidak wajib; Owner diberi tahu setiap keputusan Admin.
   - Pertanyaan lain di rencana memakai usulan yang tertulis di sana.
 

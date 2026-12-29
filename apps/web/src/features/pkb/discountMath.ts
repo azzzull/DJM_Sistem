@@ -71,6 +71,40 @@ export function computeDiscount(subtotal: bigint, lines: readonly DiscountLine[]
   return { lineTotal, order, grand: subtotal - lineTotal - order, error, invalidLines }
 }
 
+export type LaborKind = 'none' | 'flat' | 'percent' | 'amount'
+
+/**
+ * Harga borongan atau potongan atas total jasa, dibagi ke setiap baris jasa menurut nilainya sebagai diskon item.
+ * Dibagi dalam rupiah utuh bila semua nilainya utuh; pembulatan kumulatif menjaga jumlahnya tepat dan tidak melebihi nilai baris.
+ */
+export function spreadLabor(lines: readonly DiscountLine[], kind: LaborKind, value: string): { values: Record<string, string>; error: string | null } {
+  const total = lines.reduce((sum, line) => sum + line.amount, 0n)
+  const raw = value.trim()
+  if (kind === 'none' || total === 0n) return { values: {}, error: null }
+  const fail = (error: string) => ({ values: {}, error })
+  let cut: bigint | null
+  if (kind === 'percent') {
+    cut = percentOf(total, raw)
+    if (cut === null) return fail(raw ? 'Persentase potongan jasa 0–100 dengan maksimal 2 desimal.' : 'Isi persentase potongan jasa.')
+  } else {
+    if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(raw)) return fail(kind === 'flat' ? 'Isi harga borongan jasa.' : 'Isi nominal potongan jasa.')
+    const cents = toCents(raw)
+    if (cents > total) return fail(kind === 'flat' ? 'Harga borongan tidak boleh melebihi total harga jasa.' : 'Potongan melebihi total harga jasa.')
+    cut = kind === 'flat' ? total - cents : cents
+  }
+  const unit = [cut, ...lines.map((line) => line.amount)].every((cents) => cents % 100n === 0n) ? 100n : 1n
+  const values: Record<string, string> = {}
+  let seen = 0n
+  let given = 0n
+  for (const line of lines) {
+    seen += line.amount
+    const until = (cut / unit) * seen / total * unit
+    values[line.id] = centsValue(until - given)
+    given = until
+  }
+  return { values, error: null }
+}
+
 /** Daftar untuk RPC: hanya baris dengan diskon > 0. */
 export function lineDiscountPayload(lines: readonly DiscountLine[], lineValues: Readonly<Record<string, string>>) {
   return lines.flatMap(({ id }) => {

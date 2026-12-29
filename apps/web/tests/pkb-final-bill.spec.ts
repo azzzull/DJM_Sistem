@@ -91,6 +91,33 @@ test('Owner menyetujui penawaran dengan diskon per item dan diskon persen', asyn
     p_line_discounts: [{ line_id: oil, amount: '10000.00' }] })
 })
 
+test('Harga borongan jasa menjadi diskon baris jasa; sparepart tidak ikut', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote()], review: { can_decide: true, reviews: [review] }, calls }) })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  const box = page.getByRole('region', { name: 'Persetujuan Owner' })
+  await box.getByRole('radio', { name: 'Borongan' }).check()
+  await box.getByRole('button', { name: /^Setujui/ }).click()
+  await expect(box.getByRole('alert')).toContainText('Isi harga borongan jasa.')
+  await box.getByLabel('Harga borongan semua jasa').fill('150000')
+  await box.getByRole('button', { name: /^Setujui/ }).click()
+  await expect(box.getByRole('alert')).toContainText('tidak boleh melebihi total harga jasa')
+  await box.getByLabel('Harga borongan semua jasa').fill('75000')
+  await expect(box.getByText('Jasa menjadi Rp. 75.000.')).toBeVisible()
+  await box.getByText('Diskon per item').click()
+  await expect(box.getByLabel('Diskon Jasa ganti oli')).toHaveCount(0)
+  await noOverflow(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  if (process.env.DJM_SHOT_LABOR) {
+    await box.getByRole('radiogroup', { name: 'Harga jasa' }).evaluate((node) => node.scrollIntoView({ block: 'center' }))
+    await page.screenshot({ path: process.env.DJM_SHOT_LABOR })
+  }
+  await box.getByRole('button', { name: /^Setujui/ }).click()
+  await expect.poll(() => calls.length).toBe(1)
+  expect(calls[0]!.args).toMatchObject({ p_outcome: 'approved', p_line_discounts: [{ line_id: labor, amount: '25000.00' }], p_discount_type: null })
+})
+
 test('Diskon item melebihi nilai item ditolak sebelum dikirim', async ({ page, context }) => {
   const calls: Options['calls'] = []
   await stubSupabase(context, { pkb: pkbMock({ quotes: [quote()], review: { can_decide: true, reviews: [review] }, calls }) })
