@@ -10,8 +10,8 @@ import { useOilReminder } from '../oil-reminder/oilReminderApi'
 import { useRead } from '../pkb/useRead'
 import { ReportChart } from './ReportChart'
 import { ReportDownloads } from './ReportDownloads'
-import { rangeText as range } from './reportExport'
-import { changeText, reportRange, reportUnit, reportYears } from './reportMath'
+import { marginRows, rangeText as range } from './reportExport'
+import { changeText, marginPercent, marginTotal, pointLabel, reportRange, reportUnit, reportYears } from './reportMath'
 import type { OwnerReport, ReportPeriod } from './reportMath'
 
 const periods: { value: ReportPeriod; label: string }[] = [
@@ -30,7 +30,7 @@ export default function ReportsPage() {
   const read = useCallback((signal: AbortSignal) => api.report(from, to, unit, signal), [api, from, to, unit])
   const { result, retry } = useRead(read)
   return <>
-    <PageHeader title="Laporan Bengkel" description="Penjualan, uang masuk, dan pekerjaan servis." />
+    <PageHeader title="Laporan Bengkel" description="Penjualan, margin, uang masuk, dan pekerjaan servis." />
     <div className="belanja-toolbar report-toolbar">
       <FormField label="Periode" labelHidden>{(props) => <SelectField {...props} aria-label="Periode laporan" value={period}
         options={[...periods, ...reportYears(today).map((year) => ({ value: `year-${year}`, label: `Tahun ${year}` }))]}
@@ -46,8 +46,11 @@ export default function ReportsPage() {
 
 function Report({ data }: { data: OwnerReport }) {
   const { current, previous } = data
+  const margin = marginTotal(current.margin)
+  const before = marginTotal(previous.margin)
   const money = [
     { title: 'Penjualan', now: current.sales, before: previous.sales, hint: 'Kwitansi servis terbit dan nota lunas' },
+    { title: 'Margin', now: margin.sales - margin.cost, before: before.sales - before.cost, hint: 'Harga setelah diskon dikurangi modal; jasa tanpa modal' },
     { title: 'Uang masuk', now: current.cash, before: previous.cash, hint: 'Pembayaran diterima termasuk uang muka, dikurangi pengembalian' },
     { title: 'Belanja sparepart', now: current.purchases, before: previous.purchases, hint: 'Barang yang sudah diterima' },
   ]
@@ -56,8 +59,22 @@ function Report({ data }: { data: OwnerReport }) {
     <dl className="report-totals">{money.map(({ title, now, before, hint }) => <div key={title} className="card">
       <dt>{title}</dt><dd>{formatRupiahCents(now)}</dd><Change text={changeText(now, before)} /><small>{hint}</small></div>)}</dl>
     <p className="field-hint">Pembanding: {range(data.previousFrom, data.previousTo)}.</p>
-    {data.series.length > 1 && <Card className="report-card"><h2 className="belanja-title">{data.unit === 'day' ? 'Penjualan dan uang masuk per hari' : 'Penjualan dan uang masuk per bulan'}</h2>
+    {data.series.length > 1 && <Card className="report-card"><h2 className="belanja-title">{data.unit === 'day' ? 'Penjualan, margin, dan uang masuk per hari' : 'Penjualan, margin, dan uang masuk per bulan'}</h2>
       <ReportChart key={data.from + data.to} days={data.series} unit={data.unit} /></Card>}
+    <Card className="report-card"><h2 className="belanja-title">Margin</h2>
+      <dl className="report-margin">{marginRows(current).map(([name, part]) => <div key={name}>
+        <dt>{name}<small>{part.cost > 0n ? `${formatRupiahCents(part.sales)} − modal ${formatRupiahCents(part.cost)}` : formatRupiahCents(part.sales)}</small></dt>
+        <dd>{formatRupiahCents(part.sales - part.cost)}<small>{marginPercent(part)}</small></dd></div>)}</dl>
+      {margin.unknown > 0n && <p className="field-hint">Penjualan {formatRupiahCents(margin.unknown)} tidak dihitung karena modalnya tidak tercatat saat
+        barang keluar. Isi harga modal di Master Sparepart supaya penjualan berikutnya ikut dihitung.</p>}
+      {data.series.length > 1 && <details className="chart-table">
+        <summary>Lihat margin per {data.unit === 'day' ? 'hari' : 'bulan'}</summary>
+        <table>
+          <thead><tr><th scope="col">{data.unit === 'day' ? 'Tanggal' : 'Bulan'}</th><th scope="col">Jasa</th><th scope="col">Sparepart</th><th scope="col">Total</th></tr></thead>
+          <tbody>{data.series.map((point) => <tr key={point.date}><th scope="row">{pointLabel(point.date, data.unit, true)}</th>
+            <td>{formatRupiahCents(point.laborMargin)}</td><td>{formatRupiahCents(point.partsMargin)}</td><td>{formatRupiahCents(point.margin)}</td></tr>)}</tbody>
+        </table>
+      </details>}</Card>
     <div className="report-grid">
       <Card className="report-card"><h2 className="belanja-title">Sumber penjualan</h2>
         <BarList whole={Number(current.sales)} empty="Belum ada penjualan pada periode ini" rows={current.sales > 0n ? [

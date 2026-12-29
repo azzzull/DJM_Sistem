@@ -52,13 +52,17 @@ test('laporan tahunan dan CSV: tahun berjalan sampai hari ini, angka polos, rumu
   assert.deepEqual(reportRange('year-2026', '2026-12-25'), ['2026-01-01', '2026-12-25'])
   assert.deepEqual(reportRange('year-2026', '2027-02-01'), ['2026-01-01', '2026-12-31'])
   assert.deepEqual(reportYears('2028-01-01'), [2028, 2027, 2026])
-  const totals = { sales: '1250000.50', cash: '-5000.00', service_sales: '0', counter_sales: '0.05', service_documents: 1, counter_documents: 0, purchases: '0', pkb_in: 0, pkb_done: 0 }
+  const totals = { sales: '1250000.50', cash: '-5000.00', service_sales: '0', counter_sales: '0.05', service_documents: 1, counter_documents: 0, purchases: '0', pkb_in: 0, pkb_done: 0,
+    margin: { labor: { sales: '100.00', cost: '0', unknown: '0' }, parts: { sales: '50.00', cost: '80.00', unknown: '10.00' }, counter: { sales: '0', cost: '0', unknown: '0' } } }
   const csv = reportCsv(parseReport({ from: '2026-01-01', to: '2026-12-25', unit: 'month', previous_from: '2025-01-01', previous_to: '2025-12-25', current: totals, previous: totals,
-    series: [{ date: '2026-01-01', sales: '1000.00', cash: '0', purchases: '0' }], services: [{ name: '=HYPERLINK("x");a', count: 2 }], parts: [{ name: 'Oli', unit: 'liter', qty: '12.5' }] }))
+    series: [{ date: '2026-01-01', sales: '1000.00', cash: '0', purchases: '0', labor_margin: '100.00', parts_margin: '-30.00', unknown_cost: '10.00' }], services: [{ name: '=HYPERLINK("x");a', count: 2 }], parts: [{ name: 'Oli', unit: 'liter', qty: '12.5' }] }))
   assert.ok(csv.startsWith('\ufeffLaporan'))
   assert.match(csv, /\r\nPenjualan;1250000,50;1250000,50\r\n/)
   assert.match(csv, /\r\nUang masuk;-5000;/)
   assert.match(csv, /\r\nPenjualan langsung;0,05;/)
+  assert.match(csv, /\r\nMargin;70;70\r\nPenjualan tanpa catatan modal;10;10\r\n/)
+  assert.match(csv, /\r\nSparepart servis;50;80;-30;-60%\r\nPenjualan langsung;0;0;0;–\r\nTotal;150;80;70;46,6%\r\n/)
+  assert.match(csv, /\r\nJanuari 2026;100;-30;70;10\r\n/)
   assert.match(csv, /\r\nJanuari 2026;1000;0;0\r\n/)
   assert.ok(csv.includes(`"'=HYPERLINK(""x"");a";2`))
   assert.match(csv, /Oli;12,5;liter/)

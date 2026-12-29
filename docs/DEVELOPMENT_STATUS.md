@@ -2,6 +2,15 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Laporan margin · 29 Desember 2026
+
+**Status: kandidat di branch, belum dirilis. Migration 078 belum diterapkan dan harus dipasang sebelum frontend.**
+
+- Laporan Bengkel (khusus Owner) menampilkan margin untuk hari ini, bulan, dan tahun: jasa, sparepart servis, dan penjualan langsung terpisah, beserta tabel per hari atau per bulan. PDF dan CSV memuat angka yang sama.
+- Servis dihitung pada tanggal kwitansi (selesai dan lunas), nota pada tanggal bayar. Margin = harga setelah semua diskon dikurangi modal saat barang keluar; diskon total dibagi menurut nilai.
+- Penjualan yang modalnya tidak tercatat ditampilkan terpisah dan tidak ikut margin. Pada 29 Desember 2026, itu berlaku untuk seluruh sparepart di tiga kwitansi produksi (Rp. 283.500), karena barangnya keluar sebelum migration 064.
+- Belum ada: daftar margin per transaksi.
+
 ## Revisi hasil demo · Dokumen borongan jasa · 29 Desember 2026
 
 **Status: aktif. Migration 077 diterapkan 19.07 WIB; frontend PR 22 aktif 19.32 WIB (Worker `f37b3770-bfec-4923-a18a-562cb905f1cf`). Belum dicoba dengan akun bengkel nyata.**

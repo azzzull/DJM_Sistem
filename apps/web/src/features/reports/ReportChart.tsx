@@ -4,7 +4,7 @@ import { formatRupiahCents } from '../../shared/rupiah'
 import { niceMax, pointLabel } from './reportMath'
 import type { ReportPoint, ReportUnit } from './reportMath'
 
-const seriesText = { sales: 'Penjualan', cash: 'Uang masuk' }
+const seriesText = { sales: 'Penjualan', margin: 'Margin', cash: 'Uang masuk' }
 type Series = keyof typeof seriesText
 
 export function ReportChart({ days, unit }: { days: ReportPoint[]; unit: ReportUnit }) {

@@ -16,7 +16,9 @@ const history = { schedule: due, events: [
   { id: id(22), actual_date: '2025-10-01', source: 'external_self_reported', status: 'voided', notes: 'Salah catat', pkb_id: null, pkb_number: null, recorded_by: null, created_at: '2025-10-01T03:00:00Z' }],
 followups: [{ id: id(23), outcome: 'not_ready', method: 'phone', contacted_at: '2026-06-01T03:00:00Z', next_followup_at: '2026-07-01', note: 'Masih jarang dipakai', customer: 'Budi Santoso', actor: 'Admin Uji' }] }
 const totals = { sales: '1250000.00', cash: '900000.00', service_sales: '1000000.00', counter_sales: '250000.00', service_documents: 4, counter_documents: 2,
-  purchases: '300000.00', pkb_in: 6, pkb_done: 4 }
+  purchases: '300000.00', pkb_in: 6, pkb_done: 4, margin: { labor: { sales: '600000.00', cost: '0', unknown: '0' },
+    parts: { sales: '350000.00', cost: '250000.00', unknown: '50000.00' }, counter: { sales: '250000.00', cost: '200000.00', unknown: '0' } } }
+const slot = { labor_margin: '60000.00', parts_margin: '-15000.00', unknown_cost: '5000.00' }
 const activity = { id: id(41), title: 'Tagihan menunggu ACC', subject: 'B 1234 OLI · PKB-OLI', link: `/servis/${id(31)}`, at: '2026-12-25T02:00:00Z' }
 const summary = { date: '2026-12-25', oil_due: 2, oil_items: [{ vehicle_id: id(11), plate: 'B 1234 OLI', vehicle: 'Avega', customer_name: 'Budi Santoso',
   maintenance_due_at: '2026-11-20', next_followup_at: '2026-11-20', view: 'due' }], activities: [activity] }
@@ -25,12 +27,12 @@ function report(args: Record<string, unknown>): Record<string, unknown> {
   if (args.p_unit === 'month') return { ...report({ ...args, p_to: args.p_from, p_unit: 'day' }), to: args.p_to, unit: 'month', previous_from: '2025-01-01', previous_to: '2025-12-25',
     services: Array.from({ length: 60 }, (_, index) => ({ name: `Jasa ${index + 1}`, count: 60 - index })),
     series: Array.from({ length: Number(String(args.p_to).slice(5, 7)) }, (_, index) => ({ date: `${String(args.p_from).slice(0, 4)}-${String(index + 1).padStart(2, '0')}-01`,
-      sales: `${(index + 1) * 1000000}.00`, cash: `${(index + 1) * 900000}.00`, purchases: '250000.00' })) }
+      sales: `${(index + 1) * 1000000}.00`, cash: `${(index + 1) * 900000}.00`, purchases: '250000.00', ...slot })) }
   const from = Date.parse(`${args.p_from}T00:00:00Z`)
   const length = (Date.parse(`${args.p_to}T00:00:00Z`) - from) / 86_400_000 + 1
   return { from: args.p_from, to: args.p_to, unit: 'day', previous_from: '2026-10-01', previous_to: '2026-10-31', current: totals, previous: { ...totals, sales: '1000000.00', cash: '0' },
     series: Array.from({ length }, (_, index) => ({ date: new Date(from + index * 86_400_000).toISOString().slice(0, 10),
-      sales: `${(index % 5) * 125000}.00`, cash: index === 1 ? '-50000.00' : `${(index % 4) * 98500}.00`, purchases: '0' })),
+      sales: `${(index % 5) * 125000}.00`, cash: index === 1 ? '-50000.00' : `${(index % 4) * 98500}.00`, purchases: '0', ...slot })),
     services: [{ name: 'Ganti Oli', count: 3 }, { name: 'Servis ' + 'X'.repeat(60), count: 1 }], parts: [{ name: 'Oli Mesin 5W-30', unit: 'liter', qty: '12.5' }] }
 }
 
@@ -142,17 +144,25 @@ test('Owner membaca laporan, memilih hari dengan keyboard, dan mengganti periode
   await page.getByLabel('Periode laporan').click()
   await page.getByRole('option', { name: '30 hari terakhir' }).click()
   await expect(page.locator('.chart-slot')).toHaveCount(30)
-  const sales = page.locator('.report-totals > div').filter({ hasText: 'Penjualan' })
+  const sales = page.locator('.report-totals > div').filter({ has: page.getByText('Penjualan', { exact: true }) })
   await expect(sales).toContainText('Rp. 1.250.000')
   await expect(sales).toContainText('Naik 25% dari periode sebelumnya')
+  await expect(page.locator('.report-totals > div').filter({ has: page.getByText('Margin', { exact: true }) })).toContainText('Rp. 750.000')
+  await expect(page.locator('.report-margin > div')).toHaveText([/^Jasa.*Rp\. 600\.000100%$/, /^Sparepart servis.*modal Rp\. 250\.000Rp\. 100\.00028,5%$/,
+    /^Penjualan langsung.*Rp\. 50\.00020%$/, /^Total.*Rp\. 750\.00062,5%$/])
+  await expect(page.getByText('Penjualan Rp. 50.000 tidak dihitung')).toBeVisible()
   const chart = page.getByRole('slider', { name: 'Penjualan per hari' })
   await chart.press('Home')
   await chart.press('ArrowRight')
   await expect(page.locator('.chart-readout')).toContainText('Rp. 125.000')
+  await page.getByRole('button', { name: 'Margin', exact: true }).click()
+  await expect(page.locator('.chart-readout')).toContainText('Rp. 45.000')
   await page.getByRole('button', { name: 'Uang masuk', exact: true }).click()
   await expect(page.locator('.chart-readout')).toContainText('-Rp. 50.000')
   await page.getByText('Lihat tabel per hari').click()
   await expect(page.getByRole('row')).toHaveCount(31)
+  await page.getByText('Lihat margin per hari').click()
+  await expect(page.getByRole('row')).toHaveCount(62)
   await sideways(page)
   await page.getByLabel('Periode laporan').click()
   await page.getByRole('option', { name: 'Hari ini' }).click()
@@ -240,6 +250,14 @@ test('Owner membuka laporan tahunan lalu mengunduh CSV dan PDF', async ({ page, 
   expect(csv.name).toMatch(/^laporan-djm-2026-01-01-sd-2026-\d{2}-\d{2}\.csv$/)
   expect(csv.body.toString('utf8')).toContain('Januari 2026;1000000;900000;250000')
   expect(csv.body.toString('utf8')).toContain('Jasa 60;1')
+  expect(csv.body.toString('utf8')).toContain('Sparepart servis;350000;250000;100000;28,5%')
+  expect(csv.body.toString('utf8')).toContain('Januari 2026;60000;-15000;45000;5000')
+  await page.getByText('Lihat margin per bulan').click()
+  await sideways(page)
+  if (process.env.SHOT) for (const width of [320, 1024]) {
+    await page.setViewportSize({ width, height: width === 320 ? 2600 : 844 })
+    await page.screenshot({ path: `${process.env.SHOT}/laporan-${width}.png`, fullPage: true })
+  }
   const pdf = await save('Unduh PDF')
   expect(pdf.name).toMatch(/\.pdf$/)
   expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-')
