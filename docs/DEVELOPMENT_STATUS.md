@@ -4,12 +4,12 @@
 
 ## Revisi hasil demo · Mobil dan pemasok dari Daftar Harga · 29 Desember 2026
 
-- **Status: selesai di lokal; migration 069 dan frontend belum dirilis.**
+- **Status: migration 069 diterapkan ke produksi 29 Desember 2026 14.16 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
 - **Tabel.** Jarak kiri dan kanan tabel Daftar Harga ditambah dan disejajarkan dengan pencarian dan nomor halaman.
 - **Master Data.** Model mobil Hyundai dari sheet "Code Unit" file HMID, serta Kia, Chevrolet, dan Hyundai dari file MANDO/HMI-QP. Pemasok PT Cakra Indonesia Autopart dari judul file MANDO/HMI-QP. File HMID tidak menyebut nama pemasok.
 - **Terhubung otomatis.** Barang yang dimasukkan ke Master langsung terhubung ke model mobil dan pemasoknya. Di penawaran PKB, barang itu muncul untuk mobil yang cocok, tetapi Admin tetap mencentang konfirmasi. Mobil lain tidak ditolak karena daftar pemasok tidak lengkap (HMID hanya menyebut Hyundai).
 - **Tidak dipasangkan.** Tulisan "ALL", kode di luar kamus, dan nama yang bisa berarti beberapa model, misalnya "NEW TUCSON" tanpa kode. Barang yang sudah ada di Master sebelum 069 tidak diubah.
-- **Pengujian.** Lint, typecheck, 58 unit test, 22 tahap uji SQL, dan 32 tes Playwright terkait lulus secara lokal.
+- **Pengujian.** Lint, typecheck, 58 unit test, 22 tahap uji SQL, dan suite Playwright penuh (211 lulus, 1 dilewati) lulus secara lokal.
 
 ## Revisi hasil demo · PKB ringkas (Tahap 4, bagian 1) · 29 Desember 2026
 

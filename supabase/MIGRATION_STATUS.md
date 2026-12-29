@@ -4,7 +4,9 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 069 · Model mobil dan pemasok dari Daftar Harga
 
-- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit. Aplikasi versi baru tetap berjalan tanpa 069, tetapi nama mobil dan pemasok belum tampil.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 14.16 WIB (07:16:42Z).** Disetujui pengguna: "Pasang 069 dan rilis setelah tesnya lulus". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–069 belum dicatat.
+- **Backup.** Diambil tepat sebelum penerapan, SHA-256 `20e389d20665ac692f79988168f6232ed574fbb534eb843a0a28f6d7c36515d7` (tanpa `push_config`, `push_subscriptions`, kata sandi, dan foto). Disimpan di luar repo.
+- **Postflight PASS.** Bertambah 2 merek (Kia, Chevrolet), 110 model, 1 pemasok, dan 113 catatan audit; tidak ada baris lama yang berubah atau hilang selain kolom baru `supplier_id`. Tabel lain identik. Ketiga fungsi cocok dengan file, `anon` tidak dapat menjalankannya, dan tabel kamus tertutup untuk semua peran API. Pencarian "51720" (transaksi baca saja) menampilkan nama mobil dan pemasok.
 - **Isi.** Tabel `djm.price_list_vehicle_aliases`, kolom `price_list_profiles.supplier_id`, helper `djm.price_list_vehicle_models`, dan pembaruan `djm_search_price_list` serta `djm_add_price_list_item_to_master`. Menambah merek, model mobil, dan satu pemasok yang belum ada; baris lama tidak diubah.
 - **File.** `migrations/20261229006900_069_price_list_vehicles_and_supplier.review.sql`, SHA-256 `dad79e8c432eff043795f8c138c43ae2cf3042d471959e57ece8629616376d14`.
 - **Uji.** `tests/run_local.sh` 22 tahap lulus di PostgreSQL 16 lokal, termasuk `94_price_list_vehicles_local.sql`. Terhadap tulisan kecocokan produksi, 51.379 dari 53.367 barang (96%) dikenali mobilnya.
