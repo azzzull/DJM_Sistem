@@ -4,7 +4,7 @@
 
 ## Revisi hasil demo · Selesaikan tagihan tanpa ACC Owner · 29 Desember 2026
 
-- **Status: kandidat migration 074 dan frontend di branch; belum diterapkan dan belum dirilis.** Pasang migration sebelum frontend, karena Pengaturan Owner membaca RPC baru.
+- **Status: migration 074 diterapkan ke produksi 29 Desember 2026 18.05 WIB, tombol masih mati; frontend dirilis lewat merge ke master setelah CI lulus.**
 - **Pengaturan.** Tombol khusus Owner di Pengaturan, nilai awal mati. Setiap perubahan diaudit. Admin tidak melihatnya dan ditolak server.
 - **Saat menyala.** Admin boleh menyetujui penawaran, tagihan aktual, dan nota langsung beserta diskonnya, termasuk yang sudah menunggu. Nama Admin dan catatannya tersimpan di dokumen. Owner diberi tahu setiap keputusan dan tidak menerima permintaan ACC.
 - **Saat dimatikan.** Yang belum diputuskan kembali menunggu Owner; yang sudah disetujui tetap berlaku.
