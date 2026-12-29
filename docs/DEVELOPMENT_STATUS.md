@@ -20,7 +20,7 @@
 
 ## Revisi hasil demo · Selesaikan tagihan tanpa ACC Owner · 29 Desember 2026
 
-- **Status: migration 074 diterapkan ke produksi 29 Desember 2026 18.05 WIB dengan tombol mati; frontend aktif 18.19 WIB (Worker `7f5b65f1-620a-485c-941e-3a179bae698a`).**
+- **Status: migration 074 diterapkan ke produksi 29 Desember 2026 18.05 WIB dengan tombol mati; frontend aktif 18.19 WIB (Worker `7f5b65f1-620a-485c-941e-3a179bae698a`). Tombol belum bisa disimpan di produksi sampai migration 076 dipasang.**
 - **Pengaturan.** Tombol khusus Owner di Pengaturan, nilai awal mati. Setiap perubahan diaudit. Admin tidak melihatnya dan ditolak server.
 - **Saat menyala.** Admin boleh menyetujui penawaran, tagihan aktual, dan nota langsung beserta diskonnya, termasuk yang sudah menunggu. Nama Admin dan catatannya tersimpan di dokumen. Owner diberi tahu setiap keputusan dan tidak menerima permintaan ACC.
 - **Saat dimatikan.** Yang belum diputuskan kembali menunggu Owner; yang sudah disetujui tetap berlaku.

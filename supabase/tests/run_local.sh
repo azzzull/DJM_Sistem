@@ -93,4 +93,5 @@ stage 058 t96; migrate "${prefix}_t96" 59 71; check "${prefix}_t96" 96_manual_pk
 stage 058 t97; migrate "${prefix}_t97" 59 73; check "${prefix}_t97" 97_pkb_verbal_additions_local.sql
 stage 058 t98; migrate "${prefix}_t98" 59 74; check "${prefix}_t98" 98_owner_approval_skip_local.sql
 stage 058 t99; migrate "${prefix}_t99" 59 75; check "${prefix}_t99" 99_admin_discount_cost_floor_local.sql
+stage 058 t100; migrate "${prefix}_t100" 59 76; check "${prefix}_t100" 100_settings_update_where_local.sql
 exit $status
