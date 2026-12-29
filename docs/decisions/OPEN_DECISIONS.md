@@ -33,6 +33,8 @@
   - Admin boleh mengisi stok fisik dari PKB. Pencatatnya tersimpan dan Owner mendapat daftar untuk ditinjau.
   - PKB tidak dikunci ke Master Data: sparepart dan jasa boleh diketik manual, dan master menjadi alat bantu. Barang manual wajib punya modal dan harga jual. Barang yang ada di rak tetap dipilih dari master supaya stoknya terpotong.
   - Penawaran menampilkan satu harga yang bisa diganti ke barang lebih murah, bukan dua pilihan sekaligus.
+  - Barang "ALL" di daftar pemasok ditampilkan untuk semua mobil merek itu (HMID: Hyundai) dengan konfirmasi Admin, tanpa tanda universal otomatis.
+  - Admin boleh menetapkan harga jasa manual hanya untuk PKB itu. Harga jasa yang sudah di Master tetap hanya diubah Owner.
   - Pertanyaan lain di rencana memakai usulan yang tertulis di sana.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.

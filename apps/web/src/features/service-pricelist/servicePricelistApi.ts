@@ -11,6 +11,8 @@ import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
 export type ServiceSummary = {
   id: string; code: string; name: string; category: string | null; active: boolean
   generalTariff: string | null; modelCount: number
+  /** 'pending' dan 'pkb_only' = jasa yang diketik di PKB dan belum menjadi bagian Master Jasa. */
+  masterStatus: 'active' | 'pending' | 'pkb_only'
 }
 export type ModelTariff = { modelId: string; modelName: string; brandName: string; modelActive: boolean; tariff: string }
 export type ConfigurationTariff = { configuration: VehicleConfiguration; tariff: string }
@@ -40,13 +42,15 @@ function tariff(value: unknown) {
 }
 
 function summary(value: unknown): ServiceSummary {
-  const { id, code, name, category, active, general_tariff: general, model_count: modelCount } = record(value)
+  const { id, code, name, category, active, general_tariff: general, model_count: modelCount,
+    master_status: masterStatus = 'active' } = record(value)
   if (typeof id !== 'string' || !id || typeof code !== 'string' || !code || typeof name !== 'string'
     || (category !== null && typeof category !== 'string') || typeof active !== 'boolean'
-    || typeof modelCount !== 'number' || !Number.isSafeInteger(modelCount) || modelCount < 0) {
+    || typeof modelCount !== 'number' || !Number.isSafeInteger(modelCount) || modelCount < 0
+    || (masterStatus !== 'active' && masterStatus !== 'pending' && masterStatus !== 'pkb_only')) {
     throw new Error('Katalog jasa tidak valid.')
   }
-  return { id, code, name, category, active, generalTariff: general === null ? null : tariff(general), modelCount }
+  return { id, code, name, category, active, generalTariff: general === null ? null : tariff(general), modelCount, masterStatus }
 }
 
 function modelTariff(value: unknown): ModelTariff {
@@ -84,6 +88,17 @@ export function serviceSaveError(error: unknown) {
     uncertain: message === null }
 }
 
+export function pkbServiceError(error: unknown) {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : null
+  return code === '23505' ? 'Nama jasa ini sudah ada di Master Jasa. Pilih dari daftar atau pakai nama lain.'
+    : code === '22023' ? 'Periksa nama dan harga jasa.'
+    : code === '40001' ? 'Jasa sudah berubah. Muat ulang halaman ini.'
+    : code === 'DJ074' ? 'PKB sudah ditutup.'
+    : code === '42501' ? 'Akun ini tidak boleh melakukan tindakan ini.'
+    : code === 'PGRST202' ? 'Jasa manual belum tersedia pada server yang terhubung.'
+    : 'Belum tersimpan. Periksa koneksi lalu coba lagi.'
+}
+
 function createApi(token: AccessToken) {
   async function rpc(name: string, args: Record<string, unknown> | undefined, signal: AbortSignal) {
     if (!supabase || !token) throw new Error('API katalog jasa belum tersedia.')
@@ -97,6 +112,23 @@ function createApi(token: AccessToken) {
       const data = await rpc('djm_list_service_catalog', undefined, signal)
       if (!Array.isArray(data)) throw new Error('Daftar jasa tidak valid.')
       return data.map(summary)
+    },
+    /** Jasa di luar Master yang diketik pada PKB ini. Server lama belum memilikinya. */
+    async listPkb(pkbId: string, signal: AbortSignal) {
+      try {
+        const data = await rpc('djm_list_pkb_services', { p_pkb_id: pkbId }, signal)
+        if (!Array.isArray(data)) throw new Error('Daftar jasa PKB tidak valid.')
+        return data.map(summary)
+      } catch (error) {
+        if (error && typeof error === 'object' && 'code' in error && error.code === 'PGRST202') return []
+        throw error
+      }
+    },
+    async savePkbService(pkbId: string, key: string, name: string, price: string, signal: AbortSignal) {
+      return summary(await rpc('djm_save_pkb_service', { p_pkb_id: pkbId, p_key: key, p_name: name, p_price: price }, signal))
+    },
+    async reviewPkbService(id: string, key: string, version: number, accept: boolean, signal: AbortSignal) {
+      return summary(await rpc('djm_review_pkb_service', { p_service_id: id, p_key: key, p_expected_version: version, p_accept: accept }, signal))
     },
     async get(id: string, signal: AbortSignal) {
       const data = await rpc('djm_get_service_catalog', { p_service_id: id }, signal)

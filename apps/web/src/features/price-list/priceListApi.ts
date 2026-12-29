@@ -37,12 +37,17 @@ function boolean(value: unknown) { return typeof value === 'boolean' ? value : i
 function optional<T>(value: unknown, parse: (value: unknown) => T) { return value === null ? null : parse(value) }
 function choice<T extends string>(value: unknown, options: Record<T, string>) { return typeof value === 'string' && value in options ? value as T : invalid() }
 
+/** "ALL" di akhir berarti semua model merek itu; aturan yang sama dipakai `djm_list_brand_wide_spareparts`. "ALL NEW RIO" bukan. */
+function brandWide(brand: string, fitment: string | null) {
+  return fitment && /(^|,)\s*ALL\s*$/.test(fitment) ? [`Semua model ${brand === 'HMID' ? 'Hyundai' : fitment.split(',')[0]!.trim()}`] : []
+}
+
 function item(value: unknown): PriceListItem {
   const row = record(value)
   return { id: text(row.id), brand: text(row.brand), partNumber: text(row.part_number), name: text(row.name), category: optional(row.category, text),
     references: optional(row.reference_numbers, text), fitment: optional(row.fitment, text),
     // Server sebelum migration 069 belum mengirim nama mobil dan pemasok.
-    models: list(row.models ?? [], text), supplier: optional(row.supplier ?? null, text), price: number(row.price), priceDate: text(row.price_date),
+    models: [...list(row.models ?? [], text), ...brandWide(text(row.brand), optional(row.fitment, text))], supplier: optional(row.supplier ?? null, text), price: number(row.price), priceDate: text(row.price_date),
     replaced: boolean(row.replaced), master: optional(row.master, (entry) => {
       const part = record(entry)
       return { id: text(part.id), sku: text(part.sku), unit: text(part.unit), stock: number(part.stock) }

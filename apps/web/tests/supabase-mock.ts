@@ -49,7 +49,7 @@ const vehicleColumns = { brand_id: null, model_id: null, year: null, configurati
 
 // Bacaan pendamping yang dipanggil hampir semua halaman. Spec yang tidak mengujinya menerima data kosong yang sah.
 const emptyReads: Record<string, (args: Record<string, unknown>) => object> = {
-  djm_list_sparepart_products: () => [], djm_list_universal_spareparts: () => [], djm_list_inventory_spareparts: () => [],
+  djm_list_sparepart_products: () => [], djm_list_universal_spareparts: () => [], djm_list_brand_wide_spareparts: () => [], djm_list_pkb_services: () => [], djm_list_inventory_spareparts: () => [],
   djm_list_vehicle_configurations: () => [], djm_list_recent_pkb: () => [], djm_list_service_job_states: () => [],
   djm_list_workshop_plans: () => [],
   djm_get_workshop_context: (args) => ({ pkb_id: args.p_pkb_id, mechanics: [], custody: null, custody_history: [],
@@ -243,7 +243,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (options.pkb && /^\/rest\/v1\/rpc\/djm_(create_service_order|get_service_order|list_pkb|list_pkb_scoped|get_dashboard_pkb_kpis|list_recent_pkb|list_service_jobs|get_service_job|save_service_job|list_service_job_states|set_service_job_state|get_workshop_context|save_workshop_task|record_vehicle_custody|get_vehicle_overnight|save_vehicle_overnight|get_vehicle_overnight_custody|save_vehicle_overnight_custody|list_workshop_records|save_workshop_record|save_workshop_record_plan|list_workshop_plans|get_workshop_photo|get_pkb_estimation|issue_pkb_estimate|record_pkb_estimate_decision|post_pkb_stock|complete_pkb_job|save_pkb_non_stock|get_pkb_quote_review|submit_pkb_quote_review|decide_pkb_quote_review|defer_pkb_estimate_line|list_vehicle_deferred_recommendations|close_deferred_recommendation|get_pkb_final_bill|submit_pkb_final_bill|decide_pkb_final_bill|cancel_pkb)$/.test(url.pathname)) {
+    if (options.pkb && /^\/rest\/v1\/rpc\/djm_(create_service_order|get_service_order|list_pkb|list_pkb_scoped|get_dashboard_pkb_kpis|list_recent_pkb|list_service_jobs|get_service_job|save_service_job|list_service_job_states|set_service_job_state|get_workshop_context|save_workshop_task|record_vehicle_custody|get_vehicle_overnight|save_vehicle_overnight|get_vehicle_overnight_custody|save_vehicle_overnight_custody|list_workshop_records|save_workshop_record|save_workshop_record_plan|list_workshop_plans|get_workshop_photo|get_pkb_estimation|issue_pkb_estimate|record_pkb_estimate_decision|post_pkb_stock|complete_pkb_job|save_pkb_non_stock|save_pkb_service|get_pkb_quote_review|submit_pkb_quote_review|decide_pkb_quote_review|defer_pkb_estimate_line|list_vehicle_deferred_recommendations|close_deferred_recommendation|get_pkb_final_bill|submit_pkb_final_bill|decide_pkb_final_bill|cancel_pkb)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('PKB RPC called without authorized staff')

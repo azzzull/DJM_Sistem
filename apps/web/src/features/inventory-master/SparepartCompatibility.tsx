@@ -8,7 +8,7 @@ import type { Alternative, ConfigurationApi } from '../vehicle-catalog/configura
 import { InventoryRead } from './InventoryUi'
 import type { InventoryApi, SparepartDetail } from './inventoryApi'
 import { fitmentLabel, variantLabel } from './sparepartVariant'
-import { universalError, useUniversalParts } from './universalApi'
+import { universalError, useBrandWideParts, useUniversalParts } from './universalApi'
 
 export function alternativeLabel(item: Alternative) {
   return `${item.sku} · ${item.name} · ${variantLabel(item)}`
@@ -22,6 +22,7 @@ export function SparepartCompatibility({ item, inventory, onMapped, onUniversal 
   const [error, setError] = useState('')
   const configurations = item.catalog?.configurations ?? []
   const universal = useUniversalParts()
+  const wide = useBrandWideParts().get(item.id)
   const isUniversal = universal.ids.has(item.id)
   const [universalFailure, setUniversalError] = useState('')
   const toggle = (next: boolean) => {
@@ -41,7 +42,8 @@ export function SparepartCompatibility({ item, inventory, onMapped, onUniversal 
     </div>}
     {isUniversal ? <p className="font-semibold">Cocok untuk semua kendaraan.</p> : configurations.length ? <ul className="grid min-w-0 gap-2">
       {configurations.map((entry) => <li key={entry.id} className="wrap-anywhere">{configurationFitmentLabel(entry)}</li>)}
-    </ul> : item.vehicleModels.length === 0 && <p className="field-hint">Mobil yang cocok belum dicatat.</p>}
+    </ul> : item.vehicleModels.length === 0 && !wide && <p className="field-hint">Mobil yang cocok belum dicatat.</p>}
+    {!isUniversal && wide && <p>Semua model {wide.brand} menurut pemasok. Kecocokan tetap dikonfirmasi di penawaran.</p>}
     {item.vehicleModels.length > 0 && <div className="grid min-w-0 gap-2">
       <h3 className="font-semibold">Model mobil</h3>
       <ul className="grid min-w-0 gap-2">

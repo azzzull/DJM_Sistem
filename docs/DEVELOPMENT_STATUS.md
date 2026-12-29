@@ -2,9 +2,23 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Jasa diketik manual di PKB · 29 Desember 2026
+
+- **Status: selesai di lokal; migration 071 dan frontend belum dirilis.** Dirilis bersama 070 atas permintaan pengguna.
+- **Perilaku.** Di Catat Pengecekan dan Penawaran ada "Ketik Jasa Manual" (nama dan harga). Jasa langsung terpilih, bisa ditawarkan, dan hanya terlihat di PKB itu. Harganya bisa diganti lewat "Ubah Harga"; penawaran yang sudah terbit tidak berubah. Nama yang sudah ada di Master ditolak.
+- **Owner.** Jasa muncul di Persetujuan. Pilihannya "Masukkan ke Master Jasa" atau "Khusus PKB Itu Saja"; PKB asalnya tetap berjalan dengan pilihan mana pun.
+- **Berikutnya.** Tambahan jasa/sparepart lisan saat PKB berjalan, lalu mode tanpa ACC Owner.
+
+## Revisi hasil demo · Sparepart "ALL" · 29 Desember 2026
+
+- **Status: selesai di lokal; migration 070 dan frontend belum dirilis.**
+- **Arti "ALL".** Semua model satu merek mobil, bukan semua mobil. File HMID hanya memuat Hyundai. Isinya 1.549 barang, banyak di antaranya alat bengkel dan soket kabel.
+- **Perilaku.** Barang "ALL" di Master muncul di penawaran untuk semua mobil merek itu, dan Admin tetap mencentang konfirmasi. Barang tidak ditandai universal; tanda itu tetap dipasang manual di detail sparepart. Untuk merek lain, barang tidak ditolak dan bisa dicari dengan "Tampilkan juga SKU".
+- **Daftar Harga** menampilkan "Semua model Hyundai", bukan "ALL".
+
 ## Revisi hasil demo · Ganti sparepart di penawaran (Tahap 4, bagian 2a) · 29 Desember 2026
 
-- **Status: selesai di lokal; frontend belum dirilis.** Tidak ada perubahan database atau RPC.
+- **Status: frontend aktif 29 Desember 2026 14.43 WIB (Worker `752547a6-de47-48e5-b28d-1936de096ab3`).** Tidak ada perubahan database atau RPC.
 - **Ganti Barang.** Setiap sparepart di penawaran bisa diganti. Daftarnya berisi varian dari Barang yang sama, termurah dulu, dengan selisih harga. Pencarian dan Daftar Harga Pemasok tetap tersedia, dan jumlah tidak berubah. Barang yang tercatat khusus mobil lain tidak ditampilkan.
 - **Ketik Manual.** Pengganti di luar master disimpan sebagai non-stok dengan aturan modal × 1,2. Baris lama baru dilepas bila harganya langsung berlaku.
 - **Tulisan mekanik.** Komponen bebas dari Catat Pengecekan punya tombol "Isi Harga" yang mengisi nama, satuan, dan jumlah.

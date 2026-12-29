@@ -2,6 +2,20 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 071 · Jasa di luar Master diketik di PKB
+
+- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit dan harus sebelum rilis frontend yang memuat tombol "Ketik Jasa Manual".
+- **Isi.** Empat kolom baru di `service_catalog` (`master_status`, `origin_order_id`, `proposed_by`, `proposed_at`); jasa yang ada otomatis `active` dan tarifnya tidak berubah. RPC baru `djm_list_pkb_services`, `djm_save_pkb_service`, `djm_review_pkb_service`. Kotak Persetujuan dan notifikasi Owner memuat jasa yang menunggu. Trigger menolak jasa manual dipakai di PKB lain.
+- **File.** `migrations/20261229007100_071_manual_pkb_services.review.sql`, SHA-256 `cb45475fd58eb2154f87545df3222665d0aabfba4ab8100fe192b61f62d26a4a`.
+- **Uji.** `tests/run_local.sh` 24 tahap lulus di PostgreSQL 16 lokal, termasuk `96_manual_pkb_services_local.sql`.
+
+## Migration 070 · Sparepart "ALL" untuk semua model satu merek
+
+- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit. Aplikasi versi baru tetap berjalan tanpa 070, tetapi barang "ALL" belum muncul otomatis di penawaran.
+- **Isi.** Satu fungsi baca, `djm_list_brand_wide_spareparts`. Tidak ada tabel, kolom, atau data yang berubah.
+- **File.** `migrations/20261229007000_070_brand_wide_spareparts.review.sql`, SHA-256 `1011357b4909fde2c993ce0187bb53206486138c83b0966c74757d6b5c94de27`.
+- **Uji.** `tests/run_local.sh` 23 tahap lulus di PostgreSQL 16 lokal, termasuk `95_brand_wide_spareparts_local.sql`.
+
 ## Migration 069 · Model mobil dan pemasok dari Daftar Harga
 
 - **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 14.16 WIB (07:16:42Z).** Disetujui pengguna: "Pasang 069 dan rilis setelah tesnya lulus". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–069 belum dicatat.
