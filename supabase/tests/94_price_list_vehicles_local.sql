@@ -3,7 +3,7 @@
 \set owner '69000000-0000-4000-8000-0000000000a1'
 \set imp '69000000-0000-4000-8000-000000000101'
 create function pg_temp.cocok(b text,f text) returns text language sql as $$
- select coalesce(string_agg(m.name,', ' order by m.name),'-') from unnest(djm.price_list_vehicle_models(b,f)) x(id) join djm.vehicle_models m on m.id=x.id$$;
+ select coalesce(string_agg(m.name,', ' order by m.name collate "C"),'-') from unnest(djm.price_list_vehicle_models(b,f)) x(id) join djm.vehicle_models m on m.id=x.id$$;
 select case when (select count(*) from djm.vehicle_brands where lower(name)='hyundai')=1 and (select count(*) from djm.vehicle_models where lower(name)='creta')=1
   and (select name from djm.vehicle_models where id='69000000-0000-4000-8000-000000000005')='creta'
   and not exists (select 1 from public.models_before b left join djm.vehicle_models m on m.id=b.id where m is distinct from b::text::djm.vehicle_models) then 'OK 1 merek dan model lama tidak diubah atau digandakan' else 'GAGAL 1' end;
