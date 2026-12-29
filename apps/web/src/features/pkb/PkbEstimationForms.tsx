@@ -143,12 +143,14 @@ function planQty(value: string) { return value.includes('.') ? value.replace(/0+
 type QuoteCollector = (values: FormData) => QuoteDraft
 
 /** Bagian penawaran untuk satu pekerjaan. Dipakai di dalam form penawaran PKB yang memuat beberapa pekerjaan sekaligus. */
-function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, reload, onLines, active, tab, query, slot, included, showSubtotal, onCatalogPart }: {
+function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, reload, onLines, active, tab, query, slot, included, showSubtotal, onCatalogPart, onGo }: {
   api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; catalog: QuoteCatalog
   register: (jobId: string, collector: QuoteCollector | null) => void; reload: (signal: AbortSignal) => Promise<void>
   onLines: (jobId: string, lines: EditorLine[]) => void
   active: boolean; tab: 'service' | 'part' | 'nonstock'; query: string; slot: HTMLElement | null; included: boolean; showSubtotal: boolean
   onCatalogPart: (part: Sparepart) => void
+  /** Pindah ke tab ini di pekerjaan ini dengan pencarian kosong. */
+  onGo: (tab: 'part' | 'nonstock') => void
 }) {
   const term = query.trim().toLocaleLowerCase('id-ID')
   const latest = job.quotes[0]
@@ -167,8 +169,12 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
     key: item.id, partId: item.reference_id, quantity: item.qty,
   })) ?? plan?.parts.flatMap((part) => part.sparepartId && catalog[1].some(({ id, master_status: status }) =>
     id === part.sparepartId && status === 'active') ? [{ key: crypto.randomUUID(), partId: part.sparepartId, quantity: planQty(part.qty) }] : []) ?? [])
-  const planReminders = plan?.parts.filter((part) => !part.sparepartId || !catalog[1].some(({ id, master_status: status }) =>
-    id === part.sparepartId && status === 'active')) ?? []
+  const planReminders = plan?.parts.filter((part) => (!part.sparepartId || !catalog[1].some(({ id, master_status: status }) =>
+    id === part.sparepartId && status === 'active')) && !(job.non_stock_items ?? []).some(({ label }) =>
+    label.toLocaleLowerCase('id-ID').includes(part.name.trim().toLocaleLowerCase('id-ID')))) ?? []
+  // Baris sparepart yang sedang diganti, misalnya ke merek yang lebih murah.
+  const [swapKey, setSwapKey] = useState<string | null>(null)
+  const swapRow = parts.find(({ key }) => key === swapKey)
   const fetchPrice = useCallback((signal: AbortSignal) => context.model_id && service !== none
     ? serviceCatalog.resolve(service, context.model_id, signal, context.configuration?.id ?? null)
     : Promise.resolve({ tariff: null, source: 'UNAVAILABLE' as const }), [context.model_id, context.configuration, service, serviceCatalog])
@@ -196,6 +202,11 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
   const [nsCost, setNsCost] = useState('')
   const [nsNote, setNsNote] = useState('')
   const [nsEta, setNsEta] = useState('')
+  const [nsReplaces, setNsReplaces] = useState<string | null>(null)
+  const openManual = (label: string, unit: string, qty: string, replaces: string | null) => {
+    setNsLabel(label); setNsUnit(unit); setNsQty(qty); setNsPrice(''); setNsCost(''); setNsEta(''); setNsNote('')
+    setNsReplaces(replaces); setNsError(''); setNsNotice(''); setNsOpen(true); onGo('nonstock')
+  }
   const nsKey = useMemo(() => crypto.randomUUID(), [nsLabel, nsUnit, nsQty, nsPrice, nsSourcing, nsCost, nsEta, nsNote]) // eslint-disable-line react-hooks/exhaustive-deps
   const nsCommand = useCommand()
   const waitingNonStock = (job.non_stock_items ?? []).filter((item) => item.state === 'proposed')
@@ -260,6 +271,16 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
     setParts((current) => current.map((part) => part.key === key ? { ...part, ...patch } : part))
   }
 
+  const swapPart = swapRow && activeParts.find(({ id }) => id === swapRow.partId)
+  const swapPrice = swapPart ? partPrices.get(swapPart.id) : null
+  const swapHeading = useRef<HTMLHeadingElement>(null)
+  // Di HP katalog berada jauh di atas pratinjau, jadi fokus dipindah ke daftar pengganti.
+  useEffect(() => { if (swapKey) swapHeading.current?.focus() }, [swapKey])
+  const choosePart = (partId: string) => {
+    if (swapRow) { patchPart(swapRow.key, { partId }); setSwapKey(null) }
+    else setParts((entries) => [...entries, { key: crypto.randomUUID(), partId, quantity: '1' }])
+  }
+
   const { api: inventory } = useInventory()
   const [catalogNotice, setCatalogNotice] = useState('')
   async function addCatalogPart({ id, sku, active: usable }: AddedPart, signal: AbortSignal) {
@@ -267,7 +288,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
     const part = await inventory.getPart(id, signal)
     if (!part) throw new Error('Sparepart baru belum terbaca.')
     onCatalogPart(part)
-    if (parts.length < maxParts) setParts((entries) => [...entries, { key: crypto.randomUUID(), partId: id, quantity: '1' }])
+    if (swapRow || parts.length < maxParts) choosePart(id)
     setCatalogNotice(`${sku} masuk ke penawaran. Centang kecocokannya di pratinjau.`)
   }
 
@@ -316,7 +337,10 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
   }, [job.id, register])
 
   const shownServices = services.filter((item) => item.active && (!term || `${item.name} ${item.code} ${item.category ?? ''}`.toLocaleLowerCase('id-ID').includes(term)))
-  const shownParts = matching.filter((item) => !parts.some((row) => row.partId === item.id) &&
+  const shownParts = (swapRow ? activeParts.filter(({ id, product_id: product }) =>
+    !['incompatible', 'fluid_unverified'].includes(fitments.get(id)?.status ?? '') && (term || (product && product === swapPart?.product_id)))
+    .sort((a, b) => Number(partPrices.get(a.id) ?? Infinity) - Number(partPrices.get(b.id) ?? Infinity) || 0)
+    : matching).filter((item) => !parts.some((row) => row.partId === item.id) &&
     (!term || [item.sku, item.name, item.brand, item.series, item.specification, item.part_number].join(' ').toLocaleLowerCase('id-ID').includes(term)))
   const serviceName = services.find(({ id }) => id === service)?.name
   const tariffText = price.result.status === 'ready' && price.result.data.tariff !== null ? estimateMoney(price.result.data.tariff) : null
@@ -343,6 +367,8 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
           <QuoteStepper label={'Jumlah ' + (index + 1)} value={row.quantity} whole={isPackagedOil(current?.category)}
             amount={unit && row.quantity && stockMillis(row.quantity) > 0n ? formatRupiahCents((estimateCents(unit) * stockMillis(row.quantity) + 500n) / 1000n) : '—'}
             onChange={(quantity) => patchPart(row.key, { quantity })} />
+          <Button variant="text" className="justify-self-start" aria-label={'Ganti sparepart ' + (index + 1)}
+            onClick={() => { setCatalogNotice(''); setSwapKey(row.key); onGo('part') }}>Ganti Barang</Button>
           {(fitment?.status === 'incompatible') && <p className="field-error" role="alert">SKU tidak cocok. Ganti atau hapus dari penawaran.</p>}
           {(fitment?.status === 'fluid_unverified') && <p className="field-error" role="alert">Spesifikasi fluida belum terverifikasi untuk konfigurasi ini.</p>}
           {(fitment?.status === 'unknown') && <label key={`${row.partId}-${fitmentConfig}-${context.model_id}-${context.year}`}
@@ -378,9 +404,10 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
         <p className="font-semibold">Terisi dari hasil pengecekan: {plan.service.name}</p>
         {plan.finding && <p className="wrap-anywhere">{plan.finding}</p>}
         {planReminders.length > 0 && <>
-          <p>Komponen di luar Master Sparepart (tambahkan lewat tab Non-stok atau minta Owner mendaftarkan SKU):</p>
+          <p>Komponen di luar Master Sparepart, tinggal isi harganya:</p>
           <ul className="plan-summary-parts">{planReminders.map((part, index) => <li key={index} className="wrap-anywhere">
-            {part.name} × {planQty(part.qty)}{part.unit ? ` ${part.unit}` : ''}</li>)}</ul>
+            {part.name} × {planQty(part.qty)}{part.unit ? ` ${part.unit}` : ''}{' '}
+            <Button variant="text" aria-label={'Isi harga ' + part.name} onClick={() => openManual(part.name.trim(), part.unit || 'pcs', planQty(part.qty), null)}>Isi Harga</Button></li>)}</ul>
         </>}
       </div>}
       <p className="field-hint"><RegisteredConfigurationSummary value={context.configuration ?? null} /></p>
@@ -449,12 +476,19 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
       </div>}
       </>}
       {tab === 'part' && <>
-        <label className="flex min-h-11 min-w-0 items-center gap-2">
+        {swapRow ? <div className="grid min-w-0 gap-2 rounded-lg border border-line p-3">
+          <h3 ref={swapHeading} tabIndex={-1} className="font-semibold wrap-anywhere">Ganti {swapPart ? sparepartTitle(swapPart) : 'sparepart'}</h3>
+          <p className="field-hint">Barang sejenis dari yang termurah. Barang lain bisa dicari di atas.</p>
+          <div className="flex min-w-0 flex-wrap gap-2">
+            <Button variant="light" onClick={() => openManual(swapPart?.name ?? '', swapPart?.unit ?? 'pcs', swapRow.quantity, swapRow.key)}>Ketik Manual</Button>
+            <Button variant="ghost" onClick={() => setSwapKey(null)}>Batal Ganti</Button>
+          </div>
+        </div> : <label className="flex min-h-11 min-w-0 items-center gap-2">
           <input type="checkbox" className="size-5 shrink-0 accent-action" checked={showUnknown} onChange={(event) => setShowUnknown(event.target.checked)} />
           Tampilkan juga SKU yang kecocokannya belum terverifikasi
-        </label>
+        </label>}
         <ul className="qb-catalog" aria-label="Katalog sparepart">
-          {shownParts.length === 0 && <li className="qb-cat-row"><p className="qb-hint">{!showUnknown ? 'Tidak ada SKU yang tercatat cocok untuk kendaraan ini.' : 'Tidak ada sparepart yang cocok.'}</p></li>}
+          {shownParts.length === 0 && <li className="qb-cat-row"><p className="qb-hint">{swapRow && !term ? 'Belum ada barang sejenis di master. Cari barang lain atau ketik manual.' : !swapRow && !showUnknown ? 'Tidak ada SKU yang tercatat cocok untuk kendaraan ini.' : 'Tidak ada sparepart yang cocok.'}</p></li>}
           {shownParts.slice(0, 50).map((item) => {
             const f = fitments.get(item.id)
             const unit = partPrices.get(item.id)
@@ -462,20 +496,21 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
               <div><strong>{sparepartTitle(item)}</strong><p className="qb-hint"><PartCodes item={item} />{item.catalog && ` · stok ${item.catalog.available} ${item.unit}`}</p>
                 {f?.label && <p className="qb-hint">{f.label}</p>}</div>
               <div className="qb-cat-end">
-                <span className="qb-money">{unit ? estimateMoney(unit) : 'Belum ada harga'}</span>
-                <Button disabled={!unit || parts.length >= maxParts} aria-label={'Tambah ' + sparepartTitle(item)}
-                  onClick={() => setParts((entries) => [...entries, { key: crypto.randomUUID(), partId: item.id, quantity: '1' }])}>Tambah</Button>
+                <span className="qb-money">{unit ? estimateMoney(unit) : 'Belum ada harga'}
+                  {swapRow && unit && swapPrice && <span className="qb-hint block">{priceGap(unit, swapPrice)}</span>}</span>
+                <Button disabled={!unit || (!swapRow && parts.length >= maxParts)} aria-label={(swapRow ? 'Pakai ' : 'Tambah ') + sparepartTitle(item)}
+                  onClick={() => choosePart(item.id)}>{swapRow ? 'Pakai' : 'Tambah'}</Button>
               </div>
             </li>
           })}
         </ul>
         {catalogNotice && <p role="status" className="field-hint">{catalogNotice}</p>}
-        {active && <PriceListPicker query={query} onAdded={addCatalogPart} />}
+        {active && <PriceListPicker query={query || (swapPart?.part_number ?? '').replace(/HMI$/i, '')} onAdded={addCatalogPart} />}
       </>}
       {tab === 'nonstock' && <>
       <div className="grid min-w-0 gap-2">
         {nsNotice && !nsOpen && <p role="status" className="field-hint">{nsNotice}</p>}
-        {!nsOpen && <Button variant="light" className="justify-self-start" onClick={() => { setNsNotice(''); setNsOpen(true) }}>Tambah Barang Non-Stok</Button>}
+        {!nsOpen && <Button variant="light" className="justify-self-start" onClick={() => openManual('', 'pcs', '1', null)}>Tambah Barang Non-Stok</Button>}
         {nsOpen && <div className="grid min-w-0 gap-2 rounded-lg border border-line p-3">
           <fieldset className="grid min-w-0 gap-2">
             <legend className="text-sm font-semibold">Cara pengadaan</legend>
@@ -487,7 +522,8 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
             <p className="field-hint">{nsSourcing === 'direct' ? 'Dibeli langsung, misalnya dari toko atau bengkel sebelah.'
               : 'Barang harus dipesan dan ditunggu. PKB berstatus Menunggu sparepart sampai barang datang.'}</p>
           </fieldset>
-          <FormField label="Nama barang" required>{(props) =>
+          {nsReplaces && <p className="field-hint wrap-anywhere">Menggantikan {sparepartTitle(activeParts.find(({ id }) => id === parts.find(({ key }) => key === nsReplaces)?.partId) ?? { name: 'sparepart' })}.</p>}
+          <FormField label="Nama barang" required hint="Tulis merek dan kelasnya, misalnya OEM atau KW. Tampil di penawaran.">{(props) =>
             <Input {...props} value={nsLabel} onChange={(event) => setNsLabel(event.target.value)} maxLength={160} />}</FormField>
           <div className="grid min-w-0 grid-cols-2 gap-2">
             <FormField label="Satuan" required>{(props) =>
@@ -528,13 +564,16 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
                 await reload(signal)
               }, () => {
                 setNsOpen(false)
+                // Barang yang masih menunggu harga Owner belum bisa menggantikan baris lama.
+                if (nsReplaces && nsDirect) { setParts((entries) => entries.filter(({ key }) => key !== nsReplaces)); setSwapKey(null) }
+                setNsReplaces(null)
                 setNsLabel(''); setNsUnit('pcs'); setNsQty('1'); setNsPrice(''); setNsCost(''); setNsEta(''); setNsNote('')
                 setNsNotice(nsDirect ? 'Barang non-stok ditambahkan dan masuk ke penawaran ini.'
                   : 'Barang non-stok diajukan ke Owner. Bisa masuk penawaran setelah harga jual di-ACC.')
               },
                 (failure) => setNsError(estimationError(failure)))
             }}>{nsCommand.pending ? 'Menyimpan…' : nsDirect ? 'Simpan Barang' : 'Usulkan ke Owner'}</Button>
-            <Button variant="ghost" disabled={nsCommand.pending} onClick={() => setNsOpen(false)}>Batal</Button>
+            <Button variant="ghost" disabled={nsCommand.pending} onClick={() => { setNsOpen(false); setNsReplaces(null) }}>Batal</Button>
           </div>
         </div>}
       </div>
@@ -560,6 +599,11 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
 }
 
 /** Ada barang non-stok yang sudah di-ACC Owner tetapi belum tercantum di versi penawaran terbaru. */
+function priceGap(unit: string, current: string) {
+  const gap = estimateCents(unit) - estimateCents(current)
+  return gap === 0n ? 'Harga sama' : gap < 0n ? `Lebih murah ${formatRupiahCents(-gap)}` : `Lebih mahal ${formatRupiahCents(gap)}`
+}
+
 function hasUnquotedNonStock(job: EstimateJob) {
   return (job.non_stock_items ?? []).some((item) => item.state === 'authorized' && item.selling_price !== null &&
     !job.quotes[0]?.lines.some((line) => line.kind === 'non_stock' && line.reference_id === item.id))
@@ -756,7 +800,8 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
       {tab !== 'nonstock' && <div className="qb-search"><Search aria-hidden="true" size={18} />
         <input type="search" className="field-control qb-search-input" aria-label="Cari" placeholder={tab === 'service' ? 'Cari jasa…' : 'Cari part number, nama, merek…'}
           value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
-      {list.map((entry) => <QuoteJobSection key={entry.id} api={api} context={context} job={entry} pkbNumber={pkbNumber} onCatalogPart={(part) => setNewParts((current) => [...current, part])} catalog={catalogData}
+      {list.map((entry) => <QuoteJobSection key={entry.id} api={api} context={context} job={entry} pkbNumber={pkbNumber}
+        onGo={(next) => { setActiveId(entry.id); setTab(next); setQuery('') }} onCatalogPart={(part) => setNewParts((current) => [...current, part])} catalog={catalogData}
         register={register} reload={reload} onLines={onLines} active={entry.id === activeId} tab={tab} query={query}
         slot={slots[entry.id] ?? null} included={included.has(entry.id) && !saved.current.has(entry.id)} showSubtotal={included.size > 1} />)}
     </section>}

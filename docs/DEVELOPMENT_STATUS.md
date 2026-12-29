@@ -2,9 +2,18 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Ganti sparepart di penawaran (Tahap 4, bagian 2a) · 29 Desember 2026
+
+- **Status: selesai di lokal; frontend belum dirilis.** Tidak ada perubahan database atau RPC.
+- **Ganti Barang.** Setiap sparepart di penawaran bisa diganti. Daftarnya berisi varian dari Barang yang sama, termurah dulu, dengan selisih harga. Pencarian dan Daftar Harga Pemasok tetap tersedia, dan jumlah tidak berubah. Barang yang tercatat khusus mobil lain tidak ditampilkan.
+- **Ketik Manual.** Pengganti di luar master disimpan sebagai non-stok dengan aturan modal × 1,2. Baris lama baru dilepas bila harganya langsung berlaku.
+- **Tulisan mekanik.** Komponen bebas dari Catat Pengecekan punya tombol "Isi Harga" yang mengisi nama, satuan, dan jumlah.
+- **Batasan.** Kelas barang (OEM, KW) ditulis di merek, seri, atau nama; belum ada kolom khusus.
+- **Sisa bagian 2.** Tambah item lisan dengan nama penyetuju, jasa di luar master, dan mode tanpa ACC.
+
 ## Revisi hasil demo · Mobil dan pemasok dari Daftar Harga · 29 Desember 2026
 
-- **Status: migration 069 diterapkan ke produksi 29 Desember 2026 14.16 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Status: migration 069 diterapkan ke produksi 29 Desember 2026 14.16 WIB; frontend aktif 14.26 WIB (Worker `257c9d4f-5077-48f2-a56e-23dc72522916`).**
 - **Tabel.** Jarak kiri dan kanan tabel Daftar Harga ditambah dan disejajarkan dengan pencarian dan nomor halaman.
 - **Master Data.** Model mobil Hyundai dari sheet "Code Unit" file HMID, serta Kia, Chevrolet, dan Hyundai dari file MANDO/HMI-QP. Pemasok PT Cakra Indonesia Autopart dari judul file MANDO/HMI-QP. File HMID tidak menyebut nama pemasok.
 - **Terhubung otomatis.** Barang yang dimasukkan ke Master langsung terhubung ke model mobil dan pemasoknya. Di penawaran PKB, barang itu muncul untuk mobil yang cocok, tetapi Admin tetap mencentang konfirmasi. Mobil lain tidak ditolak karena daftar pemasok tidak lengkap (HMID hanya menyebut Hyundai).

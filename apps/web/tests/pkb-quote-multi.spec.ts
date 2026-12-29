@@ -222,3 +222,90 @@ test('Barang dari Daftar Harga masuk ke penawaran tanpa menghapus draf; usulan A
   await expect.poll(() => issued.length).toBe(1)
   expect(issued[0]).toMatchObject({ p_lines: [{ kind: 'labor', ref: serviceId }, { kind: 'part', ref: bearing.id, qty: '1', expected_price: '900000' }] })
 })
+
+test('Sparepart bisa diganti ke yang lebih murah atau diketik manual, dan tulisan mekanik tinggal diisi harga', async ({ page, context }) => {
+  const added: Record<string, unknown>[] = []
+  const issued: Record<string, unknown>[] = []
+  const searched: unknown[] = []
+  const barang = id(30)
+  const variant = (number: number, brand: string, price: number, extra = {}) => ({ ...product, id: id(number), sku: 'SP-' + brand, brand, series: null,
+    display_name: 'Filter Uji - ' + brand, product_id: barang, selling_price: price, vehicle_configurations: [], ...extra })
+  const other = (values: Record<string, unknown>) => ({ qty: '1.000', unit: 'pcs', version: 1, state: 'authorized', proposed_price: null,
+    budget: null, unit_cost: null, refund: null, seller: null, purchase_date: null, purchase_reference: null, audit: [], ...values })
+  await stubSupabase(context, {
+    inventory: () => ok([variant(21, 'Original', 120000, { part_number: '51720-02000HMI', vehicle_configurations: [{ ...configuration, verified: true }] }),
+      variant(31, 'OEM', 80000), variant(32, 'KW', 45000),
+      variant(33, 'Mobil Lain', 1000, { vehicle_configurations: [{ ...configuration, id: id(29), verified: true }] }),
+      { ...variant(34, 'Beda Barang', 500), product_id: id(35) }]),
+    catalogManagement: () => ok([]),
+    priceList: (_rpc, args) => { searched.push(args.p_query); return ok({ total: 0, items: [] }) },
+    servicePricelist: (rpc) => rpc === 'djm_list_service_catalog' ? ok([{ id: serviceId, code: 'JAS-041', name: 'Pasang filter', category: null,
+      active: true, general_tariff: '50000.00', model_count: 0 }]) : ok({ tariff: '50000.00', source: 'GENERAL' }),
+    pkb(rpc, args) {
+      if (rpc === 'djm_get_service_order') return ok({ id: pkbId, order_number: 'PKB-QA-041', status: 'diagnosing', checked_in_at: sentAt,
+        customer: 'Pelanggan Uji', vehicle: 'Pabrikan Uji Model Uji', plate: 'B 041 QA', complaint: 'Servis', note: null,
+        handover_requested: false, odometer_km: 42000, entrusted_items: [], created_by_name: 'Admin Uji', mechanics: [] })
+      if (rpc === 'djm_get_workshop_context') return ok({ pkb_id: pkbId, mechanics: [], custody: null, custody_history: [], custody_has_more: false, legacy_handover: null, inspection: null })
+      if (rpc === 'djm_get_vehicle_overnight_custody') return ok({ pkb_id: pkbId, status: 'undecided', version: 0, custody: null, custody_version: 0, reconfirm: false, details: null, letter: null })
+      if (rpc === 'djm_list_workshop_records') return ok({ pkb_id: pkbId, can_write: true, has_more: false, linked_job_ids: [jobA], records_has_more: false,
+        records: [], items: [{ id: jobA, description: 'Ganti filter oli', status: 'planned', version: 1, description_editable: true, start_block: 'approval_required',
+          created_at: sentAt, started_at: null, completed_at: null, mechanics_ready: false, mechanics: [] }] })
+      if (rpc === 'djm_list_workshop_plans') return ok([{ job_id: jobA, record_id: id(60), source: 'inspection', recorded_at: sentAt, finding: null, summary: null,
+        service: { id: serviceId, code: 'JAS-041', name: 'Pasang filter', category: null },
+        parts: [{ sparepart_id: partId, sku: 'SP-Original', name: 'Filter Uji', unit: 'pcs', qty: '2.000' },
+          { sparepart_id: null, sku: null, name: 'Karet Pintu', unit: null, qty: '1.000' }] }])
+      if (rpc === 'djm_save_pkb_non_stock') { added.push(args); return ok({ id: id(79 + added.length) }) }
+      if (rpc === 'djm_issue_pkb_estimate') { issued.push(args); return ok({ id: id(60) }) }
+      if (rpc === 'djm_get_pkb_estimation') return ok({ pkb_id: pkbId, model_id: modelId, year: 2020, vehicle_id: id(26), brand_id: id(25), configuration, can_write: true,
+        jobs: [{ id: jobA, description: 'Ganti filter oli', status: 'planned', version: 1, work_approved: false, legacy_quote: false, mechanics: [], quotes: [], issues: [],
+          non_stock_items: [other({ id: id(80), label: 'Karet Pintu', selling_price: '25000.00' }),
+            other({ id: id(81), label: 'Filter Uji KW 2', qty: '2.000', selling_price: '36000.00' })].slice(0, added.length) }] })
+      return ok(null)
+    },
+  })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  await page.getByRole('button', { name: 'Buat Penawaran', exact: true }).first().click()
+  const offer = page.getByRole('form', { name: 'Buat Penawaran' })
+  const draft = offer.getByRole('article', { name: 'Pratinjau penawaran' })
+  const list = offer.getByRole('list', { name: 'Katalog sparepart' })
+
+  await offer.getByRole('button', { name: 'Isi harga Karet Pintu' }).click()
+  await expect(offer.getByLabel(/^Nama barang/)).toHaveValue('Karet Pintu')
+  await offer.getByLabel(/^Harga beli per satuan/).fill('20000')
+  await offer.getByLabel(/^Harga jual per satuan/).fill('25000')
+  await offer.getByRole('button', { name: 'Simpan Barang' }).click()
+  await expect(draft).toContainText('Karet Pintu')
+  await expect(offer.getByRole('button', { name: 'Isi harga Karet Pintu' })).toHaveCount(0)
+
+  // Barang sejenis, termurah dulu; yang tercatat khusus mobil lain dan barang berbeda tidak ikut.
+  await offer.getByRole('button', { name: 'Ganti sparepart 1' }).click()
+  await expect(offer.getByRole('heading', { name: 'Ganti Filter Uji - Original' })).toBeFocused()
+  await expect(list.getByRole('listitem')).toHaveCount(2)
+  await expect(list.getByRole('listitem').first()).toContainText('Lebih murah Rp. 75.000')
+  await expect(list.getByRole('listitem').last()).toContainText('Lebih murah Rp. 40.000')
+  await expect.poll(() => searched).toContain('51720-02000')
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`).toBeLessThanOrEqual(width)
+    if (process.env.DJM_SHOT) await page.screenshot({ path: `${process.env.DJM_SHOT}/ganti-${width}.png`, fullPage: true })
+  }
+  await offer.getByRole('button', { name: 'Pakai Filter Uji - KW' }).click()
+  await expect(draft).toContainText('Filter Uji - KW')
+  await expect(draft).not.toContainText('Original')
+  await expect(offer.getByRole('textbox', { name: 'Jumlah 1', exact: true })).toHaveValue('2')
+  await expect(offer.getByRole('checkbox', { name: /memeriksa kecocokan SKU/ })).not.toBeChecked()
+
+  await offer.getByRole('button', { name: 'Ganti sparepart 1' }).click()
+  await offer.getByRole('button', { name: 'Ketik Manual' }).click()
+  await offer.getByLabel(/^Nama barang/).fill('Filter Uji KW 2')
+  await expect(offer.getByRole('textbox', { name: 'Jumlah', exact: false }).first()).toHaveValue('2')
+  await offer.getByLabel(/^Harga beli per satuan/).fill('30000')
+  await offer.getByLabel(/^Harga jual per satuan/).fill('36000')
+  await offer.getByRole('button', { name: 'Simpan Barang' }).click()
+  await expect(draft).toContainText('Filter Uji KW 2')
+  await expect(offer.getByRole('button', { name: 'Hapus sparepart 1' })).toHaveCount(0)
+  await choose(page, offer, 'Kanal penyampaian', 'WhatsApp')
+  await offer.getByRole('button', { name: 'Catat Penawaran Disampaikan' }).click()
+  await expect(offer).toBeHidden()
+  expect(issued[0]).toMatchObject({ p_lines: [{ kind: 'labor', ref: serviceId }, { kind: 'non_stock', ref: id(80) }, { kind: 'non_stock', ref: id(81), qty: '2.000' }] })
+})
