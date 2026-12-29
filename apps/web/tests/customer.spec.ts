@@ -325,13 +325,14 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
   await page.getByRole('combobox', { name: 'Status pelanggan' }).click()
   await page.getByRole('option', { name: 'Nonaktif', exact: true }).click()
   await expect(table.getByRole('rowheader')).toHaveText([last.name])
-  expect(calls.at(-1)).toMatchObject({ p_offset: 0, p_status: 'inactive' })
+  // Baris yang tampil sama sebelum dan sesudah filter, jadi tunggu permintaannya.
+  await expect.poll(() => calls.at(-1)).toMatchObject({ p_offset: 0, p_status: 'inactive' })
   await page.getByRole('combobox', { name: 'Status pelanggan' }).click()
   await page.getByRole('option', { name: 'Semua status' }).click()
   await page.getByRole('combobox', { name: 'Urutkan pelanggan' }).click()
   await page.getByRole('option', { name: 'Nama Z–A' }).click()
   await expect(table.getByRole('rowheader').first()).toHaveText(last.name)
-  expect(calls.at(-1)).toMatchObject({ p_sort: 'name_desc' })
+  await expect.poll(() => calls.at(-1)).toMatchObject({ p_sort: 'name_desc' })
   const search = page.getByRole('searchbox', { name: 'Cari pelanggan' })
   await search.fill('tidak ada')
   await expect(page.getByText('Tidak ada pelanggan yang cocok')).toBeVisible()
@@ -367,9 +368,12 @@ test('hub dan daftar beradaptasi, mengirim pagination/filter/urutan, dan detail 
     await page.setViewportSize({ width, height: 850 })
     expect(await noOverflow()).toBe(true)
     if (width <= 430) {
-      const heading = await page.getByRole('heading', { name: 'Pelanggan', exact: true }).boundingBox()
-      const action = await page.getByRole('button', { name: 'Tambah Pelanggan', exact: true }).boundingBox()
-      expect(heading && action && heading.y < action.y + action.height && action.y < heading.y + heading.height).toBe(true)
+      // Dua ukuran diambil terpisah, jadi ulangi bila tata letak berganti di antaranya.
+      await expect(async () => {
+        const heading = await page.getByRole('heading', { name: 'Pelanggan', exact: true }).boundingBox()
+        const action = await page.getByRole('button', { name: 'Tambah Pelanggan', exact: true }).boundingBox()
+        expect(heading && action && heading.y < action.y + action.height && action.y < heading.y + heading.height).toBe(true)
+      }).toPass({ timeout: 5000 })
     }
   }
 

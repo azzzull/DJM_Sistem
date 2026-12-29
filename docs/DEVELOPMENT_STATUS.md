@@ -9,7 +9,7 @@
 - **Import (Owner).** Sheet dikenali dari nama dan judul kolom; tanggal di judul diabaikan. Sheet yang belum dikenal diatur sekali lalu disimpan. Hasil pemeriksaan dikelompokkan sebelum disimpan, dan import terakhir bisa dibatalkan.
 - **Tidak termasuk.** Memasukkan barang dari daftar harga ke master sparepart atau PKB, dan penanda part number yang mirip.
 - **Dependensi baru.** `read-excel-file` (MIT), dimuat hanya saat Owner memilih file.
-- **Uji.** Lokal 29 Desember 2026: lint, typecheck, 57 unit test, dan 18 tahap uji SQL lulus. Playwright: 205 lulus, 1 dilewati (upgrade PWA), dan 1 gagal sekali karena urutan waktu di `customer.spec.ts:272`, lalu lulus 5 dari 5 saat diulang. Import diuji dengan Excel asli. Belum diuji di HP nyata atau terhadap server produksi.
+- **Uji.** Lokal 29 Desember 2026: lint, typecheck, 57 unit test, dan 18 tahap uji SQL lulus. Playwright: 205 lulus, 1 dilewati (upgrade PWA), dan 1 gagal di `customer.spec.ts:272`. Penyebabnya tes memeriksa sebelum permintaan dan tata letak selesai berganti; celah permintaan itu juga terukur di master. Setelah tes diperbaiki, lulus 25 dari 25; suite penuh belum diulang sesudahnya. Import diuji dengan Excel asli. Belum diuji di HP nyata atau terhadap server produksi.
 - **Berikutnya.** Terapkan 065 setelah diizinkan, rilis frontend, import kedua Excel oleh Owner, lalu pakai daftar harga saat menambah barang di PKB.
 
 ## Revisi hasil demo · Modal terkunci dan riwayat harga · 29 Desember 2026
