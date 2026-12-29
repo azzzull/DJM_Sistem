@@ -258,7 +258,7 @@ test('Owner membuka laporan tahunan lalu mengunduh CSV dan PDF', async ({ page, 
   expect(csv.body.toString('utf8')).toContain('Sparepart servis;350000;250000;100000;28,5%')
   expect(csv.body.toString('utf8')).toContain('Januari 2026;60000;-15000;45000;5000')
   await sideways(page)
-  if (process.env.SHOT) for (const width of [360, 1440]) {
+  if (process.env.SHOT) for (const width of [360, 1024, 1440]) {
     await page.setViewportSize({ width, height: width === 360 ? 2300 : 900 })
     await page.screenshot({ path: `${process.env.SHOT}/laporan-${width}.png`, fullPage: true })
   }

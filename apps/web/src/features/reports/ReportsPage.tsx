@@ -70,6 +70,8 @@ function Report({ data }: { data: OwnerReport }) {
           <div><dt>Modal barang</dt><dd>{formatRupiahCents(-margin.cost)}</dd></div>
         </dl>
         <Change text={changeText(margin.sales - margin.cost, before.sales - before.cost)} />
+        {margin.unknown > 0n && <p className="report-missing"><strong>Penjualan {formatRupiahCents(margin.unknown)} belum masuk margin</strong> Modalnya
+          tidak tercatat saat barang keluar. <Link to={sparepartPath}>Isi harga modal di Master Sparepart</Link> supaya penjualan berikutnya ikut dihitung.</p>}
       </div>
       <div className="report-hero-parts">
         <h3>Asal margin</h3>
@@ -81,8 +83,6 @@ function Report({ data }: { data: OwnerReport }) {
           <dd className="report-margin-bar"><MarginBar part={part} /></dd></div>)}</dl>
         <p className="report-key" aria-hidden="true"><i /> Margin <i /> Modal</p>
       </div>
-      {margin.unknown > 0n && <p className="report-missing"><strong>Penjualan {formatRupiahCents(margin.unknown)} belum masuk margin</strong> Modalnya
-        tidak tercatat saat barang keluar. <Link to={sparepartPath}>Isi harga modal di Master Sparepart</Link> supaya penjualan berikutnya ikut dihitung.</p>}
     </Card>
     {data.series.length > 1 && <Card className="report-card"><h2 className="belanja-title">{data.unit === 'day' ? 'Perkembangan per hari' : 'Perkembangan per bulan'}</h2>
       <ReportChart key={data.from + data.to} days={data.series} unit={data.unit} /></Card>}
