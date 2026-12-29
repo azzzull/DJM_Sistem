@@ -133,8 +133,8 @@ export function VehicleOilSection({ vehicleId, active }: { vehicleId: string; ac
   return <DetailSection title="Servis berkala" action={active && result.status === 'ready' && <Button variant="ghost" onClick={() => { setNotice(''); setDialog('record') }}>
     <Plus size={16} aria-hidden="true" />Catat dari luar DJM</Button>}>
     <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
-    <FormField label="Jenis servis">{(props) => <SelectField {...props} value={type} options={maintenanceOptions}
-      onValueChange={(value) => { setNotice(''); setType(value as MaintenanceType) }} />}</FormField>
+    <div className="mb-4"><FormField label="Jenis servis">{(props) => <SelectField {...props} value={type} options={maintenanceOptions}
+      onValueChange={(value) => { setNotice(''); setType(value as MaintenanceType) }} />}</FormField></div>
     {result.status === 'ready' ? <OilHistoryView history={result.data} type={type} onCorrect={(event) => { setNotice(''); setDialog(event) }} />
       : result.status === 'error' ? <ErrorState title={`Riwayat ${maintenanceName(type)} gagal dimuat`} description={result.description} onRetry={retry} />
       : <LoadingState label={`Memuat riwayat ${maintenanceName(type)}…`} />}

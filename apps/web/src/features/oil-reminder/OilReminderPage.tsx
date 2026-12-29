@@ -84,7 +84,7 @@ function ReminderCard({ item, onOpen }: { item: Reminder; onOpen: (kind: 'respon
   const name = reminderName(item)
   return <Card className="oil-card">
     <div className="oil-card-head">
-      <div className="min-w-0"><strong className="wrap-anywhere">{carName(item)}</strong><p className="subheading wrap-anywhere">{[item.plate && item.vehicle, item.customer ?? 'Pemilik belum tercatat'].filter(Boolean).join(' · ')}</p></div>
+      <div className="min-w-0"><strong className="wrap-anywhere">{maintenanceTypes[item.type].label} · {carName(item)}</strong><p className="subheading wrap-anywhere">{[item.plate && item.vehicle, item.customer ?? 'Pemilik belum tercatat'].filter(Boolean).join(' · ')}</p></div>
       {item.view === 'inactive' ? <StatusBadge>Nonaktif</StatusBadge> : item.overdue ? <StatusBadge tone="red">Lewat jatuh tempo</StatusBadge>
         : item.view === 'due' && <StatusBadge tone="amber">Jatuh tempo</StatusBadge>}
     </div>
