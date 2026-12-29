@@ -39,7 +39,7 @@ export function downloadReportPdf(report: OwnerReport, logo: ArrayBuffer, printe
   }
   for (const { title: heading, head, rows } of reportTables(report)) {
     // Kolom pertama teks; sisanya rata kanan dengan lebar sama.
-    const step = head.length > 3 ? 38 : head.length === 3 ? 48 : 40
+    const step = head.length > 4 ? 34 : head.length > 3 ? 38 : head.length === 3 ? 48 : 40
     const edge = (index: number) => right - (head.length - 1 - index) * step
     const labelWidth = edge(1) - step - margin
     const header = () => {
@@ -67,9 +67,9 @@ export function downloadReportPdf(report: OwnerReport, logo: ArrayBuffer, printe
     }
     y += 6
   }
-  ensure(10)
+  ensure(18)
   pdf.setFontSize(8).setTextColor('#5F5759')
-  pdf.text(pdf.splitTextToSize('Penjualan: kwitansi servis terbit dan nota lunas. Uang masuk: pembayaran diterima termasuk uang muka, dikurangi pengembalian. Belanja sparepart: barang yang sudah diterima.', right - margin) as string[], margin, y)
+  pdf.text(pdf.splitTextToSize('Penjualan: kwitansi servis terbit dan nota lunas. Uang masuk: pembayaran diterima termasuk uang muka, dikurangi pengembalian. Belanja sparepart: barang yang sudah diterima. Margin: harga setelah semua diskon dikurangi modal saat barang keluar; jasa tanpa modal. Penjualan yang modalnya tidak tercatat tidak ikut margin.', right - margin) as string[], margin, y)
   const pages = pdf.getNumberOfPages()
   for (let page = 1; page <= pages; page += 1) pdf.setPage(page).text(`${page} / ${pages}`, right, 288, { align: 'right' })
   pdf.save(reportFileName(report, 'pdf'))
