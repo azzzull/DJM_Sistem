@@ -19,6 +19,14 @@
 - Data baru berubah setelah dikonfirmasi. Item yang tidak ada di file tidak dihapus dan stok tidak tersentuh.
 - Simpan riwayat harga. PKB, invoice, dan laporan margin lama tetap memakai harga saat transaksi.
 
+## Stok awal dan stock opname
+- Import master sparepart: semua item baru masuk dengan stok 0, walaupun file Excel punya kolom jumlah.
+- Stok hanya ditambah oleh pihak DJM lewat stock opname / penambahan stok di sistem, tercatat siapa dan kapan.
+- Import berikutnya (update harga) tidak boleh mereset atau mengubah stok yang sudah ada.
+- Sparepart berstok 0 boleh dipakai di PKB. Saat dipilih, sistem menyarankan isi stok aktual langsung di layar PKB, tanpa pindah halaman.
+- Yang diisi adalah stok fisik sebelum dipakai; sistem lalu mengurangi sesuai jumlah di PKB.
+- Boleh dilewati: item tetap bisa dipakai dan ditandai "belum diopname" (tidak membuat stok minus).
+
 ## Harga, pembayaran, laporan
 - Jasa dan sparepart punya diskon masing-masing. Detail aturan diskon dibahas belakangan.
 - DP berlaku untuk total tagihan, bukan hanya jasa.
