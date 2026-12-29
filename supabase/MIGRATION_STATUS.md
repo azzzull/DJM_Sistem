@@ -2,6 +2,13 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 074 · Selesaikan tagihan tanpa ACC Owner
+
+- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- Bergantung pada 052, 053, 060, 062, 071. Tabel baru `workshop_settings` (nilai awal mati), RPC `djm_get_workshop_settings` dan `djm_set_owner_approval_skip`. Syarat peran pada delapan fungsi keputusan dan bacaannya diganti; tiga trigger notifikasi disesuaikan. Tidak mengubah data transaksi.
+- **Uji lokal PostgreSQL 16 PASS.** `tests/98_owner_approval_skip_local.sql`: 9 OK dan 4 penolakan yang diharapkan.
+- **File.** `migrations/20261229007400_074_owner_approval_skip.review.sql`, SHA-256 `77e7318141ec857acee3ab3492cacce6d86d89c946966fe450d67633413da01a`.
+
 ## Migration 073 · Pemasok daftar harga HMID
 
 - **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 16.34 WIB (09:34:55Z).** Disetujui pengguna: "Pasang dan rilis". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–073 belum dicatat.

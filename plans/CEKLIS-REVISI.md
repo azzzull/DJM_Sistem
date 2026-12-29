@@ -13,7 +13,7 @@ Yang sudah aktif lulus tes otomatis, tetapi belum dicoba di HP asli dengan akun 
 - [x] Jasa di luar master diketik di PKB, masuk master setelah dikonfirmasi Owner
 - [x] Ganti sparepart di penawaran ke yang lebih murah *(permintaan tambahan)*
 - [x] Tambah jasa dan sparepart saat PKB berjalan dengan persetujuan lisan
-- [ ] Tombol khusus Owner: selesaikan tagihan tanpa ACC. Berikutnya di Tahap 4
+- [ ] Tombol khusus Owner: selesaikan tagihan tanpa ACC. **Sebagian:** selesai dibuat, menunggu izin rilis
 - [ ] Halaman kendaraan menginap dan jam tutup dari pengaturan. Tahap 6
 
 ## Sparepart dan harga
@@ -43,7 +43,7 @@ Pengisian stok muncul saat pekerjaan diselesaikan, bukan saat barang dipilih.
 
 - [x] Diskon jasa dan sparepart per item. Aturan rincinya belum dibahas
 - [x] DP dihitung dari total tagihan
-- [ ] Catatan "DP sudah dikonfirmasi ke Owner lewat telepon". Bersama tombol tanpa ACC
+- [ ] Catatan "DP sudah dikonfirmasi ke Owner lewat telepon". **Sebagian:** petunjuk di isian catatan, rilis bersama tombol tanpa ACC
 - [ ] Laporan margin harian, bulanan, tahunan. Tahap 5
 - [ ] Rekap yang memisahkan jasa dan sparepart. Tahap 5
 

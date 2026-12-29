@@ -19,7 +19,7 @@ import { useRead } from './useRead'
 
 const kindLabels: Record<FinalBillLine['kind'], string> = { labor: 'Jasa', part: 'Sparepart', external_service: 'Jasa luar', non_stock: 'Non-stok' }
 const statusText: Record<FinalBill['status'], { tone: 'amber' | 'green' | 'red'; label: string }> = {
-  pending: { tone: 'amber', label: 'Menunggu ACC Owner' }, approved: { tone: 'green', label: 'Disetujui Owner' },
+  pending: { tone: 'amber', label: 'Menunggu ACC Owner' }, approved: { tone: 'green', label: 'Disetujui' },
   returned: { tone: 'red', label: 'Dikembalikan Owner' },
 }
 
@@ -77,7 +77,7 @@ function OwnerBillDecision({ flow, pkb, bill, onSaved }: { flow: EstimationFlow;
     setError('')
     const discount = outcome === 'approved' ? draft.payload() : { lineDiscounts: [], discountType: null, discountValue: null }
     void command.execute((signal) => flow.api!.decideFinalBill(pkb.id, bill.id, key, { outcome, ...discount, note: note.trim() || null }, signal),
-      () => onSaved(outcome === 'approved' ? 'Tagihan aktual disetujui Owner dan siap dikirim ke pelanggan.' : 'Tagihan dikembalikan ke petugas.'),
+      () => onSaved(outcome === 'approved' ? 'Tagihan aktual disetujui dan siap dikirim ke pelanggan.' : 'Tagihan dikembalikan ke petugas.'),
       (failure) => setError(estimationError(failure)))
   }
   return <section aria-label="Persetujuan tagihan" className="qs-owner">
@@ -87,7 +87,7 @@ function OwnerBillDecision({ flow, pkb, bill, onSaved }: { flow: EstimationFlow;
       <legend className="sr-only">Diskon dan catatan tagihan</legend>
       <DiscountFields draft={draft} lines={lines} name="bill-discount-kind" />
       <BillPaper pkb={pkb} lines={bill.lines} title={`Tagihan aktual v${bill.version}`} totals={{ subtotal: toCents(bill.subtotal) }} draft={draft} />
-      <label className="grid gap-1 text-sm font-semibold">Catatan (wajib bila dikembalikan)
+      <label className="grid gap-1 text-sm font-semibold">{flow.owner ? 'Catatan (wajib bila dikembalikan)' : 'Catatan, misalnya sudah dikonfirmasi Owner lewat telepon'}
         <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} /></label>
     </fieldset>
     {error && <p role="alert" className="field-error">{error}</p>}
@@ -131,7 +131,7 @@ export function FinalBillSection({ pkb, flow, revision, onLocked }: {
     if (!flow.api) return
     setError('')
     void command.execute((signal) => flow.api!.submitFinalBill(pkb.id, key, signal),
-      () => { setKey(crypto.randomUUID()); saved('Tagihan aktual diajukan ke Owner.') }, (failure) => setError(estimationError(failure)))
+      () => { setKey(crypto.randomUUID()); saved(data.can_decide ? 'Tagihan aktual dibuat. Periksa diskon, lalu setujui.' : 'Tagihan aktual diajukan ke Owner.') }, (failure) => setError(estimationError(failure)))
   }
   const preview = data.preview
   const showPreview = !latest || latest.status === 'returned'
@@ -160,7 +160,7 @@ export function FinalBillSection({ pkb, flow, revision, onLocked }: {
     {latest?.status === 'approved' && <BillActions pkbId={pkb.id} />}
     {canSubmit && <div className="grid gap-2">
       <Button className="justify-self-start" disabled={command.pending} onClick={submit}>
-        {command.pending ? 'Mengajukan…' : latest ? `Ajukan Ulang ke Owner (v${latest.version + 1})` : 'Ajukan Tagihan ke Owner'}</Button>
+        {command.pending ? 'Mengajukan…' : data.can_decide && !flow.owner ? 'Buat Tagihan' : latest ? `Ajukan Ulang ke Owner (v${latest.version + 1})` : 'Ajukan Tagihan ke Owner'}</Button>
       {error && <p role="alert" className="field-error">{error}</p>}
     </div>}
   </div>

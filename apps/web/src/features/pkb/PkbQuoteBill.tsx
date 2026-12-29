@@ -79,7 +79,7 @@ function OwnerDecision({ flow, pkbId, review, jobs, paper }: {
     // Hanya penawaran yang benar-benar tampil di lembar.
     const estimateIds = jobs.map((job) => job.quotes[0]!.id).filter((id) => review.estimate_ids.includes(id))
     void command.execute((signal) => flow.api!.decideReview(pkbId, review.id, key, { outcome, ...discount, estimateIds, note: note.trim() || null }, signal),
-      () => flow.saved(outcome === 'approved' ? 'Penawaran disetujui Owner. Sekarang dapat dikirim ke pelanggan.' : 'Penawaran dikembalikan ke petugas.'),
+      () => flow.saved(outcome === 'approved' ? 'Penawaran disetujui. Sekarang dapat dikirim ke pelanggan.' : 'Penawaran dikembalikan ke petugas.'),
       (failure) => setError(estimationError(failure)))
   }
   return <section aria-label="Persetujuan Owner" className="qs-owner">
@@ -88,7 +88,7 @@ function OwnerDecision({ flow, pkbId, review, jobs, paper }: {
       <legend className="sr-only">Diskon dan catatan</legend>
       <DiscountFields draft={draft} lines={lines} name="discount-kind" lineDiscounts />
       {paper(draft)}
-      <label className="grid gap-1 text-sm font-semibold">Catatan (wajib bila dikembalikan)
+      <label className="grid gap-1 text-sm font-semibold">{flow.owner ? 'Catatan (wajib bila dikembalikan)' : 'Catatan, misalnya sudah dikonfirmasi Owner lewat telepon'}
         <Input value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} /></label>
     </fieldset>
     {error && <p role="alert" className="field-error">{error}</p>}
@@ -178,12 +178,12 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
       <StatusBadge tone={status.tone}>{reviewOn || phase === 'decided' ? status.label : 'Penawaran tercatat'}</StatusBadge>
     </div>
     {reviewOn && latest?.status === 'returned' && <p role="alert" className="qs-note">Dikembalikan Owner{latest.note ? ': ' + latest.note : '.'} Revisi penawaran lalu ajukan ulang.</p>}
-    {reviewOn && latest?.status === 'approved' && <p className="field-hint">Disetujui Owner{latest.decided_by ? ' (' + latest.decided_by + ')' : ''}
+    {reviewOn && latest?.status === 'approved' && <p className="field-hint">Di-ACC {latest.decided_by ?? 'Owner'}
       {latest.decided_at ? ' · ' + formatWorkshopTimestamp(latest.decided_at) : ''}. Kirim ke pelanggan lalu catat keputusannya.</p>}
     {reviewOn && latest?.status === 'pending' && !flow.review?.can_decide && <p className="field-hint">Menunggu Owner menyetujui dan menentukan diskon.</p>}
     {deciding ? <OwnerDecision flow={flow} pkbId={pkb.id} review={deciding} jobs={quoted} paper={paper} /> : paper()}
     {phase === 'customer' && canAct && <div className="qs-cta">
-      <p className="field-hint">{reviewOn ? 'Owner sudah menyetujui. Kirim ke pelanggan, lalu catat jawabannya.' : 'Catat jawaban pelanggan atas penawaran ini.'}</p>
+      <p className="field-hint">{reviewOn ? 'Penawaran sudah disetujui. Kirim ke pelanggan, lalu catat jawabannya.' : 'Catat jawaban pelanggan atas penawaran ini.'}</p>
       <Button className="justify-self-start" onClick={() => flow.open({ action: 'decision' })}>Pelanggan Menyetujui Penawaran</Button>
     </div>}
     {phase === 'revise' && canAct && rejectedJob && <div className="qs-cta">

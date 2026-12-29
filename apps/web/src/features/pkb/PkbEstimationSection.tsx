@@ -69,7 +69,7 @@ export function EstimateDialogs({ flow, pkb }: { flow: EstimationFlow; pkb: PkbD
   const { api, context, selected, close, saved } = flow
   if (!api) return null
   return <>
-    {context && selected?.action === 'quote' && <QuoteForm api={api} context={context} job={selected.job} pkbNumber={pkb.number}
+    {context && selected?.action === 'quote' && <QuoteForm api={api} context={context} job={selected.job} canDecide={flow.owner || flow.review?.can_decide === true} pkbNumber={pkb.number}
       vehicleLabel={[pkb.plate, pkb.vehicle, pkb.customer].filter(Boolean).join(' · ')} onClose={close} onSaved={saved} onChanged={flow.refresh} />}
     {selected?.action === 'decision' && context && <DecisionForm api={api} pkbId={pkb.id}
       pending={pendingQuotes(context)} reviews={flow.review?.reviews ?? []} onClose={close} onSaved={saved} />}

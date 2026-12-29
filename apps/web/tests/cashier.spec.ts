@@ -162,7 +162,7 @@ test('Nota langsung: Admin mengajukan, Owner ACC dengan diskon, lalu dibayar tun
   await expect(page.getByText('1 nota menunggu ACC Anda.')).toBeVisible()
   await page.locator('.pkb-list-card').filter({ hasText: 'Andi' }).click()
   await page.getByRole('button', { name: 'Setujui / Tolak' }).click()
-  const decide = page.getByRole('dialog', { name: 'Keputusan Owner' })
+  const decide = page.getByRole('dialog', { name: 'Keputusan Nota' })
   await decide.getByText(/Diskon per item/).click()
   await decide.getByLabel('Diskon Busi Iridium').fill('60.000')
   await decide.getByRole('button', { name: 'Setujui' }).click()

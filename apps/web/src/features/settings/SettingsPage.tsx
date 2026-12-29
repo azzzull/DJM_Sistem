@@ -5,6 +5,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { DetailSection } from '../../shared/ui/management'
 import { useNotificationsApi } from '../notifications/notificationsApi'
 import { PushToggle } from '../notifications/PushToggle'
+import { OwnerApprovalToggle } from './OwnerApprovalToggle'
 
 /** Pengaturan pengguna: akun dan push notification per perangkat. */
 export default function SettingsPage({ role, name }: { role: Role; name: string }) {
@@ -20,6 +21,7 @@ export default function SettingsPage({ role, name }: { role: Role; name: string 
             {role === 'owner' ? ' Owner menerima permintaan persetujuan.' : ' Admin menerima keputusan Owner.'}</p>
         </div>
       </DetailSection>
+      {role === 'owner' && <DetailSection title="Persetujuan Owner"><OwnerApprovalToggle /></DetailSection>}
       <DetailSection title="Akun">
         <div className="grid min-w-0 gap-3">
           <div className="settings-row">
