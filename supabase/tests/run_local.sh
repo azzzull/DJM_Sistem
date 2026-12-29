@@ -84,4 +84,5 @@ stage 058 t89; migrate "${prefix}_t89" 59 63; seed "${prefix}_t89" 89_cost_lock_
 check "${prefix}_t89" 89_cost_lock_and_price_history_local.sql
 stage 058 t90; migrate "${prefix}_t90" 59 65; check "${prefix}_t90" 90_price_list_import_local.sql
 stage 058 t91; migrate "${prefix}_t91" 59 66; check "${prefix}_t91" 91_price_list_to_master_local.sql
+stage 058 t92; migrate "${prefix}_t92" 59 67; check "${prefix}_t92" 92_pkb_stock_count_local.sql
 exit $status

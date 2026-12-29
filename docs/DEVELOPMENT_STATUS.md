@@ -2,9 +2,19 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Stok fisik dari PKB (Tahap 3) · 29 Desember 2026
+
+- **Status: selesai di lokal; migration 067 dan frontend belum dirilis.**
+- **Selesaikan Pekerjaan.** Bila stok kurang dari jumlah terpakai, petugas mengisi stok fisik sebelum dipakai atau memilih "Lewati, tandai belum diopname". Contoh: fisik 5, dipakai 2, sisa 3. Stok yang sudah cukup tetap memakai alur lama.
+- **Dilewati.** Barang tetap ditagih, stok tidak berubah dan tidak minus. Retur sebelum opname tidak mengubah stok; retur sesudah opname menambah stok.
+- **Tinjauan Owner.** Halaman Stok menampilkan "Belum diopname dari PKB" dan "Stok fisik diisi dari PKB" (100 terbaru). Yang belum diopname hilang dari daftar setelah barangnya diopname.
+- **Tidak termasuk.** Isi stok saat barang dipilih di penawaran; pengisian dilakukan saat pekerjaan diselesaikan, ketika stok dipotong. Tidak ada notifikasi ke Owner. Nota langsung tetap menolak stok kurang.
+- **Uji.** Lokal 29 Desember 2026: lint, typecheck, 57 unit test, 20 tahap uji SQL, dan suite Playwright penuh lulus (211 lulus, 1 dilewati). Belum diuji di HP nyata atau terhadap server produksi.
+- **Berikutnya.** Terapkan 067 setelah diizinkan, rilis frontend, lalu Tahap 4 (PKB ringkas).
+
 ## Revisi hasil demo · Barang Daftar Harga dipakai di PKB dan belanja · 29 Desember 2026
 
-- **Status: migration 066 diterapkan ke produksi 29 Desember 2026 11.19 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Status: migration 066 diterapkan ke produksi 29 Desember 2026 11.19 WIB; PR #12 di-merge dan versi Worker `81575b09-9ed5-48e7-a01c-933e9542c2d6` aktif 100% sejak 11.28 WIB.** Halaman produksi belum dibuka dari sesi ini (**UNVERIFIED**).
 - **Masukkan ke Master.** Tersedia di Daftar Harga Pemasok, penawaran PKB (tab Sparepart), dan Catat Belanja. Barang masuk dengan stok 0. Owner mengisi harga jual dan barang langsung aktif; usulan Admin menunggu harga dari Owner.
 - **Penawaran.** Barang baru dari Owner langsung masuk pratinjau tanpa menghapus draf dan tetap meminta konfirmasi kecocokan kendaraan.
 - **Part number.** Ditampilkan tebal sebelum SKU di master, stok, penawaran, belanja, dan nota langsung.

@@ -107,6 +107,7 @@ export function EstimateJobDetails({ job, flow, pkbNumber, actionsOnly, locked }
         {job.issues.map((issue) => <li key={issue.id} className="grid min-w-0 gap-2 border-t border-line pt-2">
           <p className="font-semibold wrap-anywhere">{issue.sku} · {issue.label} · {quantityText(issue.qty, issue.unit)}</p>
           <p className="field-hint wrap-anywhere">{formatWorkshopTimestamp(issue.at)}{issue.actor && ' · ' + issue.actor}</p>
+          {issue.uncounted && <StatusBadge tone="amber">Belum diopname · stok tidak dipotong</StatusBadge>}
           {issue.returns.length > 0 && <ul aria-label="Retur untuk pengeluaran ini" className="grid min-w-0 gap-1">
             {issue.returns.map((returned) => <li key={returned.id} className="text-sm wrap-anywhere">
               {quantityText(returned.qty, issue.unit)} kembali · {formatWorkshopTimestamp(returned.at)}

@@ -1,6 +1,6 @@
 # Rencana Revisi DJM
 
-Disusun 29 Desember 2026 dari [REVISI-DJM.md](REVISI-DJM.md). **Status: disetujui dikerjakan bertahap pada 29 Desember 2026. Migration 064 sudah diterapkan ke produksi. Migration 065 juga sudah diterapkan ke produksi. Migration 066 (barang Daftar Harga masuk master) juga sudah diterapkan ke produksi, sehingga nomor migration tahap 3 dan seterusnya bergeser.**
+Disusun 29 Desember 2026 dari [REVISI-DJM.md](REVISI-DJM.md). **Status: disetujui dikerjakan bertahap pada 29 Desember 2026. Migration 064 sudah diterapkan ke produksi. Migration 065 juga sudah diterapkan ke produksi. Migration 066 (barang Daftar Harga masuk master) juga sudah diterapkan ke produksi. Migration 067 (tahap 3, stok dari PKB) selesai di lokal, sehingga nomor migration tahap 3 dan seterusnya bergeser.**
 
 > **Perubahan setelah jawaban Owner (29 Desember 2026).** Bagian ini mengalahkan bagian lain di dokumen ini bila berbeda.
 >

@@ -331,6 +331,18 @@ function createInventoryApi(token: AccessToken, isOwner: boolean) {
         catalog: catalogFields(row), physical: stockAmount(row.physical_stock), revision, movements,
         next: more && last ? { id: last.id, createdAt: last.createdAt } : null }
     },
+    async pkbStockReviews(signal: AbortSignal) {
+      const row = record(await rpc('djm_list_pkb_stock_reviews', {}, signal))
+      const entry = (value: unknown) => {
+        const item = record(value)
+        return { id: uuid(item.id), partId: uuid(item.sparepart_id), sku: text(item.sku), name: text(item.name), unit: text(item.unit),
+          pkbId: uuid(item.pkb_id), pkbNumber: text(item.pkb_number), at: text(item.at), actor: optional(item.actor, text) }
+      }
+      return {
+        uncounted: list(row.uncounted, (value) => ({ ...entry(value), qty: stockAmount(record(value).qty) })),
+        counted: list(row.counted, (value) => ({ ...entry(value), before: stockAmount(record(value).before), counted: stockAmount(record(value).counted) })),
+      }
+    },
     async recordOpname(key: string, item: StockDetail, counted: string, reason: string, signal: AbortSignal) {
       const result = record(await rpc('djm_record_inventory_opname', {
         p_request_key: key, p_sparepart_id: item.id, p_stock_revision: item.revision, p_expected_unit: item.unit,

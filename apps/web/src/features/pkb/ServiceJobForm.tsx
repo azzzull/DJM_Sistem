@@ -43,6 +43,8 @@ export function ServiceJobForm({ api, pkbId, selection, load, onDismiss, onRefre
     approved.every(({ stock }) => stock !== null))
   const [quantities, setQuantities] = useState<Record<string, string>>({})
   const selectedQuantity = (id: string, qty: string) => quantities[id] ?? stockAmount(stockMillis(qty), false)
+  const [counts, setCounts] = useState<Record<string, string>>({})
+  const [skipped, setSkipped] = useState<Record<string, boolean>>({})
   const mandatory = job.status === 'in_progress'
   const [value, setValue] = useState(action === 'edit_job' ? job.description : '')
   const [requestKey] = useState(() => crypto.randomUUID())
@@ -109,14 +111,17 @@ export function ServiceJobForm({ api, pkbId, selection, load, onDismiss, onRefre
         const entered = selectedQuantity(line.id, line.qty)
         const qty = stockMillis(entered)
         const posted = stockMillis(line.stock.issued)
-        if (qty < posted || qty > stockMillis(line.qty) || qty - posted > stockMillis(line.stock.available)) {
+        const short = qty - posted > stockMillis(line.stock.available)
+        const counted = short && !skipped[line.id] ? counts[line.id] ?? '' : ''
+        if (qty < posted || qty > stockMillis(line.qty) || (counted && stockMillis(counted) < qty - posted)) {
           const reason = qty < posted ? 'catat retur fisik untuk barang yang sudah keluar dan tidak dipakai.'
-            : qty > stockMillis(line.qty) ? 'jumlah melebihi yang disetujui pelanggan.' : 'stok fisik belum mencukupi.'
+            : qty > stockMillis(line.qty) ? 'jumlah melebihi yang disetujui pelanggan.' : 'stok fisik sebelum dipakai tidak boleh kurang dari jumlah terpakai.'
           setFailure({ next: qty < posted ? 'close' : 'edit', message: `${line.sku ?? line.label} · ${reason}` })
           return
         }
         actual.push({ line_id: line.id, qty: entered.replace(',', '.'), stock_revision: line.stock.revision,
-          ...(fields.has(`fitment-${line.id}`) ? { fitment_confirmed: true } : {}) })
+          ...(fields.has(`fitment-${line.id}`) ? { fitment_confirmed: true } : {}),
+          ...(counted ? { counted: counted.replace(',', '.') } : short && skipped[line.id] ? { uncounted: true } : {}) })
       }
       lastActual.current = actual
       setFailure(null)
@@ -137,6 +142,7 @@ export function ServiceJobForm({ api, pkbId, selection, load, onDismiss, onRefre
         {approved.map((line) => {
           const stock = line.stock!
           const qty = selectedQuantity(line.id, line.qty)
+          const needed = qty ? stockMillis(qty) - stockMillis(stock.issued) : 0n
           return <div key={line.id} className="grid min-w-0 gap-2 rounded-lg border border-line p-3">
             <p className="font-semibold wrap-anywhere">{line.sku} · {line.label}</p>
             <FormField label={`Jumlah terpakai (${line.unit})`} required
@@ -145,7 +151,20 @@ export function ServiceJobForm({ api, pkbId, selection, load, onDismiss, onRefre
                 value={qty} whole={line.whole_quantity} required onValueChange={(value) =>
                   setQuantities((current) => ({ ...current, [line.id]: value }))} />}
             </FormField>
-            {line.requires_issue_fitment && qty && stockMillis(qty) > stockMillis(stock.issued) && <label className="flex min-h-12 items-center gap-2">
+            {needed > stockMillis(stock.available) && <>
+              {!skipped[line.id] && <FormField label={`Stok fisik sebelum dipakai (${line.unit})`} required
+                hint={`Stok di sistem kurang. Hitung semua, termasuk ${stockAmount(needed)} ${line.unit} yang dipakai di sini.`}>
+                {(props) => <StockQuantityInput {...props} label={`Stok fisik ${line.sku}`} name={`counted-${line.id}`}
+                  value={counts[line.id] ?? ''} whole={line.whole_quantity} positive required onValueChange={(value) =>
+                    setCounts((current) => ({ ...current, [line.id]: value }))} />}
+              </FormField>}
+              <label className="flex min-h-12 items-center gap-2">
+                <input type="checkbox" className="size-5 shrink-0 accent-action" checked={skipped[line.id] ?? false}
+                  onChange={(event) => { const { checked } = event.target; setSkipped((current) => ({ ...current, [line.id]: checked })) }} />
+                Lewati, tandai belum diopname
+              </label>
+            </>}
+            {line.requires_issue_fitment && needed > 0n && <label className="flex min-h-12 items-center gap-2">
               <input type="checkbox" name={`fitment-${line.id}`} className="size-5 shrink-0 accent-action" required />
               Kecocokan SKU ini sudah diperiksa untuk PKB ini
             </label>}
