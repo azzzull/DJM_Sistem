@@ -299,7 +299,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (/^\/rest\/v1\/rpc\/djm_(list_oil_reminders|get_oil_history|record_oil_followup|record_external_oil_change|correct_oil_event|list_oil_service_ids|set_oil_service|get_dashboard_summary|get_owner_report)$/.test(url.pathname)) {
+    if (/^\/rest\/v1\/rpc\/djm_(list_oil_reminders|get_oil_history|record_oil_followup|record_external_oil_change|correct_oil_event|list_service_maintenance_types|set_service_maintenance_type|get_dashboard_summary|get_owner_report)$/.test(url.pathname)) {
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('RPC 059 dipanggil tanpa staf')
       // Beranda (059) dibuka di hampir semua spec; tanpa stub dianggap belum terpasang.

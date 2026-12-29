@@ -66,5 +66,5 @@ Pengisian stok muncul saat pekerjaan diselesaikan, bukan saat barang dipilih.
 ## Pengingat (Tahap 7)
 
 - [x] Ganti oli 6 bulan, diulang dari servis terakhir, dengan tombol WhatsApp
-- [ ] Tune up, servis rem, timing belt, dan oli power steering
+- [ ] Tune up, servis rem, timing belt, dan oli power steering. Siap, menunggu rilis
 - [ ] WhatsApp otomatis lewat API berbayar. Tidak termasuk rencana sekarang

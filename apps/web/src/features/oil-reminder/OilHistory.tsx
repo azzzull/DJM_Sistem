@@ -8,11 +8,12 @@ import { DialogShell } from '../../shared/ui/DialogShell'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { DetailSection } from '../../shared/ui/management'
 import { Button, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
+import { SelectField } from '../../shared/ui/SelectField'
 import { jakartaDate } from '../material-purchase/materialPurchaseApi'
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
-import { methodText, outcomeText, viewText } from './oilReminder'
-import type { OilEvent, OilHistory as History } from './oilReminder'
+import { maintenanceName, maintenanceOptions, maintenanceTypes, methodText, outcomeText, viewText } from './oilReminder'
+import type { MaintenanceType, OilEvent, OilHistory as History } from './oilReminder'
 import { oilReminderError, useOilReminder } from './oilReminderApi'
 import type { OilReminderApi } from './oilReminderApi'
 
@@ -26,17 +27,19 @@ export function useRequestKey() {
   }
 }
 
-export function OilHistoryView({ history, onCorrect }: { history: History; onCorrect?: (event: OilEvent) => void }) {
+export function OilHistoryView({ history, type, onCorrect }: { history: History; type: MaintenanceType; onCorrect?: (event: OilEvent) => void }) {
   const { schedule, events, followups } = history
+  const { label } = maintenanceTypes[type]
+  const name = maintenanceName(type)
   return <div className="grid min-w-0 gap-4">
     <dl className="cashier-meta">
-      <div><dt>Ganti oli terakhir</dt><dd>{schedule?.lastDate ? formatPlainDate(schedule.lastDate) : 'Belum tercatat'}</dd></div>
+      <div><dt>{label} terakhir</dt><dd>{schedule?.lastDate ? formatPlainDate(schedule.lastDate) : 'Belum tercatat'}</dd></div>
       <div><dt>Jatuh tempo berikutnya</dt><dd>{schedule?.dueDate ? formatPlainDate(schedule.dueDate) : '—'}</dd></div>
       {schedule && <div><dt>Pengingat</dt><dd>{viewText[schedule.view]}{schedule.nextDate && ` · ${formatPlainDate(schedule.nextDate)}`}</dd></div>}
     </dl>
-    <section className="grid min-w-0 gap-2" aria-label="Riwayat ganti oli">
-      <h3 className="belanja-title">Riwayat ganti oli</h3>
-      {!events.length ? <p className="subheading">Belum ada catatan ganti oli.</p> : <ul className="oil-records">
+    <section className="grid min-w-0 gap-2" aria-label={`Riwayat ${name}`}>
+      <h3 className="belanja-title">Riwayat {name}</h3>
+      {!events.length ? <p className="subheading">Belum ada catatan {name}.</p> : <ul className="oil-records">
         {events.map((event) => <li key={event.id}>
           <div className="min-w-0">
             <strong className={event.voided ? 'line-through' : undefined}>{formatPlainDate(event.date)}</strong>
@@ -45,7 +48,7 @@ export function OilHistoryView({ history, onCorrect }: { history: History; onCor
             {event.note && <p className="field-hint">{event.note}</p>}
           </div>
           {event.voided ? <StatusBadge>Dibatalkan</StatusBadge>
-            : onCorrect && <Button variant="ghost" aria-label={`Koreksi ganti oli ${formatPlainDate(event.date)}`} onClick={() => onCorrect(event)}>Koreksi</Button>}
+            : onCorrect && <Button variant="ghost" aria-label={`Koreksi ${name} ${formatPlainDate(event.date)}`} onClick={() => onCorrect(event)}>Koreksi</Button>}
         </li>)}
       </ul>}
     </section>
@@ -63,24 +66,25 @@ export function OilHistoryView({ history, onCorrect }: { history: History; onCor
   </div>
 }
 
-function RecordDialog({ api, vehicleId, onClose, onSaved }: { api: OilReminderApi; vehicleId: string; onClose: () => void; onSaved: (message: string) => void }) {
+function RecordDialog({ api, vehicleId, type, onClose, onSaved }: { api: OilReminderApi; vehicleId: string; type: MaintenanceType; onClose: () => void; onSaved: (message: string) => void }) {
+  const name = maintenanceName(type)
   const [date, setDate] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const command = useCommand()
   const requestKey = useRequestKey()
   const save = () => {
-    if (!date) { setError('Pilih tanggal ganti oli.'); return }
+    if (!date) { setError(`Pilih tanggal ${name}.`); return }
     setError('')
-    void command.execute((signal) => api.recordExternal(requestKey(date, note.trim()), vehicleId, date, note.trim(), null, signal),
-      () => onSaved('Ganti oli tercatat.'), (failure) => setError(oilReminderError(failure)))
+    void command.execute((signal) => api.recordExternal(requestKey(date, note.trim()), vehicleId, type, date, note.trim(), null, signal),
+      () => onSaved(`${maintenanceTypes[type].label} tercatat.`), (failure) => setError(oilReminderError(failure)))
   }
-  return <DialogShell open layout="popup" title="Catat ganti oli di luar DJM" description="Jadwal berikutnya dihitung 6 bulan dari ganti oli terbaru."
+  return <DialogShell open layout="popup" title={`Catat ${name} di luar DJM`} description={`Jadwal berikutnya dihitung ${maintenanceTypes[type].interval} dari ${name} terbaru.`}
     onDismiss={onClose} allowClose={() => !command.pending} footer={<>
       <Button variant="ghost" disabled={command.pending} onClick={onClose}>Batal</Button>
       <Button disabled={command.pending} onClick={save}>{command.pending ? 'Menyimpan…' : 'Simpan'}</Button></>}>
     <div className="grid gap-4">
-      <FormField label="Tanggal ganti oli" required>{(props) => <DatePicker {...props} value={date} max={jakartaDate()} disabled={command.pending}
+      <FormField label={`Tanggal ${name}`} required>{(props) => <DatePicker {...props} value={date} max={jakartaDate()} disabled={command.pending}
         onChange={(value) => { setError(''); setDate(value) }} />}</FormField>
       <FormField label="Catatan">{(props) => <Input {...props} maxLength={250} value={note} disabled={command.pending} onChange={(event) => setNote(event.target.value)} />}</FormField>
       {error && <p role="alert" className="field-error">{error}</p>}
@@ -88,7 +92,7 @@ function RecordDialog({ api, vehicleId, onClose, onSaved }: { api: OilReminderAp
   </DialogShell>
 }
 
-function CorrectDialog({ api, event, onClose, onSaved }: { api: OilReminderApi; event: OilEvent; onClose: () => void; onSaved: (message: string) => void }) {
+function CorrectDialog({ api, event, type, onClose, onSaved }: { api: OilReminderApi; event: OilEvent; type: MaintenanceType; onClose: () => void; onSaved: (message: string) => void }) {
   const [date, setDate] = useState(event.date)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -99,9 +103,9 @@ function CorrectDialog({ api, event, onClose, onSaved }: { api: OilReminderApi; 
     if (next === event.date) { setError('Pilih tanggal yang benar, atau batalkan catatan.'); return }
     setError('')
     void command.execute((signal) => api.correct(requestKey(next, reason.trim()), event.id, next, reason.trim(), signal),
-      () => onSaved(next ? 'Tanggal ganti oli dikoreksi.' : 'Catatan ganti oli dibatalkan.'), (failure) => setError(oilReminderError(failure)))
+      () => onSaved(next ? `Tanggal ${maintenanceName(type)} dikoreksi.` : `Catatan ${maintenanceName(type)} dibatalkan.`), (failure) => setError(oilReminderError(failure)))
   }
-  return <DialogShell open layout="popup" title="Koreksi catatan ganti oli"
+  return <DialogShell open layout="popup" title={`Koreksi catatan ${maintenanceName(type)}`}
     description={`Tercatat ${formatPlainDate(event.date)}. Catatan lama tetap tersimpan di riwayat dan jadwal dihitung ulang.`}
     onDismiss={onClose} allowClose={() => !command.pending} footer={<>
       <Button variant="ghost" disabled={command.pending} onClick={() => send(null)}>Batalkan Catatan</Button>
@@ -116,22 +120,25 @@ function CorrectDialog({ api, event, onClose, onSaved }: { api: OilReminderApi; 
   </DialogShell>
 }
 
-/** Bagian "Ganti oli" pada Detail Kendaraan. */
+/** Bagian "Servis berkala" pada Detail Kendaraan: satu jenis pada satu waktu. */
 export function VehicleOilSection({ vehicleId, active }: { vehicleId: string; active: boolean }) {
   const api = useOilReminder()
+  const [type, setType] = useState<MaintenanceType>('engine_oil')
   const [dialog, setDialog] = useState<'record' | OilEvent | null>(null)
   const [notice, setNotice] = useState('')
-  const read = useCallback((signal: AbortSignal) => api.history(vehicleId, signal), [api, vehicleId])
+  const read = useCallback((signal: AbortSignal) => api.history(vehicleId, type, signal), [api, vehicleId, type])
   const { result, retry } = useRead(read)
   const close = () => setDialog(null)
   const saved = (message: string) => { close(); setNotice(message); retry() }
-  return <DetailSection title="Ganti oli" action={active && result.status === 'ready' && <Button variant="ghost" onClick={() => { setNotice(''); setDialog('record') }}>
+  return <DetailSection title="Servis berkala" action={active && result.status === 'ready' && <Button variant="ghost" onClick={() => { setNotice(''); setDialog('record') }}>
     <Plus size={16} aria-hidden="true" />Catat dari luar DJM</Button>}>
     <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
-    {result.status === 'ready' ? <OilHistoryView history={result.data} onCorrect={(event) => { setNotice(''); setDialog(event) }} />
-      : result.status === 'error' ? <ErrorState title="Riwayat ganti oli gagal dimuat" description={result.description} onRetry={retry} />
-      : <LoadingState label="Memuat riwayat ganti oli…" />}
-    {dialog === 'record' ? <RecordDialog api={api} vehicleId={vehicleId} onClose={close} onSaved={saved} />
-      : dialog && <CorrectDialog api={api} event={dialog} onClose={close} onSaved={saved} />}
+    <FormField label="Jenis servis">{(props) => <SelectField {...props} value={type} options={maintenanceOptions}
+      onValueChange={(value) => { setNotice(''); setType(value as MaintenanceType) }} />}</FormField>
+    {result.status === 'ready' ? <OilHistoryView history={result.data} type={type} onCorrect={(event) => { setNotice(''); setDialog(event) }} />
+      : result.status === 'error' ? <ErrorState title={`Riwayat ${maintenanceName(type)} gagal dimuat`} description={result.description} onRetry={retry} />
+      : <LoadingState label={`Memuat riwayat ${maintenanceName(type)}…`} />}
+    {dialog === 'record' ? <RecordDialog api={api} vehicleId={vehicleId} type={type} onClose={close} onSaved={saved} />
+      : dialog && <CorrectDialog api={api} event={dialog} type={type} onClose={close} onSaved={saved} />}
   </DetailSection>
 }

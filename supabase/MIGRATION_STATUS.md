@@ -2,6 +2,14 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 082 · Pengingat lima jenis servis
+
+- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- Memperluas `maintenance_type` di katalog jasa, event, dan jadwal; menambah `djm_list_service_maintenance_types` dan `djm_set_service_maintenance_type` (Owner, diaudit). RPC daftar, riwayat, dan pencatatan luar mendapat `p_type` dengan bawaan ganti oli, sehingga aplikasi versi lama tetap berjalan.
+- **Perubahan data:** jasa Master bernama "Tune Up" ditandai sebagai tune up, dan pekerjaan yang sudah selesai dengan jasa itu mendapat event dan jadwal. Pada pemeriksaan 30 Desember 2026 jumlahnya 3 pekerjaan. Tidak ada data yang dihapus.
+- **Uji lokal PostgreSQL 16:** `tests/106_service_reminder_types_local.sql` dalam `tests/run_local.sh`.
+- **File.** `migrations/20261229008200_082_service_reminder_types.review.sql`, SHA-256 `2859a20499b9de8c78308bfb5092b6969a0c22cb5997d86471960f3dfaf14e41`.
+
 ## Migration 081 · Kendaraan menginap dan jam tutup
 
 - **Status: diterapkan ke produksi** `ymxaebpmxtsecbdrsfrr` pada 2026-12-29T16:57Z (HTTP 201) lewat Management API, dengan izin pengguna. Ledger `schema_migrations` belum dicatat.

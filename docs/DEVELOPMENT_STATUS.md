@@ -2,6 +2,16 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Pengingat lima jenis servis · 30 Desember 2026
+
+**Status: kandidat di branch, belum dirilis. Migration 082 belum diterapkan dan harus dipasang sebelum frontend.**
+
+- Pengingat Servis (alamat tetap `/pengingat-oli`): ganti oli, tune up, dan servis rem 6 bulan; oli power steering 2 tahun; timing belt 4 tahun. Jadwal, tunda, dan berhenti diingatkan berlaku per jenis per kendaraan.
+- Owner memilih jenis pengingat di Detail Jasa. Pekerjaan PKB yang selesai dengan jasa itu membuat pengingat, termasuk pekerjaan yang selesai sebelum jasanya ditandai.
+- Servis di luar DJM, koreksi tanggal, dan riwayat kontak tersedia per jenis di Detail Kendaraan, bagian Servis berkala.
+- Pesan WhatsApp menyebut jenis servisnya dan tetap dikirim manual oleh staf, satu pesan per jenis.
+- Jarak waktu ditetapkan di server dan belum dapat diubah dari Pengaturan.
+
 ## Revisi hasil demo · Kendaraan menginap · 29 Desember 2026
 
 **Status: aktif di produksi sejak 30 Desember 2026 00.13 WIB.** Migration 081 diterapkan 29 Desember 16:57Z, [PR 26](https://github.com/azzzull/DJM_Sistem/pull/26), Worker `c56e5ef2-12f4-450a-8848-c7864e265d37`. Uji lokal: 33 tahap SQL, 61 unit, Playwright 230 lulus dan 1 dilewati; CI `sql` dan `web` lulus.

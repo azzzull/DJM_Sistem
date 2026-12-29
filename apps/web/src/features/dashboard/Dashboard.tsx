@@ -13,7 +13,7 @@ import type { DashboardPkbCounts, PkbSummary } from '../pkb/pkbApi'
 import { useRead } from '../pkb/useRead'
 import { formatPlainDate } from '../../shared/plainDate'
 import { formatRupiahCents } from '../../shared/rupiah'
-import { oilReminderPath } from '../oil-reminder/oilReminder'
+import { maintenanceTypes, oilReminderPath } from '../oil-reminder/oilReminder'
 import type { DashboardSummary } from '../oil-reminder/oilReminder'
 import { useOilReminder } from '../oil-reminder/oilReminderApi'
 import { signedCents } from '../reports/reportMath'
@@ -29,7 +29,7 @@ const adminMetrics: Metric[] = [
   { title: 'Perlu persetujuan', icon: ClipboardList, key: 'awaitingCustomer', note: 'Estimasi pelanggan', empty: 'Tidak ada estimasi menunggu' },
   { title: 'Stok menipis', icon: Package, note: 'Data stok belum terhubung' },
 ]
-const oilMetric: Metric = { title: 'Pengingat oli', icon: Bell, note: 'Perlu dihubungi', empty: 'Tidak ada yang perlu dihubungi', to: oilReminderPath, read: (data) => data.oilDue }
+const oilMetric: Metric = { title: 'Pengingat servis', icon: Bell, note: 'Perlu dihubungi', empty: 'Tidak ada yang perlu dihubungi', to: oilReminderPath, read: (data) => data.oilDue }
 
 /** Kartu yang tersambung (059): tiap kartu membuka daftar sumber angkanya. */
 const connectedMetrics: Record<Role, Metric[]> = {
@@ -81,14 +81,14 @@ function SummaryPanels({ owner, result, onRetry }: { owner: boolean; result: Ret
   const data = result.status === 'ready' ? result.data : null
   return <div className="stack">
     <Card>
-      <div className="card-heading"><h2>Pengingat ganti oli</h2>
+      <div className="card-heading"><h2>Pengingat servis</h2>
         <ButtonLink variant="text" to={oilReminderPath}>Buka Pengingat <ArrowRight size={16} aria-hidden="true" /></ButtonLink></div>
       {!data ? <SummaryState result={result} onRetry={onRetry} /> : <>
-        <p className="card-lead">{data.oilDue ? `${data.oilDue.toLocaleString('id-ID')} pelanggan perlu dihubungi` : 'Tidak ada yang perlu dihubungi'}</p>
-        {data.oilItems.length > 0 && <ul className="dashboard-links" aria-label="Pengingat terdekat">{data.oilItems.map((item) => <li key={item.vehicleId}>
+        <p className="card-lead">{data.oilDue ? `${data.oilDue.toLocaleString('id-ID')} pengingat perlu ditindaklanjuti` : 'Tidak ada yang perlu dihubungi'}</p>
+        {data.oilItems.length > 0 && <ul className="dashboard-links" aria-label="Pengingat terdekat">{data.oilItems.map((item) => <li key={item.vehicleId + item.type}>
           <Link to={item.view === 'due' ? oilReminderPath : `${oilReminderPath}?daftar=${item.view}`}>
             <strong>{item.plate || item.vehicle}</strong>
-            <span className="subheading">{[item.customer, formatPlainDate(item.nextDate)].filter(Boolean).join(' · ')}</span></Link></li>)}</ul>}
+            <span className="subheading">{[maintenanceTypes[item.type].label, item.customer, formatPlainDate(item.nextDate)].filter(Boolean).join(' · ')}</span></Link></li>)}</ul>}
       </>}
     </Card>
     <Card>
