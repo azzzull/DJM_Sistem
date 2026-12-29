@@ -4,13 +4,13 @@
 
 ## Revisi hasil demo · Barang Daftar Harga dipakai di PKB dan belanja · 29 Desember 2026
 
-- **Status: selesai di lokal; migration 066 dan frontend belum dirilis.**
+- **Status: migration 066 diterapkan ke produksi 29 Desember 2026 11.19 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
 - **Masukkan ke Master.** Tersedia di Daftar Harga Pemasok, penawaran PKB (tab Sparepart), dan Catat Belanja. Barang masuk dengan stok 0. Owner mengisi harga jual dan barang langsung aktif; usulan Admin menunggu harga dari Owner.
 - **Penawaran.** Barang baru dari Owner langsung masuk pratinjau tanpa menghapus draf dan tetap meminta konfirmasi kecocokan kendaraan.
 - **Part number.** Ditampilkan tebal sebelum SKU di master, stok, penawaran, belanja, dan nota langsung.
 - **Tidak termasuk.** Catat Pengecekan (komponen di luar master masih diketik), dan part number di dokumen pelanggan.
 - **Uji.** Lokal 29 Desember 2026: lint, typecheck, 57 unit test, dan 19 tahap uji SQL lulus. Suite Playwright penuh: 207 lulus, 1 dilewati, 2 gagal. Satu karena urutan teks spesifikasi, sudah diperbaiki. Satu lagi, `inventory-stock.spec.ts:41`, gagal sekali; tidak terulang dalam 33 kali percobaan dan penyebabnya belum ditemukan. Belum diuji di HP nyata atau terhadap server produksi.
-- **Berikutnya.** Terapkan 066 setelah diizinkan, rilis frontend, lalu Tahap 3 (isi stok fisik dari PKB).
+- **Berikutnya.** Tahap 3 (isi stok fisik dari PKB).
 
 ## Revisi hasil demo · Import Excel dan Daftar Harga Pemasok · 29 Desember 2026
 
