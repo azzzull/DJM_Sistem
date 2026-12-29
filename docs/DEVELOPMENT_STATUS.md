@@ -4,10 +4,10 @@
 
 ## Revisi hasil demo · PKB ringkas (Tahap 4, bagian 1) · 29 Desember 2026
 
-- **Status: selesai di lokal; migration 068 dan frontend belum dirilis.**
+- **Status: migration 068 diterapkan ke produksi 29 Desember 2026 13.56 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
 - **Mekanik sekali pilih.** Mekanik pemeriksa di Catat Pengecekan langsung menjadi mekanik pekerjaan, termasuk permintaan susulan di PKB yang sama. Mekanik nonaktif tidak ikut, dan mekanik tiap pekerjaan tetap bisa diganti. Pekerjaan yang dibuat sebelum 068 tidak diubah.
 - **Barang non-stok.** Admin yang mengisi modal dan harga jual minimal modal × 1,2 tidak perlu ACC Owner; di bawah batas ditolak. Tanpa modal atau harga jual, barang tetap menunggu Owner. Owner boleh di bawah batas dengan alasan. Bila modal aktual saat dibeli membuat harga jual di bawah batas, pembelian tetap tercatat dan Owner mendapat notifikasi.
-- **Pengujian.** Lint, typecheck, 58 unit test, 21 tahap uji SQL, dan 25 tes Playwright terkait lulus secara lokal. Suite Playwright penuh masih berjalan saat catatan ini ditulis.
+- **Pengujian.** Lint, typecheck, 58 unit test, 21 tahap uji SQL, dan suite Playwright penuh (211 lulus, 1 dilewati) lulus secara lokal.
 - **Berikutnya.** Tahap 4 bagian 2: tambah jasa atau sparepart dengan persetujuan lisan, jasa di luar master, dan mode tanpa ACC Owner.
 
 ## Revisi hasil demo · Stok fisik dari PKB (Tahap 3) · 29 Desember 2026

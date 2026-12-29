@@ -4,7 +4,9 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 068 · Mekanik sekali pilih dan batas harga non-stok
 
-- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit. Terapkan sebelum frontend tahap ini dirilis.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 13.56 WIB (06:56:53Z).** Disetujui pengguna: "Pasang 068 dan rilis setelah tesnya lulus". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–068 belum dicatat.
+- **Backup.** Diambil tepat sebelum penerapan, SHA-256 `f2e97e606f8380879e07aaf961dacd985c6321afcf0a84502b13c8805b0d2257` (tanpa `push_config`, `push_subscriptions`, kata sandi, dan foto). Disimpan di luar repo.
+- **Postflight PASS.** Isi 101 tabel identik, kedua fungsi cocok dengan file, dan `anon` tidak dapat menjalankannya. Mencatat pengecekan atau barang non-stok dengan akun nyata belum dicoba.
 - **Isi.** Mengganti `djm_save_workshop_record` (mekanik pemeriksa menjadi mekanik pekerjaan baru) dan `djm_save_pkb_non_stock` (harga jual minimal modal × 1,2). Tidak ada tabel atau kolom baru, dan data lama tidak diubah.
 - **File.** `migrations/20261229006800_068_pkb_mechanic_and_non_stock_margin.review.sql`, SHA-256 `9a9d02cd8615f1524ef3b1fc0b5340c07939d32d7dfc5c6d255dcbf828b9742a`.
 - **Uji.** `tests/run_local.sh` 21 tahap lulus di PostgreSQL 16 lokal, termasuk `93_pkb_mechanic_non_stock_local.sql` (15 OK, 5 penolakan sesuai harapan). Isi kedua fungsi di produksi sama dengan versi 027 dan 054 di repo saat diperiksa 29 Desember 2026.
