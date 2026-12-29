@@ -5,6 +5,8 @@ import { supabase } from '../auth/supabase'
 import type { VehicleRegistrationResult } from '../pkb/contextualApi'
 import { candidatesAreClear, identityFields } from '../pkb/vehicleRegistration'
 import type { CandidatePage, FindVehicleCandidates, IdentityField, VehicleCandidate, VehicleDraft } from '../pkb/vehicleRegistration'
+import { pkbStatusLabels } from '../pkb/pkbApi'
+import type { PkbStatus } from '../pkb/pkbApi'
 import { parseConfiguration } from '../vehicle-catalog/configurationApi'
 import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
 
@@ -29,6 +31,11 @@ export type VehicleDetail = VehicleRow & {
   latestOilChange?: { actualDate: string; source: 'djm' | 'external_self_reported' } | null
   nextOilReminder?: string | null
   configuration: VehicleConfiguration | null
+}
+export type ServiceVisit = {
+  id: string; number: string; status: PkbStatus; checkedInAt: string; odometerKm: number | null; complaint: string | null; previousOwner: boolean
+  jobs: readonly { id: string; description: string; done: boolean }[]
+  items: readonly { id: string; service: boolean; description: string; qty: string; unit: string }[]
 }
 export type VehicleIdentityChange = Pick<VehicleDraft, 'plate' | 'chassis' | 'engine'> & {
   reason: string; verified: boolean; effectiveOn: string; engineChange: '' | 'correction' | 'replacement'
@@ -140,12 +147,25 @@ function candidatePage(value: unknown): CandidatePage {
   return { items: candidates, hasMore, classification, totalMatches }
 }
 
+function visit(value: unknown): ServiceVisit {
+  const row = object(value)
+  const status = string(row.status)
+  if (!Object.hasOwn(pkbStatusLabels, status)) return invalid()
+  return { id: id(row.id), number: string(row.number), status: status as PkbStatus, checkedInAt: string(row.checked_in_at),
+    odometerKm: optionalInteger(row.odometer_km), complaint: optional(row.complaint), previousOwner: bool(row.previous_owner),
+    jobs: items(row.jobs, (value) => { const job = object(value); return { id: id(job.id), description: string(job.description), done: bool(job.done) } }),
+    items: items(row.items, (value) => {
+      const line = object(value)
+      return { id: id(line.id), service: bool(line.service), description: string(line.description), qty: string(line.qty), unit: optional(line.unit) ?? '' }
+    }) }
+}
+
 function registryApi(token: AccessToken) {
   async function rpc(name: string, args: Record<string, unknown>, signal: AbortSignal): Promise<unknown> {
     if (!supabase) throw new Error('Supabase belum dikonfigurasi.')
     const { data, error, status } = await supabase.schema('public').rpc(name, args)
       .setHeader('Authorization', `Bearer ${await token()}`).abortSignal(signal)
-    if (error) throw Object.assign(new Error('Permintaan kendaraan gagal.'), { code: error.code, status })
+    if (error) throw Object.assign(new Error('Permintaan kendaraan gagal.'), { code: error.code, status, details: error.details })
     return data
   }
 
@@ -216,6 +236,16 @@ function registryApi(token: AccessToken) {
         p_reason: draft.reason.trim(), p_identity_confirmed: draft.verified,
         p_engine_change: draft.engineChange || null, p_effective_on: draft.effectiveOn || null,
       }, true, signal)
+    },
+    transfer(vehicle: VehicleDetail, customerId: string, note: string, signal: AbortSignal) {
+      return mutate('djm_transfer_vehicle_ownership', vehicle, { p_customer_id: customerId, p_identity_confirmed: true, p_note: note }, true, signal)
+    },
+    async serviceRecord(vehicleId: string, signal: AbortSignal) {
+      const row = object(await rpc('djm_get_vehicle_service_record', { p_vehicle_id: vehicleId }, signal))
+      return { total: integer(row.total), visits: items(row.visits, visit), owners: items(row.owners, (value) => {
+        const owner = object(value)
+        return { id: id(owner.id), from: dateOnly(owner.valid_from), to: owner.valid_to === null ? null : dateOnly(owner.valid_to) }
+      }) }
     },
     deactivate(vehicle: VehicleDetail, reason: string, signal: AbortSignal) {
       return mutate('djm_deactivate_vehicle', vehicle, { p_reason: reason.trim() }, false, signal)

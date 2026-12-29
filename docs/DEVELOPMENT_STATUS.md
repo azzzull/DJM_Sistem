@@ -2,6 +2,15 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Pindah tangan dan riwayat servis · 29 Desember 2026
+
+**Status: kandidat di branch, belum dirilis. Migration 080 belum diterapkan dan harus dipasang sebelum frontend.**
+
+- Pindah tangan dari Detail Kendaraan, atau dari Tambah Kendaraan di PKB saat plat/rangka ternyata milik pelanggan lain. Setelah dipindahkan dari PKB, kendaraan langsung terpilih.
+- Pemilik lama ditutup dengan tanggal. PKB, kwitansi, dan pembayaran lama tetap atas nama pelanggan asal; pengingat oli berikutnya ke pemilik baru.
+- Riwayat servis di Detail Kendaraan memuat tanggal, KM, keluhan, pekerjaan, dan sparepart dari semua pemilik, tanpa nama, telepon, dan biaya. Dibatasi 50 kunjungan terakhir.
+- Berikutnya di Tahap 6: halaman kendaraan menginap dan jam tutup.
+
 ## Revisi hasil demo · Dokumen dan cetak · 29 Desember 2026
 
 **Status: aktif di produksi sejak 29 Desember 2026 20.48 WIB.** Migration 079 diterapkan 13:31Z, [PR 24](https://github.com/azzzull/DJM_Sistem/pull/24), Worker `9d653c11-0778-44ab-9a00-d97002454fc9`. Uji lokal: 31 tahap SQL, 61 unit, Playwright 224 lulus dan 1 dilewati; CI `sql` dan `web` lulus. Berikutnya: Tahap 6 (pindah tangan, service record, menginap).

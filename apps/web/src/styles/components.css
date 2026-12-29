@@ -880,6 +880,10 @@
   .oil-card-head > .min-w-0 { flex: 1 1 9rem; }
   .oil-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: auto; }
   .oil-actions > .button { flex: 1 1 auto; }
+  .service-visits { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+  .service-visit { display: grid; gap: 0.5rem; min-inline-size: 0; overflow-wrap: anywhere; }
+  .service-visit + .service-visit { padding-block-start: 1rem; border-block-start: 1px solid var(--color-line); }
+  .service-lines { margin: 0.25rem 0 0; padding-inline-start: 1.125rem; list-style: disc; }
   .oil-records { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
   .oil-records > li { display: flex; align-items: start; justify-content: space-between; gap: 0.75rem; min-inline-size: 0; overflow-wrap: anywhere; }
   .oil-records > li + li { padding-block-start: 0.75rem; border-block-start: 1px solid var(--color-line); }

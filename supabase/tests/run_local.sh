@@ -97,4 +97,5 @@ stage 058 t100; migrate "${prefix}_t100" 59 76; check "${prefix}_t100" 100_setti
 stage 058 t101; migrate "${prefix}_t101" 59 77; check "${prefix}_t101" 101_labor_flat_display_local.sql
 stage 058 t102; migrate "${prefix}_t102" 59 78; check "${prefix}_t102" 102_margin_report_local.sql
 stage 058 t103; migrate "${prefix}_t103" 59 79; check "${prefix}_t103" 103_document_details_local.sql
+stage 058 t104; migrate "${prefix}_t104" 59 80; check "${prefix}_t104" 104_vehicle_ownership_transfer_local.sql
 exit $status

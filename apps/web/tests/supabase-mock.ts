@@ -49,6 +49,7 @@ const vehicleColumns = { brand_id: null, model_id: null, year: null, configurati
 
 // Bacaan pendamping yang dipanggil hampir semua halaman. Spec yang tidak mengujinya menerima data kosong yang sah.
 const emptyReads: Record<string, (args: Record<string, unknown>) => object> = {
+  djm_get_vehicle_service_record: () => ({ owners: [], total: 0, visits: [] }),
   djm_list_sparepart_products: () => [], djm_list_universal_spareparts: () => [], djm_list_brand_wide_spareparts: () => [], djm_list_pkb_services: () => [], djm_list_inventory_spareparts: () => [],
   djm_list_vehicle_configurations: () => [], djm_list_recent_pkb: () => [], djm_list_service_job_states: () => [],
   djm_list_workshop_plans: () => [], djm_get_workshop_settings: () => ({ skip_owner_approval: false }),
@@ -196,7 +197,7 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (options.vehicleRegistry && /^\/rest\/v1\/rpc\/djm_(list_vehicles|get_vehicle_detail|find_vehicle_candidates|register_vehicle_checked|update_vehicle_details|update_vehicle_identity|deactivate_vehicle)$/.test(url.pathname)) {
+    if (options.vehicleRegistry && /^\/rest\/v1\/rpc\/djm_(list_vehicles|get_vehicle_detail|find_vehicle_candidates|register_vehicle_checked|update_vehicle_details|update_vehicle_identity|deactivate_vehicle|transfer_vehicle_ownership)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Vehicle RPC called without authorized staff')
