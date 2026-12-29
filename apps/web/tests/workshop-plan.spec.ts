@@ -34,7 +34,7 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
     mechanics: () => ok({ total: 1, items: mechanics.map(({ id: mechanicId, name }) => ({ mechanic_id: mechanicId, name, phone: null,
       specialization: null, is_active: true, row_version: 1 })) }),
     inventory: () => ok([tieRod]), catalogManagement: () => ok([]),
-    servicePricelist: (rpc) => rpc === 'djm_list_service_catalog' ? ok(services) : ok({ tariff: '350000.00', source: 'GENERAL' }),
+    servicePricelist: (rpc) => rpc === 'djm_list_service_catalog' ? ok(services.filter(({ id: serviceId }) => serviceId !== id(21))) : ok({ tariff: '350000.00', source: 'GENERAL' }),
     pkb(rpc, args) {
       const base = { pkb_id: pkbId }
       if (rpc === 'djm_get_service_order') return ok({ id: pkbId, order_number: 'PKB-PLAN-057', status, checked_in_at: timestamp,
@@ -55,6 +55,10 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
       if (rpc === 'djm_get_pkb_estimation') return ok({ ...base, model_id: null, year: null, vehicle_id: id(26), brand_id: null,
         configuration: null, can_write: true, jobs: items.map((item) => ({ ...item, status: 'planned', version: 1, work_approved: false,
           legacy_quote: false, mechanics: [], quotes: [], issues: [], non_stock_items: [] })) })
+      if (rpc === 'djm_save_pkb_service') {
+        const added = { ...services[1]!, name: String(args.p_name), general_tariff: `${String(args.p_price)}.00`, master_status: 'pending' }
+        return ok(added)
+      }
       if (rpc !== 'djm_save_workshop_record_plan') return ok(null)
       saves.push(args)
       const groups = args.p_groups as { service_id: string; finding: string; parts: { sparepart_id?: string; label?: string; qty: string }[] }[]
@@ -99,7 +103,12 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
   await expect(form.getByRole('alert')).toHaveText('Pilih jenis pekerjaan pada Rekomendasi 2.')
   expect(saves).toHaveLength(0)
   const second = form.getByRole('group', { name: /Rekomendasi 2/ })
-  await pick(page, second, 'Jenis pekerjaan', 'Cari jenis pekerjaan 2', 'Perbaikan mesin')
+  // Jasa di luar Master diketik di sini dan langsung terpilih.
+  await second.getByRole('button', { name: 'Ketik jasa manual 2' }).click()
+  await second.getByLabel('Nama jasa').fill('Perbaikan mesin')
+  await second.getByLabel('Harga jasa').fill('500000')
+  await second.getByRole('button', { name: 'Simpan Jasa' }).click()
+  await expect(second.getByRole('button', { name: 'Jenis pekerjaan' })).toContainText('Perbaikan mesin')
   await second.getByLabel('Deskripsi kerusakan').fill('Oli bocor di head mesin.')
   await second.getByRole('combobox', { name: 'Cari komponen rekomendasi 2' }).fill('Packing head')
   await page.getByRole('option', { name: /Tambahkan “Packing head”/ }).click()

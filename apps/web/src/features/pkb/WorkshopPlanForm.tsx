@@ -4,7 +4,9 @@ import type { LoadActiveMechanics, MechanicOption } from '../mechanics/mechanicA
 import { useInventory } from '../inventory-master/inventoryApi'
 import type { Sparepart } from '../inventory-master/inventoryApi'
 import { sparepartTitle } from '../inventory-master/sparepartProducts'
+import { ManualServiceForm } from '../service-pricelist/ManualServiceForm'
 import { useServicePricelist } from '../service-pricelist/servicePricelistApi'
+import type { ServiceSummary } from '../service-pricelist/servicePricelistApi'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { CatalogPicker, SearchableCombobox } from '../../shared/ui/Combobox'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -60,11 +62,14 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
   const command = useCommand()
   const { api: services } = useServicePricelist()
   const { api: inventory } = useInventory()
-  const readCatalog = useCallback((signal: AbortSignal) => Promise.all([services.list(signal), inventory.listParts(signal)]),
-    [services, inventory])
+  const readCatalog = useCallback((signal: AbortSignal) => Promise.all([services.list(signal), inventory.listParts(signal),
+    services.listPkb(pkbId, signal)]), [services, inventory, pkbId])
   const catalog = useRead(readCatalog)
   const catalogData = catalog.result.status === 'ready' ? catalog.result.data : null
-  const activeServices = catalogData?.[0].filter(({ active }) => active) ?? []
+  const [manualServices, setManualServices] = useState<ServiceSummary[]>([])
+  const [manualFor, setManualFor] = useState<string | null>(null)
+  const activeServices = catalogData ? [...catalogData[0].filter(({ active }) => active),
+    ...catalogData[2].filter(({ id: old }) => !manualServices.some(({ id: next }) => next === old)), ...manualServices] : []
   const activeParts = catalogData?.[1].filter(({ master_status: status }) => status === 'active') ?? []
   const locked = command.pending || (failure !== null && failure.next !== 'edit')
   const canSubmit = !command.pending && catalogData !== null && failure?.next !== 'close' && failure?.next !== 'refresh'
@@ -200,13 +205,20 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
                   <span className="min-w-0 wrap-anywhere">Rekomendasi {index + 1}{service ? ` · ${service.name}` : ''}</span>
                 </legend>
                 <FormField label="Jenis pekerjaan" required
-                  hint="Dari Master Jasa; tarif jasa terisi otomatis di penawaran. Belum ada? Minta Owner menambahkannya di Master Jasa.">
+                  hint="Dari Master Jasa; tarif jasa terisi otomatis di penawaran. Belum ada? Ketik manual.">
                   {(props) => <CatalogPicker {...props} value={group.serviceId} placeholder="Pilih jenis pekerjaan"
                     searchLabel={`Cari jenis pekerjaan ${index + 1}`} emptyLabel="Jenis pekerjaan tidak ditemukan di Master Jasa."
                     options={activeServices.map((item) => ({ id: item.id, label: item.name,
                       search: [item.name, item.code, item.category] }))}
                     onChange={(serviceId) => patch(group.key, { serviceId })} />}
                 </FormField>
+                {manualFor === group.key ? <ManualServiceForm api={services} pkbId={pkbId} onClose={() => setManualFor(null)}
+                  onSaved={(saved) => {
+                    setManualServices((current) => [...current.filter(({ id: old }) => old !== saved.id), saved])
+                    patch(group.key, { serviceId: saved.id })
+                    setManualFor(null)
+                  }} /> : <Button variant="text" className="justify-self-start" aria-label={`Ketik jasa manual ${index + 1}`}
+                  onClick={() => setManualFor(group.key)}>Ketik Jasa Manual</Button>}
                 <FormField label={actual ? 'Deskripsi kerusakan' : 'Catatan permintaan'} required={actual}
                   hint={actual ? 'Jelaskan temuan mekanik, misalnya tie rod oblak dan bushing arm sobek.' : 'Opsional.'}>
                   {(props) => <textarea {...props} name="finding" className="field-control" rows={2} required={actual}

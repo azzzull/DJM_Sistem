@@ -2,6 +2,13 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Jasa diketik manual di PKB · 29 Desember 2026
+
+- **Status: selesai di lokal; migration 071 dan frontend belum dirilis.** Dirilis bersama 070 atas permintaan pengguna.
+- **Perilaku.** Di Catat Pengecekan dan Penawaran ada "Ketik Jasa Manual" (nama dan harga). Jasa langsung terpilih, bisa ditawarkan, dan hanya terlihat di PKB itu. Harganya bisa diganti lewat "Ubah Harga"; penawaran yang sudah terbit tidak berubah. Nama yang sudah ada di Master ditolak.
+- **Owner.** Jasa muncul di Persetujuan. Pilihannya "Masukkan ke Master Jasa" atau "Khusus PKB Itu Saja"; PKB asalnya tetap berjalan dengan pilihan mana pun.
+- **Berikutnya.** Tambahan jasa/sparepart lisan saat PKB berjalan, lalu mode tanpa ACC Owner.
+
 ## Revisi hasil demo · Sparepart "ALL" · 29 Desember 2026
 
 - **Status: selesai di lokal; migration 070 dan frontend belum dirilis.**

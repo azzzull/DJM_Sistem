@@ -130,6 +130,7 @@ const linkGroups: { kind: string; title: string; action: string }[] = [
   { kind: 'final_bill', title: 'Tagihan Aktual', action: 'Tinjau Tagihan' },
   { kind: 'counter_sale', title: 'Nota Penjualan Langsung', action: 'Tinjau Nota' },
   { kind: 'sparepart', title: 'Sparepart Baru', action: 'Tinjau Sparepart' },
+  { kind: 'pkb_service', title: 'Jasa Baru dari PKB', action: 'Tinjau Jasa' },
 ]
 
 /** Item yang diputuskan di halamannya sendiri; kartu di sini hanya mengarahkan ke sana. */

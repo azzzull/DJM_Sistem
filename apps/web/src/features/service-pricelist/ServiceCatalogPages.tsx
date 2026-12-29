@@ -10,10 +10,11 @@ import type { DataColumn } from '../../shared/ui/management'
 import { Button, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
 import { SelectField } from '../../shared/ui/SelectField'
 import { OilServiceSection } from '../oil-reminder/OilServiceSection'
+import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { configurationLabel, useConfigurations } from '../vehicle-catalog/configurationApi'
 import { ServiceForm } from './ServiceForm'
-import { tariffLabels, useServicePricelist } from './servicePricelistApi'
+import { pkbServiceError, tariffLabels, useServicePricelist } from './servicePricelistApi'
 import type { ServiceDetail, ServicePricelistApi, ServiceSummary } from './servicePricelistApi'
 
 export const serviceCatalogPath = `${masterPath}/jasa-servis`
@@ -139,6 +140,28 @@ function ServicePriceLookup({ api, item }: { api: ServicePricelistApi; item: Ser
   </DetailSection>
 }
 
+/** Keputusan Owner atas jasa yang diketik di PKB. Keduanya tidak mengubah PKB asalnya. */
+function PkbServiceReview({ api, item, version, onDone }: {
+  api: ServicePricelistApi; item: ServiceDetail; version: number; onDone: (message: string) => void
+}) {
+  const [keys] = useState(() => ({ yes: crypto.randomUUID(), no: crypto.randomUUID() }))
+  const [error, setError] = useState('')
+  const command = useCommand()
+  const decide = (accept: boolean) => {
+    setError('')
+    void command.execute((signal) => api.reviewPkbService(item.id, accept ? keys.yes : keys.no, version, accept, signal),
+      () => onDone(accept ? 'Jasa masuk ke Master Jasa.' : 'Jasa tetap khusus PKB asalnya.'), (failure) => setError(pkbServiceError(failure)))
+  }
+  return <DetailSection title="Konfirmasi Jasa Baru">
+    <p>Jasa ini diketik di PKB dengan harga {item.generalTariff === null ? unavailable : amount(item.generalTariff)}. Nama dan tarif bisa diubah dulu lewat Edit Jasa.</p>
+    {error && <p role="alert" className="field-error wrap-anywhere">{error}</p>}
+    <div className="flex min-w-0 flex-wrap gap-2">
+      <Button disabled={command.pending} onClick={() => decide(true)}>Masukkan ke Master Jasa</Button>
+      <Button variant="light" disabled={command.pending} onClick={() => decide(false)}>Khusus PKB Itu Saja</Button>
+    </div>
+  </DetailSection>
+}
+
 export function ServiceCatalogDetailPage({ id }: { id: string }) {
   const { api, isOwner } = useServicePricelist()
   const reader = useCallback((signal: AbortSignal) => api.get(id, signal), [api, id])
@@ -151,11 +174,13 @@ export function ServiceCatalogDetailPage({ id }: { id: string }) {
       action={isOwner && item?.editVersion && <Button onClick={() => setEditing(true)}>Edit Jasa</Button>} />
     <p role="status" className={notice ? 'notice' : 'sr-only'}>{notice}</p>
     <ReadResult read={read} label="Detail jasa">{(current) => current ? <div className="grid min-w-0 gap-4">
+      {isOwner && current.masterStatus === 'pending' && current.editVersion && <PkbServiceReview key={current.editVersion} api={api}
+        item={current} version={current.editVersion} onDone={(message) => { setNotice(message); read.retry() }} />}
       <DetailSection title="Informasi Jasa">
         <dl className="grid min-w-0 gap-3 wrap-anywhere min-[550px]:grid-cols-2">
           <div><dt className="subheading">Kode Jasa</dt><dd>{current.code}</dd></div>
           <div><dt className="subheading">Kategori</dt><dd>{current.category ?? 'Belum dikategorikan'}</dd></div>
-          <div><dt className="subheading">Status</dt><dd>{badge(current)}</dd></div>
+          <div><dt className="subheading">Status</dt><dd>{badge(current)}{current.masterStatus !== 'active' && ' Belum masuk Master Jasa'}</dd></div>
           {current.notes && <div><dt className="subheading">Keterangan</dt><dd className="whitespace-pre-wrap">{current.notes}</dd></div>}
         </dl>
       </DetailSection>

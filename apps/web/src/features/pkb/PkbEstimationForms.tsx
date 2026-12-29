@@ -25,7 +25,9 @@ import { BillTotals, DiscountFields, useDiscountDraft } from './DiscountEditor'
 import type { EditorLine } from './DiscountEditor'
 import { procurementForPart } from '../procurement/procurementPrefill'
 import { StockQuantityInput, stockAmount, stockMillis } from '../inventory-stock/StockQuantityInput'
+import { ManualServiceForm } from '../service-pricelist/ManualServiceForm'
 import { tariffLabels, useServicePricelist } from '../service-pricelist/servicePricelistApi'
+import type { ServiceSummary } from '../service-pricelist/servicePricelistApi'
 import { fitsConfiguration, useConfigurations } from '../vehicle-catalog/configurationApi'
 import type { ConfigurationApi } from '../vehicle-catalog/configurationApi'
 import { useWorkshopPlanApi } from './workshopPlanApi'
@@ -143,12 +145,13 @@ function planQty(value: string) { return value.includes('.') ? value.replace(/0+
 type QuoteCollector = (values: FormData) => QuoteDraft
 
 /** Bagian penawaran untuk satu pekerjaan. Dipakai di dalam form penawaran PKB yang memuat beberapa pekerjaan sekaligus. */
-function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, reload, onLines, active, tab, query, slot, included, showSubtotal, onCatalogPart, onGo }: {
+function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, reload, onLines, active, tab, query, slot, included, showSubtotal, onCatalogPart, onManualService, onGo }: {
   api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; catalog: QuoteCatalog
   register: (jobId: string, collector: QuoteCollector | null) => void; reload: (signal: AbortSignal) => Promise<void>
   onLines: (jobId: string, lines: EditorLine[]) => void
   active: boolean; tab: 'service' | 'part' | 'nonstock'; query: string; slot: HTMLElement | null; included: boolean; showSubtotal: boolean
   onCatalogPart: (part: Sparepart) => void
+  onManualService: (service: ServiceSummary) => void
   /** Pindah ke tab ini di pekerjaan ini dengan pencarian kosong. */
   onGo: (tab: 'part' | 'nonstock') => void
 }) {
@@ -179,6 +182,8 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
     ? serviceCatalog.resolve(service, context.model_id, signal, context.configuration?.id ?? null)
     : Promise.resolve({ tariff: null, source: 'UNAVAILABLE' as const }), [context.model_id, context.configuration, service, serviceCatalog])
   const price = useRead(service !== none ? fetchPrice : null)
+  // null = tertutup, 'baru' = jasa baru, selain itu jasa manual yang harganya diubah.
+  const [manual, setManual] = useState<ServiceSummary | 'baru' | null>(null)
   const [services, items] = catalog
   const validConfig = context.configuration?.id ?? none
   const fitmentConfig = context.configuration?.catalog_active ? validConfig : none
@@ -414,16 +419,25 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
       <p className="field-hint"><RegisteredConfigurationSummary value={context.configuration ?? null} /></p>
       {tab === 'service' && <>
         <ul className="qb-catalog" aria-label="Katalog jasa">
-          {shownServices.length === 0 && <li className="qb-cat-row"><p className="qb-hint">Tidak ada jasa aktif yang cocok. Jasa baru harus diaktifkan di Master Data.</p></li>}
+          {shownServices.length === 0 && <li className="qb-cat-row"><p className="qb-hint">Tidak ada jasa yang cocok. Ketik manual di bawah.</p></li>}
           {shownServices.map((item) => <li key={item.id} className="qb-cat-row">
-            <div><strong>{item.name}</strong><p className="qb-hint">{[item.category, item.code].filter(Boolean).join(' · ')}</p></div>
+            <div><strong>{item.name}</strong><p className="qb-hint">{item.masterStatus === 'active' ? [item.category, item.code].filter(Boolean).join(' · ') : 'Diketik di PKB ini'}</p></div>
             <div className="qb-cat-end">
               <span className="qb-money">{item.generalTariff ? estimateMoney(item.generalTariff) : 'Tarif sesuai kendaraan'}</span>
+              {item.masterStatus !== 'active' && <Button variant="text" aria-label={'Ubah harga ' + item.name} onClick={() => setManual(item)}>Ubah Harga</Button>}
               {service === item.id ? <Button variant="light" aria-label={'Lepas ' + item.name} onClick={() => setService(none)}><Check size={16} aria-hidden="true" />Dipilih</Button>
                 : <Button aria-label={'Pilih ' + item.name} onClick={() => setService(item.id)}>Pilih</Button>}
             </div>
           </li>)}
         </ul>
+        {manual ? <ManualServiceForm key={manual === 'baru' ? manual : manual.id} api={serviceCatalog} pkbId={context.pkb_id}
+          current={manual === 'baru' ? undefined : manual} name={query.trim()} onClose={() => setManual(null)}
+          onSaved={(saved) => {
+            onManualService(saved)
+            if (saved.id === service) price.retry()
+            else setService(saved.id)
+            setManual(null)
+          }} /> : <Button variant="light" className="justify-self-start" onClick={() => setManual('baru')}>Ketik Jasa Manual</Button>}
         <p className="field-hint">Satu jasa untuk setiap pekerjaan. Jasa lain ditawarkan lewat pekerjaan lain di PKB ini.</p>
       {price.result.status === 'loading' && <LoadingState label="Memuat tarif jasa…" />}
       {price.result.status === 'error' && <ErrorState title="Tarif gagal dimuat" description={price.result.description} onRetry={price.retry} />}
@@ -626,7 +640,8 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
   const { api: serviceCatalog } = useServicePricelist()
   const planApi = useWorkshopPlanApi()
   const fetchCatalog = useCallback((signal: AbortSignal) => Promise.all([
-    serviceCatalog.list(signal), inventory.listParts(signal),
+    Promise.all([serviceCatalog.list(signal), serviceCatalog.listPkb(context.pkb_id, signal)]).then((lists) => lists.flat()),
+    inventory.listParts(signal),
     // Isian awal hanya pelengkap: bila rencana gagal dimuat, penawaran tetap bisa disusun manual.
     planApi ? planApi.list(context.pkb_id, signal).catch(() => [] as WorkshopPlan[]) : Promise.resolve([] as WorkshopPlan[]),
   ] as const), [inventory, serviceCatalog, context.pkb_id, planApi])
@@ -670,8 +685,11 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
   }, [])
   // Barang yang baru dimasukkan dari Daftar Harga ditambahkan tanpa memuat ulang katalog, supaya draf tidak hilang.
   const [newParts, setNewParts] = useState<Sparepart[]>([])
+  const [newServices, setNewServices] = useState<ServiceSummary[]>([])
   const loaded = catalog.result.status === 'ready' ? catalog.result.data : null
-  const catalogData = useMemo<QuoteCatalog | null>(() => loaded && [loaded[0], [...loaded[1], ...newParts], loaded[2]], [loaded, newParts])
+  const catalogData = useMemo<QuoteCatalog | null>(() => loaded && [
+    [...loaded[0].filter(({ id }) => !newServices.some((item) => item.id === id)), ...newServices],
+    [...loaded[1], ...newParts], loaded[2]], [loaded, newParts, newServices])
   const multiple = list.length > 1
   const decideKey = useRef(crypto.randomUUID())
   /** Petakan kunci baris form ke id baris penawaran yang baru terbit, lalu setujui pengajuan Owner sendiri. */
@@ -802,7 +820,8 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
         <input type="search" className="field-control qb-search-input" aria-label="Cari" placeholder={tab === 'service' ? 'Cari jasa…' : 'Cari part number, nama, merek…'}
           value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
       {list.map((entry) => <QuoteJobSection key={entry.id} api={api} context={context} job={entry} pkbNumber={pkbNumber}
-        onGo={(next) => { setActiveId(entry.id); setTab(next); setQuery('') }} onCatalogPart={(part) => setNewParts((current) => [...current, part])} catalog={catalogData}
+        onGo={(next) => { setActiveId(entry.id); setTab(next); setQuery('') }} onCatalogPart={(part) => setNewParts((current) => [...current, part])}
+        onManualService={(saved) => setNewServices((current) => [...current.filter(({ id }) => id !== saved.id), saved])} catalog={catalogData}
         register={register} reload={reload} onLines={onLines} active={entry.id === activeId} tab={tab} query={query}
         slot={slots[entry.id] ?? null} included={included.has(entry.id) && !saved.current.has(entry.id)} showSubtotal={included.size > 1} />)}
     </section>}
