@@ -5,6 +5,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { DetailSection } from '../../shared/ui/management'
 import { useNotificationsApi } from '../notifications/notificationsApi'
 import { PushToggle } from '../notifications/PushToggle'
+import { ClosingTimeField } from './ClosingTimeField'
 import { DocumentDetailsForm } from './DocumentDetailsForm'
 import { OwnerApprovalToggle } from './OwnerApprovalToggle'
 
@@ -24,6 +25,7 @@ export default function SettingsPage({ role, name }: { role: Role; name: string 
       </DetailSection>
       {role === 'owner' && <DetailSection title="Persetujuan Owner"><OwnerApprovalToggle /></DetailSection>}
       {role === 'owner' && <DetailSection title="Dokumen dan rekening"><DocumentDetailsForm /></DetailSection>}
+      {role === 'owner' && <DetailSection title="Jam tutup bengkel"><ClosingTimeField /></DetailSection>}
       <DetailSection title="Akun">
         <div className="grid min-w-0 gap-3">
           <div className="settings-row">

@@ -132,6 +132,12 @@ function publicApi(token: AccessToken) {
         !Number.isSafeInteger(row.total) || row.total < row.items.length) throw new Error('Daftar PKB tidak valid.')
       return { items: row.items.map(summary), total: row.total }
     },
+    async overnight(signal: AbortSignal) {
+      const row = record(await rpc('djm_list_overnight_vehicles', {}, signal))
+      const lastClose = text(row.last_close)
+      if (!Array.isArray(row.items) || !Number.isFinite(Date.parse(lastClose))) throw new Error('Daftar kendaraan menginap tidak valid.')
+      return { lastClose, total: count(row.total), items: row.items.map((item) => ({ ...summary(item), nights: count(record(item).nights) })) }
+    },
     async list(query: string, status: PkbStatus | '', limit: number, offset: number, signal: AbortSignal) {
       const row = record(await rpc('djm_list_pkb', { p_query: query, p_status: status, p_limit: limit, p_offset: offset }, signal))
       if (!Array.isArray(row.items) || row.items.length > limit || typeof row.total !== 'number' ||
