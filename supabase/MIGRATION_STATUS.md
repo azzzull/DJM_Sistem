@@ -4,7 +4,9 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 067 · Stok fisik dari PKB
 
-- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit. Harus diterapkan sebelum frontend tahap ini dirilis.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 12.18 WIB (05:18:07Z).** Disetujui pengguna: "Pasang 067 dan rilis". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–067 belum dicatat.
+- **Backup.** Diambil tepat sebelum penerapan, SHA-256 `2ee9bf5292ff28769baab1ab553a490c14188b6cfad6bf2f5a3878a7a3c38e2c` (tanpa `push_config`, `push_subscriptions`, kata sandi, dan foto). Disimpan di luar repo.
+- **Postflight PASS.** Isi lama 101 tabel identik; semua fungsi cocok dengan file; `anon` tidak dapat menjalankannya; fungsi baca berhasil untuk semua PKB. Menyelesaikan pekerjaan dengan akun nyata belum dicoba.
 - **File.** `migrations/20261229006700_067_pkb_stock_count.review.sql`, SHA-256 `d1c119d200a8427c3d7567c3901b4c259b301ed0151168288d61d37105fe9df8`.
 - **Isi.** `pkb_stock_events.movement_id` boleh kosong (belum diopname) dan mendapat `unit_cost`; `stock_opnames.service_order_id`; RPC baru `djm_list_pkb_stock_reviews` (Owner). Empat fungsi lama diganti dengan isi yang sama ditambah aturan baru: `djm_post_pkb_stock`, `djm_complete_pkb_job`, `djm_get_pkb_estimation`, `djm_get_owner_report`.
 - **Uji lokal PostgreSQL 16 PASS.** `tests/92_pkb_stock_count_local.sql` 16 OK dan sembilan penolakan sesuai harapan; `tests/run_local.sh` lulus 20 tahap.
