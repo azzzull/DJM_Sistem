@@ -4,7 +4,9 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 077 · Tanda harga borongan jasa
 
-- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 19.07 WIB (12:07:00Z).** Disetujui pengguna: "Ya". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–077 belum dicatat.
+- **Backup.** Diambil sebelum 077, SHA-256 `3911fe78f2ce43c89119d0e77cba8410ddac8c5d49ceb1454642b3046ee42836`, disimpan di luar repo.
+- **Sesudah penerapan.** Isi 101 tabel yang dibandingkan sama, kecuali kolom baru `labor_flat` (semua `false`) pada dua tabel. `anon` tidak punya akses ke RPC baru.
 - Menambah kolom `labor_flat` (bawaan `false`) pada `pkb_quote_reviews` dan `pkb_final_bills`, overload `djm_decide_pkb_quote_review` dan `djm_decide_pkb_final_bill` dengan `p_labor_flat`, serta tanda itu di bacaan penawaran, tagihan, dan kwitansi. Tanda tangan RPC lama tetap ada.
 - **Uji lokal PostgreSQL 16 PASS.** Semua 29 tahap `tests/run_local.sh`, termasuk `tests/101_labor_flat_display_local.sql` (7 OK dan 2 penolakan yang diharapkan).
 - **File.** `migrations/20261229007700_077_labor_flat_display.review.sql`, SHA-256 `bb9615f4338d95ee795848a3a93218e6d45a098e01d08dec293a588558588330`.

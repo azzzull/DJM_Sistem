@@ -4,7 +4,7 @@
 
 ## Revisi hasil demo · Dokumen borongan jasa · 29 Desember 2026
 
-**Status: kandidat di branch, belum dirilis. Migration 077 belum diterapkan dan harus dipasang sebelum frontend.**
+**Status: aktif. Migration 077 diterapkan 19.07 WIB; frontend PR 22 aktif 19.32 WIB (Worker `f37b3770-bfec-4923-a18a-562cb905f1cf`). Belum dicoba dengan akun bengkel nyata.**
 
 - Bila harga jasa borongan, PDF penawaran, invoice, dan kwitansi menulis nama setiap jasa tanpa harga, lalu satu baris "Total jasa". Kata "borongan" dan potongannya tidak ditulis. Sparepart tetap berharga per baris.
 - Migration 077 menambah tanda `labor_flat` pada ACC penawaran dan tagihan akhir, dengan overload baru dua RPC keputusan. Dokumen lama tidak berubah.
