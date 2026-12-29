@@ -31,6 +31,8 @@
   - Saat mode tanpa ACC menyala, Admin boleh memberi diskon di penawaran, tagihan, dan nota langsung. Aturannya fleksibel karena Admin biasanya bertanya dulu ke Owner. **Masih terbuka:** apakah diskon sampai di bawah modal cukup dengan catatan konfirmasi Owner.
   - DP dikonfirmasi ke Owner, boleh lisan. Admin mencatat bahwa konfirmasi sudah dilakukan, misalnya lewat telepon. **Masih terbuka:** apakah catatan itu wajib.
   - Admin boleh mengisi stok fisik dari PKB. Pencatatnya tersimpan dan Owner mendapat daftar untuk ditinjau.
+  - PKB tidak dikunci ke Master Data: sparepart dan jasa boleh diketik manual, dan master menjadi alat bantu. Barang manual wajib punya modal dan harga jual. Barang yang ada di rak tetap dipilih dari master supaya stoknya terpotong.
+  - Penawaran menampilkan satu harga yang bisa diganti ke barang lebih murah, bukan dua pilihan sekaligus.
   - Pertanyaan lain di rencana memakai usulan yang tertulis di sana.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.
