@@ -3,7 +3,7 @@
 Diperiksa 29 Desember 2026 terhadap [REVISI-DJM](REVISI-DJM.md), kode, dan catatan rilis. Tahap mengikuti [RENCANA-REVISI](RENCANA-REVISI.md).
 
 `[x]` sudah aktif di aplikasi.  
-`[ ]` belum selesai; tanda **sebagian** dan **siap rilis** ditulis di barisnya.
+`[ ]` belum selesai; tanda **sebagian** ditulis di barisnya.
 
 Yang sudah aktif lulus tes otomatis, tetapi belum dicoba di HP asli dengan akun bengkel.
 
@@ -12,7 +12,7 @@ Yang sudah aktif lulus tes otomatis, tetapi belum dicoba di HP asli dengan akun 
 - [x] Mekanik cukup dipilih sekali
 - [x] Jasa di luar master diketik di PKB, masuk master setelah dikonfirmasi Owner
 - [x] Ganti sparepart di penawaran ke yang lebih murah *(permintaan tambahan)*
-- [ ] Tambah jasa dan sparepart saat PKB berjalan dengan persetujuan lisan. **Siap rilis**, menunggu izin
+- [x] Tambah jasa dan sparepart saat PKB berjalan dengan persetujuan lisan
 - [ ] Tombol khusus Owner: selesaikan tagihan tanpa ACC. Berikutnya di Tahap 4
 - [ ] Halaman kendaraan menginap dan jam tutup dari pengaturan. Tahap 6
 
@@ -28,7 +28,7 @@ Yang sudah aktif lulus tes otomatis, tetapi belum dicoba di HP asli dengan akun 
 - [x] Kedua Excel sudah masuk Daftar Harga Pemasok (53 ribu barang). Barang masuk Master saat dipilih, dengan stok 0
 - [x] Model mobil dan pemasok MANDO/HMI-QP terhubung otomatis *(permintaan tambahan)*
 - [x] Barang "ALL" tampil untuk semua mobil Hyundai *(permintaan tambahan)*
-- [ ] Pemasok HMID = Hyundai Motor Indonesia. **Siap rilis**, menunggu izin
+- [x] Pemasok HMID = Hyundai Motor Indonesia
 
 ## Stok
 

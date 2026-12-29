@@ -2,15 +2,21 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
-## Kandidat 073 · Pemasok daftar harga HMID
+## Migration 073 · Pemasok daftar harga HMID
 
-- **Status: kandidat, belum diterapkan.** Bergantung pada 069. Menambah satu pemasok dan mengisi `price_list_profiles.supplier_id` HMID yang masih kosong. Pada 29 Desember 2026 belum ada barang daftar harga di Master Sparepart, jadi tidak ada data yang perlu disusulkan.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 16.34 WIB (09:34:55Z).** Disetujui pengguna: "Pasang dan rilis". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–073 belum dicatat.
+- **Backup.** Diambil sebelum 072 dan 073, SHA-256 `655547d2b25a4a5d40689b463b86b910e3ce3a89ff58bc504a6b35acabaf9176`, disimpan di luar repo.
+- **Sesudah penerapan 072 dan 073.** Sidik isi 101 tabel sama kecuali `suppliers` (+1), `price_list_profiles` (pemasok HMID), dan `audit_logs` (+1); kolom baru kosong untuk data lama. `anon` tidak punya akses ke RPC baru.
+- Bergantung pada 069. Menambah satu pemasok dan mengisi `price_list_profiles.supplier_id` HMID yang masih kosong. Pada 29 Desember 2026 belum ada barang daftar harga di Master Sparepart, jadi tidak ada data yang perlu disusulkan.
 - **Uji lokal PostgreSQL 16 PASS.** `tests/97_pkb_verbal_additions_local.sql` langkah 13–14.
 - **File.** `migrations/20261229007300_073_hmid_supplier.review.sql`, SHA-256 `1fb5539e9e11d19d781fab6c061170f076f9287ac4ce2cada1f9155eb6e0665e`.
 
-## Kandidat 072 · Tambahan PKB yang disetujui lisan
+## Migration 072 · Tambahan PKB yang disetujui lisan
 
-- **Status: kandidat, belum diterapkan.** Bergantung pada 048, 053, 060, 068, 071. Menambah kolom `estimate_versions.verbal_approver` dan RPC `djm_issue_pkb_verbal_quote`; mengganti `djm.require_pkb_quote_owner_review`.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 16.34 WIB (09:34:54Z).** Disetujui pengguna: "Pasang dan rilis". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–073 belum dicatat.
+- **Backup.** Diambil sebelum 072 dan 073, SHA-256 `655547d2b25a4a5d40689b463b86b910e3ce3a89ff58bc504a6b35acabaf9176`, disimpan di luar repo.
+- **Sesudah penerapan 072 dan 073.** Sidik isi 101 tabel sama kecuali `suppliers` (+1), `price_list_profiles` (pemasok HMID), dan `audit_logs` (+1); kolom baru kosong untuk data lama. `anon` tidak punya akses ke RPC baru.
+- Bergantung pada 048, 053, 060, 068, 071. Menambah kolom `estimate_versions.verbal_approver` dan RPC `djm_issue_pkb_verbal_quote`; mengganti `djm.require_pkb_quote_owner_review`.
 - **Uji lokal PostgreSQL 16 PASS.** Semua 25 tahap `tests/run_local.sh`, termasuk `tests/97_pkb_verbal_additions_local.sql`: penolakan tanpa nama, harga berbeda, PKB belum disetujui, pekerjaan yang sudah punya penawaran, setelah tagihan di-ACC, dan tanpa login; penawaran biasa dan revisi tetap menunggu Owner.
 - **File.** `migrations/20261229007200_072_pkb_verbal_additions.review.sql`, SHA-256 `264243a25f5018e07f7676844866fd609dd13e6ad7cafc50465a94c1202e977c`.
 

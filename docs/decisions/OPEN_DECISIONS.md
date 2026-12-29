@@ -35,8 +35,8 @@
   - Penawaran menampilkan satu harga yang bisa diganti ke barang lebih murah, bukan dua pilihan sekaligus.
   - Barang "ALL" di daftar pemasok ditampilkan untuk semua mobil merek itu (HMID: Hyundai) dengan konfirmasi Admin, tanpa tanda universal otomatis.
   - Admin boleh menetapkan harga jasa manual hanya untuk PKB itu. Harga jasa yang sudah di Master tetap hanya diubah Owner.
-  - Tambahan jasa dan sparepart saat PKB berjalan cukup konfirmasi lisan pelanggan, dengan catatan item, jam, admin, dan nama penyetuju. Ini mengganti butir (4) keputusan 20 Des 2026 (tambahan menunggu ACC Owner) untuk pekerjaan baru di PKB yang sudah punya pekerjaan disetujui. Owner diberi tahu dan tetap meng-ACC tagihan aktual. Kandidat 072.
-  - Pemasok daftar harga HMID adalah Hyundai Motor Indonesia. Kandidat 073.
+  - Tambahan jasa dan sparepart saat PKB berjalan cukup konfirmasi lisan pelanggan, dengan catatan item, jam, admin, dan nama penyetuju. Ini mengganti butir (4) keputusan 20 Des 2026 (tambahan menunggu ACC Owner) untuk pekerjaan baru di PKB yang sudah punya pekerjaan disetujui. Owner diberi tahu dan tetap meng-ACC tagihan aktual. Migration 072.
+  - Pemasok daftar harga HMID adalah Hyundai Motor Indonesia. Migration 073.
   - Pertanyaan lain di rencana memakai usulan yang tertulis di sana.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.
