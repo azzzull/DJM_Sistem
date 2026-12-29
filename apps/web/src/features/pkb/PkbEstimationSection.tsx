@@ -122,7 +122,7 @@ export function EstimateJobDetails({ job, flow, pkbNumber, actionsOnly, locked }
   </>
 }
 
-const nonStockStates = { proposed: 'Menunggu ACC Owner', authorized: 'ACC Owner tercatat', purchased: 'Dibeli',
+const nonStockStates = { proposed: 'Menunggu ACC Owner', authorized: 'Harga jual disetujui', purchased: 'Dibeli',
   installed: 'Terpasang', cancelled: 'Dibatalkan', returned: 'Diretur ke penjual' } as const
 
 function NonStockItems({ job, items, editable, owner, onAction }: {

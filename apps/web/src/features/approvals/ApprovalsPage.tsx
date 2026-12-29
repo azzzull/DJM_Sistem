@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { procurementPath } from '../../app/navigation'
-import { formatRupiah, formatRupiahCents } from '../../shared/rupiah'
+import { formatRupiah, formatRupiahCents, minimumSellingCents, rupiahInputCents } from '../../shared/rupiah'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -85,6 +85,8 @@ function NonStockDialog({ item, mode, onClose, onDone }: { item: InboxNonStock; 
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const command = useCommand()
+  const minimum = minimumSellingCents(item.proposed_cost)
+  const below = minimum !== null && (rupiahInputCents(price) ?? minimum) < minimum
   function send() {
     setError('')
     if (!estimation) { setError('Layanan estimasi belum tersedia.'); return }
@@ -92,6 +94,7 @@ function NonStockDialog({ item, mode, onClose, onDone }: { item: InboxNonStock; 
     if (mode === 'approve' && (!moneyPattern.test(price))) {
       setError('Isi harga jual dalam Rupiah.'); return
     }
+    if (mode === 'approve' && below && !note.trim()) { setError('Isi alasan harga jual di bawah modal × 1,2.'); return }
     if (mode === 'approve' && Number(price) === 0 && !note.trim()) { setError('Isi alasan bila harga gratis.'); return }
     const data: Record<string, string | null> = mode === 'approve'
       ? { selling_price: price, note: note.trim() || null } : { note: note.trim() }
@@ -113,9 +116,9 @@ function NonStockDialog({ item, mode, onClose, onDone }: { item: InboxNonStock; 
         item.eta && `Perkiraan datang ${item.eta.split('-').reverse().join('/')}`].filter(Boolean).join(' · ')}</p>}
       {mode === 'approve' && <>
         <FormField label="Harga jual per satuan" required>{(props) => <RupiahInput {...props} value={price} onValueChange={setPrice} required />}</FormField>
-        {margin !== null && <p className="field-hint" role="status">Selisih per satuan {formatRupiahCents(BigInt(margin))}</p>}
+        {margin !== null && <p className="field-hint" role="status">Selisih per satuan {formatRupiahCents(BigInt(margin))}{below && ' · di bawah modal × 1,2, isi alasan'}</p>}
       </>}
-      <FormField label={mode === 'reject' ? 'Alasan' : 'Catatan'} required={mode === 'reject'}>{(props) =>
+      <FormField label={mode === 'reject' || below ? 'Alasan' : 'Catatan'} required={mode === 'reject' || below}>{(props) =>
         <Input {...props} value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} />}</FormField>
       {error && <p role="alert" className="field-error wrap-anywhere">{error}</p>}
     </div>

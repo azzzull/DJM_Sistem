@@ -27,7 +27,7 @@
 - **Pembatalan PKB dan pekerjaan ditolak (28 Des 2026, migration 061, diterapkan).** Aturan sementara menunggu konfirmasi Owner: hanya Owner yang membatalkan PKB, wajib alasan, tanpa biaya pembatalan atau pengecekan. Masih terbuka: jasa ditolak tetapi sparepartnya disetujui. Saat ini pekerjaan seperti itu belum bisa dimulai; jalan keluarnya revisi penawaran berisi sparepart saja.
 - **Revisi hasil demo (diputuskan pengguna 29 Des 2026).** Rincian dan urutan kerja: [RENCANA-REVISI](../../plans/RENCANA-REVISI.md).
   - Harga di Excel pemasok hanya harga acuan. Harga modal dan harga jual ditetapkan Owner; import tidak mengubah keduanya dan tidak mengubah stok.
-  - Barang non-stock dengan harga jual minimal modal × 1,2 berlaku tanpa ACC Owner. Owner boleh di bawah batas dengan alasan. Ini mengubah aturan ACC non-stock dari 21 Des 2026 dan baru berlaku setelah tahapnya dirilis.
+  - Barang non-stock dengan harga jual minimal modal × 1,2 berlaku tanpa ACC Owner. Owner boleh di bawah batas dengan alasan. Ini mengubah aturan ACC non-stock dari 21 Des 2026 dan baru berlaku setelah migration 068 dirilis. Bila modal aktual saat dibeli lebih tinggi sampai melewati batas, pembelian tetap dicatat dan Owner diberi tahu.
   - Saat mode tanpa ACC menyala, Admin boleh memberi diskon di penawaran, tagihan, dan nota langsung. Aturannya fleksibel karena Admin biasanya bertanya dulu ke Owner. **Masih terbuka:** apakah diskon sampai di bawah modal cukup dengan catatan konfirmasi Owner.
   - DP dikonfirmasi ke Owner, boleh lisan. Admin mencatat bahwa konfirmasi sudah dilakukan, misalnya lewat telepon. **Masih terbuka:** apakah catatan itu wajib.
   - Admin boleh mengisi stok fisik dari PKB. Pencatatnya tersimpan dan Owner mendapat daftar untuk ditinjau.

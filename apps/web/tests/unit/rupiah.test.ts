@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatRupiah, formatRupiahCents, formatRupiahDraft, formatRupiahInput, parseRupiahInput, rupiahInputCents } from '../../src/shared/rupiah.ts'
+import { formatRupiah, formatRupiahCents, formatRupiahDraft, formatRupiahInput, minimumSellingCents, parseRupiahInput, rupiahInputCents } from '../../src/shared/rupiah.ts'
 
 test('tampilan Rupiah memakai awalan, titik ribuan, dan koma bila ada pecahan', () => {
   assert.equal(formatRupiah(350_000), 'Rp. 350.000')
@@ -41,4 +41,11 @@ test('maksimum kontrak harga dipertahankan persis saat dipakai untuk laba', () =
   assert.equal(amount, 999_999_999_999_999_999n)
   assert.equal(formatRupiahCents(amount! - 25n), 'Rp. 9.999.999.999.999.999,74')
   assert.equal(parseRupiahInput('99.999.999.999.999.999'), null)
+})
+
+test('harga jual minimal non-stok adalah modal x 1,2 dibulatkan ke atas', () => {
+  assert.equal(minimumSellingCents('15000'), 1_800_000n)
+  assert.equal(minimumSellingCents('10000.01'), 1_200_002n)
+  assert.equal(minimumSellingCents('0'), 0n)
+  assert.equal(minimumSellingCents(null), null)
 })

@@ -262,6 +262,7 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
         </ul>}
         <MechanicPicker label="Mekanik pemeriksa" load={load} assigned={inspection?.mechanics} value={mechanics}
           onChange={setMechanics} disabled={locked} />
+        <p className="field-hint">Mekanik ini langsung mengerjakan pekerjaan di atas. Ganti lewat Atur Mekanik bila berbeda.</p>
       </>}
       {failure && <p role="alert" className="field-error wrap-anywhere">{failure.message}</p>}
     </form>

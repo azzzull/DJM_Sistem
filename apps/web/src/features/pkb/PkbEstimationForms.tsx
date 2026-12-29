@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Minus, Plus, Search, Trash2 } from 'lucide-react'
-import { formatRupiahCents } from '../../shared/rupiah'
+import { formatRupiahCents, minimumSellingCents } from '../../shared/rupiah'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { PageBackButton } from '../../shared/ui/PageBackLink'
 import { DialogShell } from '../../shared/ui/DialogShell'
@@ -194,13 +194,19 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
   const [nsNotice, setNsNotice] = useState('')
   const [nsSourcing, setNsSourcing] = useState<'direct' | 'order'>('direct')
   const [nsCost, setNsCost] = useState('')
+  const [nsNote, setNsNote] = useState('')
   const [nsEta, setNsEta] = useState('')
-  const nsKey = useMemo(() => crypto.randomUUID(), [nsLabel, nsUnit, nsQty, nsPrice, nsSourcing, nsCost, nsEta]) // eslint-disable-line react-hooks/exhaustive-deps
+  const nsKey = useMemo(() => crypto.randomUUID(), [nsLabel, nsUnit, nsQty, nsPrice, nsSourcing, nsCost, nsEta, nsNote]) // eslint-disable-line react-hooks/exhaustive-deps
   const nsCommand = useCommand()
   const waitingNonStock = (job.non_stock_items ?? []).filter((item) => item.state === 'proposed')
   const quotedNonStock = nonStock.filter((item) => !excludedNonStock.includes(item.id) || item.state === 'purchased' || item.state === 'installed')
   const officialTariff = price.result.status === 'ready' ? price.result.data.tariff : null
   const owner = useCurrentStaff()?.role === 'owner'
+  // Modal dan harga jual yang memenuhi batas langsung berlaku tanpa ACC Owner (aturan yang sama ditegakkan server).
+  const nsMinimum = moneyPattern.test(nsCost) ? minimumSellingCents(nsCost) : null
+  const nsBelow = nsMinimum !== null && belowMinimum(nsPrice, nsCost)
+  const nsDirect = owner || (nsMinimum !== null && moneyPattern.test(nsPrice) && Number(nsPrice) > 0)
+  const nsNeedsNote = owner && (nsBelow || (moneyPattern.test(nsPrice) && Number(nsPrice) === 0))
   const [customOn, setCustomOn] = useState(false)
   const [customPrice, setCustomPrice] = useState('')
   const [customReason, setCustomReason] = useState('')
@@ -491,10 +497,12 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
           </div>
           <FormField label="Harga beli per satuan" hint="Modal dari penjual.">{(props) =>
             <RupiahInput {...props} value={nsCost} onValueChange={setNsCost} />}</FormField>
-          <FormField label={(owner ? 'Harga jual per satuan' : 'Usulan harga jual per satuan')}
-            required={owner}
-            hint={owner ? 'Anda Owner: barang langsung disetujui dengan harga ini.' : 'Owner yang menetapkan harga akhirnya.'}>{(props) =>
+          <FormField label="Harga jual per satuan" required={owner}
+            hint={nsMinimum !== null ? `Minimal ${formatRupiahCents(nsMinimum)} (modal × 1,2).`
+              : owner ? 'Anda Owner: barang langsung disetujui dengan harga ini.' : 'Tanpa harga beli dan harga jual, barang menunggu harga dari Owner.'}>{(props) =>
             <RupiahInput {...props} value={nsPrice} onValueChange={setNsPrice} />}</FormField>
+          {nsNeedsNote && <FormField label="Alasan" required hint="Wajib bila gratis atau di bawah batas.">{(props) =>
+            <Input {...props} value={nsNote} onChange={(event) => setNsNote(event.target.value)} maxLength={500} />}</FormField>}
           {moneyPattern.test(nsCost) && moneyPattern.test(nsPrice) && <p className="field-hint" role="status">
             Selisih per satuan {formatRupiahCents(estimateCents(nsPrice) - estimateCents(nsCost))}</p>}
           {(nsSourcing === 'order') && <FormField label="Perkiraan datang">{(props) =>
@@ -508,7 +516,9 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
               if (nsPrice && !moneyPattern.test(nsPrice)) { setNsError('Periksa usulan harga dalam Rupiah.'); return }
               if (nsCost && !moneyPattern.test(nsCost)) { setNsError('Periksa harga beli dalam Rupiah.'); return }
               if (owner && !nsPrice) { setNsError('Isi harga jual per satuan.'); return }
-              const data: Record<string, string | null> = { label: nsLabel.trim(), unit: nsUnit.trim(), qty, note: null }
+              if (nsBelow && !owner) { setNsError(`Harga jual minimal ${formatRupiahCents(nsMinimum)} (modal × 1,2).`); return }
+              if (nsNeedsNote && !nsNote.trim()) { setNsError('Isi alasan harga gratis atau di bawah batas.'); return }
+              const data: Record<string, string | null> = { label: nsLabel.trim(), unit: nsUnit.trim(), qty, note: nsNeedsNote ? nsNote.trim() : null }
               if (nsPrice) data.proposed_price = nsPrice
               data.sourcing = nsSourcing
                 if (nsCost) data.proposed_cost = nsCost
@@ -518,12 +528,12 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
                 await reload(signal)
               }, () => {
                 setNsOpen(false)
-                setNsLabel(''); setNsUnit('pcs'); setNsQty('1'); setNsPrice(''); setNsCost(''); setNsEta('')
-                setNsNotice(owner ? 'Barang non-stok ditambahkan dan masuk ke penawaran ini.'
+                setNsLabel(''); setNsUnit('pcs'); setNsQty('1'); setNsPrice(''); setNsCost(''); setNsEta(''); setNsNote('')
+                setNsNotice(nsDirect ? 'Barang non-stok ditambahkan dan masuk ke penawaran ini.'
                   : 'Barang non-stok diajukan ke Owner. Bisa masuk penawaran setelah harga jual di-ACC.')
               },
                 (failure) => setNsError(estimationError(failure)))
-            }}>{nsCommand.pending ? 'Menyimpan…' : owner ? 'Simpan Barang' : 'Usulkan ke Owner'}</Button>
+            }}>{nsCommand.pending ? 'Menyimpan…' : nsDirect ? 'Simpan Barang' : 'Usulkan ke Owner'}</Button>
             <Button variant="ghost" disabled={nsCommand.pending} onClick={() => setNsOpen(false)}>Batal</Button>
           </div>
         </div>}
@@ -759,6 +769,10 @@ export const nonStockActions = {
 } satisfies Record<NonStockAction, string>
 
 const moneyPattern = /^\d{1,16}(?:\.\d{1,2})?$/
+function belowMinimum(price: string, cost: string | null | undefined) {
+  const minimum = minimumSellingCents(cost)
+  return minimum !== null && moneyPattern.test(price) && estimateCents(price) < minimum
+}
 const purchaseDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', dateStyle: 'short' })
 
 export function NonStockForm({ api, pkbId, job, item, action, onClose, onSaved }: OperationProps & {
@@ -777,7 +791,8 @@ export function NonStockForm({ api, pkbId, job, item, action, onClose, onSaved }
   const title = nonStockActions[action]
   const today = purchaseDay.format(new Date())
   const reasonRequired = action === 'adjust_budget' || action === 'adjust_price' || action === 'adjust_cost' || action === 'cancel' || action === 'return' ||
-    ((action === 'authorize' || (owner && action === 'add')) && price !== '' && Number(action === 'add' ? proposed : price) === 0)
+    ((action === 'authorize' || (owner && action === 'add')) && price !== '' && Number(action === 'add' ? proposed : price) === 0) ||
+    (action === 'authorize' && belowMinimum(price, item?.proposed_cost))
   const margin = (sell: string, buy: string | null | undefined) => {
     if (!buy || !moneyPattern.test(sell) || !moneyPattern.test(buy)) return null
     return estimateCents(sell) - estimateCents(buy)
@@ -839,7 +854,7 @@ export function NonStockForm({ api, pkbId, job, item, action, onClose, onSaved }
         {[item?.sourcing === 'order' ? 'Pesan / inden' : 'Beli langsung', item?.proposed_cost != null ? `Harga beli ${estimateMoney(item.proposed_cost)} / ${item.unit}` : null,
           item?.eta ? `Perkiraan datang ${item.eta.split('-').reverse().join('/')}` : null].filter(Boolean).join(' · ')}</p>}
       <NonStockMoney label="Harga jual per satuan" value={price} change={setPrice} />
-      {authorizeMargin !== null && <p className="field-hint" role="status">Selisih per satuan {formatRupiahCents(authorizeMargin)}</p>}
+      {authorizeMargin !== null && <p className="field-hint" role="status">Selisih per satuan {formatRupiahCents(authorizeMargin)}{belowMinimum(price, item?.proposed_cost) && ' · di bawah modal × 1,2, isi alasan'}</p>}
     </>}
     {action === 'adjust_price' && <NonStockMoney label="Harga jual per satuan" value={price} change={setPrice} />}
     {action === 'adjust_cost' && <NonStockMoney label="Harga beli per satuan" value={cost} change={setCost} />}

@@ -391,6 +391,7 @@ export function estimationError(error: unknown) {
     case 'DJ086': return 'SKU tidak cocok untuk kendaraan ini. Ganti SKU pada penawaran.'
     case 'DJ087': return 'Periksa status, ACC pelanggan, pemasangan, atau retur barang non-stok.'
     case 'DJ088': return 'Spesifikasi fluida harus terverifikasi untuk konfigurasi kendaraan ini.'
+    case 'DJ096': return 'Harga jual minimal modal × 1,2. Di bawah itu hanya Owner, dengan alasan.'
     case '22023': return 'Periksa isian, waktu persetujuan, dan permintaan simpan sebelumnya.'
     default: return 'Penyimpanan belum terkonfirmasi. Ulangi dengan isian yang sama.'
   }
