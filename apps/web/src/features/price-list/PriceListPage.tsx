@@ -6,7 +6,7 @@ import { formatRupiah } from '../../shared/rupiah'
 import { EmptyState } from '../../shared/ui/feedback'
 import { DataToolbar, DetailHeader, Pagination, ResponsiveDataList } from '../../shared/ui/management'
 import type { DataColumn } from '../../shared/ui/management'
-import { ButtonLink, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
+import { ButtonLink, Card, FormField, Input } from '../../shared/ui/primitives'
 import { InventoryFields, InventoryRead } from '../inventory-master/InventoryUi'
 import { useRead } from '../pkb/useRead'
 import { priceListImportPath, usePriceList } from './priceListApi'
@@ -14,6 +14,7 @@ import { AddToMaster } from './PriceListPicker'
 import type { PriceListItem } from './priceListApi'
 
 const quantity = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 })
+const shortDate = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 type Selection = { id: string; mode: 'detail' | 'add' }
 
@@ -33,23 +34,26 @@ function PriceListTable({ items, onAdded }: { items: PriceListItem[]; onAdded: (
   const [selected, setSelected] = useState<Selection | null>(null)
   const item = items.find(({ id }) => id === selected?.id)
   const toggle = (id: string, mode: Selection['mode']) => setSelected((current) => current?.id === id && current.mode === mode ? null : { id, mode })
-  const part = (row: PriceListItem) => <button type="button" className="price-list-part" aria-label={`Detail ${row.partNumber}`}
-    aria-expanded={selected?.id === row.id && selected.mode === 'detail'} onClick={() => toggle(row.id, 'detail')}>{row.partNumber}</button>
+  const partProps = (row: PriceListItem) => ({ type: 'button' as const, onClick: () => toggle(row.id, 'detail'),
+    'aria-expanded': selected?.id === row.id && selected.mode === 'detail' })
   const stock = (row: PriceListItem) => row.master
     ? <Link className="price-list-action" to={`${sparepartMasterPath}/${row.master.id}`}>{row.master.sku} · Stok {quantity.format(row.master.stock)} {row.master.unit}</Link>
     : <button type="button" className="price-list-action" aria-label={`Masukkan ${row.partNumber} ke Master`}
-      aria-expanded={selected?.id === row.id && selected.mode === 'add'} onClick={() => toggle(row.id, 'add')}>Masukkan ke Master</button>
+      aria-expanded={selected?.id === row.id && selected.mode === 'add'} onClick={() => toggle(row.id, 'add')}>+ Master</button>
   const columns: DataColumn<PriceListItem>[] = [
-    { key: 'part', label: 'Part number', rowHeader: true, width: '18%', render: (row) => <>{part(row)}{row.replaced && <StatusBadge>Nomor sudah diganti</StatusBadge>}</> },
-    { key: 'name', label: 'Nama barang', width: '25%', render: (row) => row.name },
-    { key: 'brand', label: 'Merek', width: '10%', render: (row) => row.brand },
-    { key: 'fitment', label: 'Cocok untuk', width: '16%', render: (row) => <span className="line-clamp-2">{row.fitment ?? '—'}</span> },
-    { key: 'price', label: 'Harga acuan', width: '14%', render: (row) => <strong className="whitespace-nowrap">{formatRupiah(row.price)}</strong> },
-    { key: 'stock', label: 'Sparepart DJM', width: '17%', render: stock },
+    { key: 'part', label: 'Part number', rowHeader: true, width: '12.5%', render: (row) => <button {...partProps(row)} className="price-list-part" aria-label={`Detail ${row.partNumber}`}>{row.partNumber}</button> },
+    { key: 'name', label: 'Nama barang', width: '18%', render: (row) => <>{row.replaced && <span className="subheading">Sudah diganti · </span>}{row.name}</> },
+    { key: 'brand', label: 'Merek', width: '7%', render: (row) => row.brand },
+    { key: 'category', label: 'Kategori', width: '10%', render: (row) => row.category ?? '—' },
+    { key: 'references', label: 'No. referensi', width: '10%', render: (row) => row.references ?? '—' },
+    { key: 'fitment', label: 'Cocok untuk', width: '10%', render: (row) => row.fitment ?? '—' },
+    { key: 'price', label: 'Harga acuan', width: '9.5%', render: (row) => <strong>{formatRupiah(row.price)}</strong> },
+    { key: 'date', label: 'Harga berlaku', width: '8.5%', render: (row) => shortDate.format(new Date(`${row.priceDate}T00:00:00Z`)) },
+    { key: 'stock', label: 'Sparepart DJM', width: '14.5%', render: stock },
   ]
   const panel = item && selected && <div className="price-list-panel">
     {selected.mode === 'add' ? <AddToMaster item={item} onAdded={onAdded} onClose={() => setSelected(null)} /> : <>
-      <InventoryFields values={[['Kategori', item.category], ['Nomor referensi', item.references], ['Cocok untuk', item.fitment], ['Harga berlaku', formatPlainDate(item.priceDate)]]} />
+      <InventoryFields values={[['Nama barang', item.name], ['Kategori', item.category], ['Nomor referensi', item.references], ['Cocok untuk', item.fitment], ['Harga berlaku', formatPlainDate(item.priceDate)]]} />
       <History id={item.id} />
     </>}
   </div>
@@ -57,8 +61,12 @@ function PriceListTable({ items, onAdded }: { items: PriceListItem[]; onAdded: (
     <ResponsiveDataList label="Daftar harga pemasok" rows={items} columns={columns}
       expanded={selected && panel ? { id: selected.id, render: () => panel } : undefined}
       renderCard={(row) => <div className="price-list-row">
-        {part(row)}<strong className="whitespace-nowrap">{formatRupiah(row.price)}</strong>
-        <span>{row.name} · {row.brand}{row.replaced && ' · Nomor sudah diganti'}</span>{stock(row)}
+        <button {...partProps(row)} className="price-list-main">
+          <strong>{row.partNumber}</strong>
+          <span>{row.replaced && 'Sudah diganti · '}{row.name}</span>
+          <span className="subheading">{[row.brand, row.category, row.fitment].filter(Boolean).join(' · ')}</span>
+        </button>
+        <div><strong>{formatRupiah(row.price)}</strong>{stock(row)}</div>
       </div>} />
   </div>
 }
