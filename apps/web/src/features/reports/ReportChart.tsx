@@ -4,11 +4,11 @@ import { formatRupiahCents } from '../../shared/rupiah'
 import { niceMax, pointLabel } from './reportMath'
 import type { ReportPoint, ReportUnit } from './reportMath'
 
-const seriesText = { sales: 'Penjualan', margin: 'Margin', cash: 'Uang masuk' }
+const seriesText = { margin: 'Margin', sales: 'Penjualan', cash: 'Uang masuk' }
 type Series = keyof typeof seriesText
 
 export function ReportChart({ days, unit }: { days: ReportPoint[]; unit: ReportUnit }) {
-  const [series, setSeries] = useState<Series>('sales')
+  const [series, setSeries] = useState<Series>('margin')
   const [selected, setSelected] = useState<number | null>(null)
   const values = days.map((day) => day[series])
   const highest = values.reduce((max, value) => value > max ? value : max, 0n)
@@ -31,6 +31,8 @@ export function ReportChart({ days, unit }: { days: ReportPoint[]; unit: ReportU
   }
   const total = values.reduce((sum, value) => sum + value, 0n)
   const each = unit === 'day' ? 'hari' : 'bulan'
+  const columns: [title: string, key: 'sales' | 'cash' | 'laborMargin' | 'partsMargin' | 'margin'][] = series === 'margin'
+    ? [['Jasa', 'laborMargin'], ['Sparepart', 'partsMargin'], ['Total', 'margin']] : [['Penjualan', 'sales'], ['Uang masuk', 'cash']]
   // Paling banyak empat sampai lima tanggal agar tidak bertumpuk di layar 320 px.
   const every = Math.ceil(days.length / 4)
   const marks = [...new Set([top, top / 2n, 0n])]
@@ -58,11 +60,11 @@ export function ReportChart({ days, unit }: { days: ReportPoint[]; unit: ReportU
       <p className="chart-dates" aria-hidden="true">{days.map((day, index) => <span key={day.date}>{index % every === 0 && <b>{pointLabel(day.date, unit, true)}</b>}</span>)}</p>
     </div>
     <details className="chart-table">
-      <summary>Lihat tabel per {each}</summary>
+      <summary>Lihat tabel {series === 'margin' ? 'margin ' : ''}per {each}</summary>
       <table>
-        <thead><tr><th scope="col">{unit === 'day' ? 'Tanggal' : 'Bulan'}</th><th scope="col">Penjualan</th><th scope="col">Uang masuk</th></tr></thead>
+        <thead><tr><th scope="col">{unit === 'day' ? 'Tanggal' : 'Bulan'}</th>{columns.map(([title]) => <th key={title} scope="col">{title}</th>)}</tr></thead>
         <tbody>{days.map((day) => <tr key={day.date}><th scope="row">{pointLabel(day.date, unit, true)}</th>
-          <td>{formatRupiahCents(day.sales)}</td><td>{formatRupiahCents(day.cash)}</td></tr>)}</tbody>
+          {columns.map(([title, key]) => <td key={title}>{formatRupiahCents(day[key])}</td>)}</tr>)}</tbody>
       </table>
     </details>
   </div>

@@ -9,6 +9,7 @@
 - Laporan Bengkel (khusus Owner) menampilkan margin untuk hari ini, bulan, dan tahun: jasa, sparepart servis, dan penjualan langsung terpisah, beserta tabel per hari atau per bulan. PDF dan CSV memuat angka yang sama.
 - Servis dihitung pada tanggal kwitansi (selesai dan lunas), nota pada tanggal bayar. Margin = harga setelah semua diskon dikurangi modal saat barang keluar; diskon total dibagi menurut nilai.
 - Penjualan yang modalnya tidak tercatat ditampilkan terpisah dan tidak ikut margin. Pada 29 Desember 2026, itu berlaku untuk seluruh sparepart di tiga kwitansi produksi (Rp. 283.500), karena barangnya keluar sebelum migration 064.
+- Susunan halaman: margin sebagai angka utama dengan persen dan rinciannya, peringatan modal belum tercatat, grafik yang membuka margin lebih dulu, lalu penjualan, uang masuk, belanja, dan PKB. Merah hanya dipakai untuk margin dan grafik.
 - Belum ada: daftar margin per transaksi.
 
 ## Revisi hasil demo · Dokumen borongan jasa · 29 Desember 2026

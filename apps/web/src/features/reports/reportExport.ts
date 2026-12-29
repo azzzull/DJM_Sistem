@@ -20,11 +20,11 @@ export function reportTables({ unit, from, to, previousFrom, previousTo, current
   const before = marginTotal(previous.margin)
   return [
     { title: 'Ringkasan', head: ['Keterangan', rangeText(from, to), rangeText(previousFrom, previousTo)], rows: [
+      ['Margin', whole.sales - whole.cost, before.sales - before.cost],
+      ['Penjualan tanpa catatan modal', whole.unknown, before.unknown],
       ['Penjualan', current.sales, previous.sales],
       ['Penjualan servis', current.serviceSales, previous.serviceSales],
       ['Penjualan langsung', current.counterSales, previous.counterSales],
-      ['Margin', whole.sales - whole.cost, before.sales - before.cost],
-      ['Penjualan tanpa catatan modal', whole.unknown, before.unknown],
       ['Uang masuk', current.cash, previous.cash],
       ['Belanja sparepart', current.purchases, previous.purchases],
       ['Kwitansi servis', current.serviceDocuments, previous.serviceDocuments],

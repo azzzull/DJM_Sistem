@@ -892,28 +892,49 @@
   .report-downloads { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-inline-start: auto; }
   @media (max-width: 700px) { .report-downloads { inline-size: 100%; } .report-downloads > .button { flex: 1 1 8rem; } }
   .report-totals { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(14rem, 40%)), 1fr)); }
+  @media (min-width: 1280px) { .report-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .report-totals > div { display: grid; align-content: start; gap: 0.25rem; min-inline-size: 0; padding: 1rem 1.25rem; }
   .report-totals dt { font-weight: 600; font-size: 0.8125rem; color: var(--color-muted); }
-  .report-totals dd { margin: 0; font-size: 1.375rem; font-weight: 700; overflow-wrap: anywhere; }
-  .report-totals small { font-size: 0.75rem; color: var(--color-muted); }
-  .report-totals dd + small { display: flex; align-items: center; gap: 0.25rem; color: var(--color-ink); font-weight: 500; }
-  .report-totals small svg { flex: none; }
+  .report-totals dd { margin: 0; overflow-wrap: anywhere; }
+  .report-totals dt + dd { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .report-totals small { display: block; font-size: 0.75rem; color: var(--color-muted); }
+  .report-totals .report-change, .report-change { display: flex; align-items: center; gap: 0.25rem; font-size: 0.8125rem; color: var(--color-ink); font-weight: 500; }
+  .report-change svg { flex: none; }
   .report-card { display: grid; align-content: start; gap: 1rem; min-inline-size: 0; padding: 1.25rem; }
   @media (max-width: 700px) { .report-card { padding: 1rem; } }
-  .report-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 0; }
-  .report-figures dt { color: var(--color-muted); font-size: 0.8125rem; }
-  .report-figures dd { margin: 0.125rem 0 0; font-size: 1.625rem; font-weight: 700; line-height: 1.25; }
-  .report-figures small { color: var(--color-muted); font-size: 0.75rem; }
+  .report-hero { gap: 1.5rem 2.5rem; }
+  @media (min-width: 900px) { .report-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .report-hero-main { display: grid; align-content: start; min-inline-size: 0; }
+  .report-hero h2, .report-hero h3 { margin: 0; font-size: 0.875rem; font-weight: 600; color: var(--color-muted); }
+  .report-hero-figure { margin: 0.25rem 0 0; font-size: clamp(2rem, 1.25rem + 3vw, 3rem); font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .report-hero-rate { margin: 0.25rem 0 0; font-size: 0.9375rem; font-weight: 600; }
+  .report-hero-main > .report-track { block-size: 0.75rem; margin-block-start: 1rem; }
+  .report-hero-main > .report-track > .report-bar { block-size: 100%; }
+  .report-sum { display: grid; gap: 0.25rem; margin: 0.75rem 0; font-size: 0.875rem; }
+  .report-sum > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; }
+  .report-sum dt { color: var(--color-muted); }
+  .report-sum dd { margin: 0; margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+  .report-hero-parts { display: grid; align-content: start; min-inline-size: 0; }
   .report-margin { display: grid; margin: 0; }
-  .report-margin > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.125rem 0.75rem; padding-block: 0.625rem; border-block-end: 1px solid var(--color-line); }
-  .report-margin > div:last-child { border: 0; padding-block-end: 0; font-weight: 700; }
-  .report-margin dt { font-size: 0.875rem; }
-  .report-margin dd { margin: 0; margin-inline-start: auto; font-weight: 700; text-align: end; }
-  .report-margin small { display: block; font-size: 0.75rem; font-weight: 400; color: var(--color-muted); }
+  .report-margin > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.125rem 0.75rem; padding-block: 0.75rem; }
+  .report-margin > div + div { border-block-start: 1px solid var(--color-line); }
+  .report-margin dt { font-size: 0.9375rem; font-weight: 600; }
+  .report-margin dd { margin: 0; font-weight: 700; text-align: end; font-variant-numeric: tabular-nums; }
+  .report-margin .report-margin-note { font-size: 0.75rem; font-weight: 400; color: var(--color-muted); }
+  .report-margin .report-margin-note:nth-child(3) { text-align: start; }
+  .report-margin .report-margin-bar { grid-column: 1 / -1; }
+  .report-track[data-cost] { background: var(--color-control); }
+  /* Merah hanya untuk margin; daftar pendukung memakai abu. */
+  .report-bars .report-bar { background: var(--color-muted); }
+  .report-key { display: flex; align-items: center; gap: 0.375rem; margin: 0.25rem 0 0; font-size: 0.75rem; color: var(--color-muted); }
+  .report-key i { inline-size: 0.625rem; block-size: 0.625rem; border-radius: 0.125rem; background: var(--color-action); }
+  .report-key i:last-of-type { margin-inline-start: 0.625rem; background: var(--color-control); }
+  .report-missing { grid-column: 1 / -1; margin: 0; padding: 0.75rem 1rem; border-radius: var(--radius-control); font-size: 0.8125rem; line-height: 1.5; background: var(--color-warning-surface); color: var(--color-warning-ink); }
+  .report-missing strong { display: block; font-size: 0.875rem; }
+  .report-missing a { font-weight: 600; text-decoration: underline; }
   .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
   .report-bars { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
   .report-bar-text { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.125rem 0.75rem; min-inline-size: 0; font-size: 0.875rem; }
-  .report-bar-text small { color: var(--color-muted); }
   /* Lintasan abu menunjukkan keseluruhan; batang menunjukkan bagiannya. */
   .report-track { display: block; margin-block-start: 0.375rem; border-radius: 0.25rem; background: var(--color-subtle); }
   .report-bar { display: block; block-size: 0.375rem; min-inline-size: 2px; border-radius: 0.25rem; background: var(--color-action); }
