@@ -2,6 +2,13 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 075 · Batas diskon Admin
+
+- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- Bergantung pada 074. Satu fungsi trigger pada `counter_sales`, `pkb_final_bills`, dan `pkb_quote_reviews`; menolak dengan `DJ098`. Tidak mengubah tabel atau data.
+- **Uji lokal PostgreSQL 16 PASS.** `tests/99_admin_discount_cost_floor_local.sql`: 8 OK dan 7 penolakan yang diharapkan.
+- **File.** `migrations/20261229007500_075_admin_discount_cost_floor.review.sql`, SHA-256 `22b5fe837ef58eb1105f3036df764051b202182559854a7917aeaf7ca8619bb1`.
+
 ## Migration 074 · Selesaikan tagihan tanpa ACC Owner
 
 - **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 18.05 WIB (11:05:56Z).** Disetujui pengguna: "Iya Bolehhh" atas permintaan memasang 074, merge, dan rilis. Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–074 belum dicatat.

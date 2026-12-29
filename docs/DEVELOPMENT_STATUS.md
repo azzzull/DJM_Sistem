@@ -2,6 +2,14 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Batas diskon Admin · 29 Desember 2026
+
+- **Status: kandidat migration 075 dan frontend di branch; belum diterapkan dan belum dirilis.**
+- **Aturan.** Saat Admin yang menyetujui, diskon tidak boleh membuat harga di bawah modal. Tiap barang dibatasi modalnya; diskon total dibatasi seluruh selisih jual dan modal, dan jasa dihitung tanpa modal. Berlaku di penawaran, tagihan aktual (jumlah terpakai), dan nota langsung.
+- **Modal** diambil dari Master Sparepart saat disetujui, atau modal barang non-stok. Barang tanpa modal tidak bisa didiskon Admin; persetujuan tanpa diskon tetap jalan.
+- **Owner** tidak dibatasi. Bila Owner sudah memberi diskon di bawah modal pada penawaran, tagihan aktualnya juga harus disetujui Owner.
+- **Pengujian.** Lint, typecheck, 27 tahap uji SQL, dan suite Playwright penuh (220 lulus, 1 dilewati) lulus secara lokal.
+
 ## Revisi hasil demo · Selesaikan tagihan tanpa ACC Owner · 29 Desember 2026
 
 - **Status: migration 074 diterapkan ke produksi 29 Desember 2026 18.05 WIB dengan tombol mati; frontend aktif 18.19 WIB (Worker `7f5b65f1-620a-485c-941e-3a179bae698a`).**

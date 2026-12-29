@@ -28,7 +28,7 @@
 - **Revisi hasil demo (diputuskan pengguna 29 Des 2026).** Rincian dan urutan kerja: [RENCANA-REVISI](../../plans/RENCANA-REVISI.md).
   - Harga di Excel pemasok hanya harga acuan. Harga modal dan harga jual ditetapkan Owner; import tidak mengubah keduanya dan tidak mengubah stok.
   - Barang non-stock dengan harga jual minimal modal × 1,2 berlaku tanpa ACC Owner. Owner boleh di bawah batas dengan alasan. Ini mengubah aturan ACC non-stock dari 21 Des 2026 dan baru berlaku setelah migration 068 dirilis. Bila modal aktual saat dibeli lebih tinggi sampai melewati batas, pembelian tetap dicatat dan Owner diberi tahu.
-  - Saat mode tanpa ACC menyala, Admin boleh memberi diskon di penawaran, tagihan, dan nota langsung. Aturannya fleksibel karena Admin biasanya bertanya dulu ke Owner. **Masih terbuka:** apakah diskon sampai di bawah modal cukup dengan catatan konfirmasi Owner.
+  - Saat mode tanpa ACC menyala, Admin boleh memberi diskon di penawaran, tagihan, dan nota langsung. Aturannya fleksibel karena Admin biasanya bertanya dulu ke Owner. Batasnya harga modal; di bawah itu harus Owner (migration 075).
   - DP dikonfirmasi ke Owner, boleh lisan. Admin mencatat bahwa konfirmasi sudah dilakukan, misalnya lewat telepon. **Masih terbuka:** apakah catatan itu wajib.
   - Admin boleh mengisi stok fisik dari PKB. Pencatatnya tersimpan dan Owner mendapat daftar untuk ditinjau.
   - PKB tidak dikunci ke Master Data: sparepart dan jasa boleh diketik manual, dan master menjadi alat bantu. Barang manual wajib punya modal dan harga jual. Barang yang ada di rak tetap dipilih dari master supaya stoknya terpotong.
@@ -37,7 +37,7 @@
   - Admin boleh menetapkan harga jasa manual hanya untuk PKB itu. Harga jasa yang sudah di Master tetap hanya diubah Owner.
   - Tambahan jasa dan sparepart saat PKB berjalan cukup konfirmasi lisan pelanggan, dengan catatan item, jam, admin, dan nama penyetuju. Ini mengganti butir (4) keputusan 20 Des 2026 (tambahan menunggu ACC Owner) untuk pekerjaan baru di PKB yang sudah punya pekerjaan disetujui. Owner diberi tahu dan tetap meng-ACC tagihan aktual. Migration 072.
   - Pemasok daftar harga HMID adalah Hyundai Motor Indonesia. Migration 073.
-  - Mode tanpa ACC Owner memakai migration 074: nilai awal mati, berlaku untuk penawaran, tagihan aktual, dan nota langsung. Selama dua butir di atas belum dijawab, diskon di bawah modal tidak diblokir dan catatan konfirmasi telepon tidak wajib; Owner diberi tahu setiap keputusan Admin.
+  - Mode tanpa ACC Owner memakai migration 074: nilai awal mati, berlaku untuk penawaran, tagihan aktual, dan nota langsung. Diskon yang disetujui Admin tidak boleh membuat harga di bawah modal (diputuskan pengguna: "Diskon admin gaboleh lebih kurang dari harga modal"; migration 075). Catatan konfirmasi telepon tidak wajib; Owner diberi tahu setiap keputusan Admin.
   - Pertanyaan lain di rencana memakai usulan yang tertulis di sana.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.

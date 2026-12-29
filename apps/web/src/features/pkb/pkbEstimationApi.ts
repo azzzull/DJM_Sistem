@@ -403,6 +403,7 @@ export function estimationError(error: unknown) {
     case 'DJ088': return 'Spesifikasi fluida harus terverifikasi untuk konfigurasi kendaraan ini.'
     case 'DJ096': return 'Harga jual minimal modal × 1,2. Di bawah itu hanya Owner, dengan alasan.'
     case 'DJ097': return 'Tambahan lisan hanya untuk pekerjaan baru di PKB yang sudah punya pekerjaan disetujui. Muat ulang PKB.'
+    case 'DJ098': return 'Diskon membuat harga di bawah modal, atau modal barang belum diisi. Kurangi diskon, atau minta Owner yang menyetujui.'
     case '22023': return 'Periksa isian, waktu persetujuan, dan permintaan simpan sebelumnya.'
     default: return 'Penyimpanan belum terkonfirmasi. Ulangi dengan isian yang sama.'
   }
