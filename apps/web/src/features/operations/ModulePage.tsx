@@ -29,6 +29,7 @@ export default function ServicePage() {
     <>
       <PageHeader title="Pekerjaan Servis" description="Pantau progres kendaraan, estimasi, dan Perintah Kerja Bengkel." action={
         <div className="flex flex-wrap gap-2">
+          <ButtonLink to="/servis/menginap" variant="light">Menginap</ButtonLink>
           <ButtonLink to="/servis/riwayat" variant="light">Riwayat Servis</ButtonLink>
           <ButtonLink to={pkbPath}><Plus size={16} aria-hidden="true" /> Buat PKB</ButtonLink>
         </div>

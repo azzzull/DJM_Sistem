@@ -4,10 +4,10 @@ import { loadOvernightLetterLogo } from '../pkb/overnightLetter'
 import { catalogRpc } from '../vehicle-catalog/catalogApi'
 
 export function parseWorkshopSettings(value: unknown) {
-  const row = value as { skip_owner_approval?: unknown; phone?: unknown; payment_info?: unknown } | null
+  const row = value as { skip_owner_approval?: unknown; phone?: unknown; payment_info?: unknown; closing_time?: unknown } | null
   if (typeof row?.skip_owner_approval !== 'boolean') throw new Error('Respons pengaturan tidak valid.')
   const text = (item: unknown) => typeof item === 'string' ? item : ''
-  return { skipOwnerApproval: row.skip_owner_approval, phone: text(row.phone), paymentInfo: text(row.payment_info) }
+  return { skipOwnerApproval: row.skip_owner_approval, phone: text(row.phone), paymentInfo: text(row.payment_info), closingTime: text(row.closing_time) }
 }
 
 export function useWorkshopRpc() {

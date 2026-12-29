@@ -2,6 +2,16 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Kendaraan menginap · 29 Desember 2026
+
+**Status: kandidat di branch, belum dirilis. Migration 081 belum diterapkan dan harus dipasang sebelum frontend.**
+
+- Halaman `/servis/menginap`, dibuka dari tombol Menginap di Servis. Isinya PKB aktif yang kendaraannya sudah ada di bengkel sebelum jam tutup terakhir dan belum dicatat dibawa pulang.
+- Status: Belum dikerjakan, Dalam pengerjaan, Siap diambil. Yang paling lama menginap tampil di atas, beserta jumlah malamnya. Kendaraan yang sempat dibawa pulang dihitung sejak diantar kembali.
+- Dihitung server setiap halaman dibuka, tanpa tugas terjadwal. Dibatasi 200 kendaraan terlama.
+- Jam tutup awal 17.00, sama setiap hari, diubah Owner di Pengaturan (12.00 sampai 23.30 per 30 menit).
+- Kendaraan dari PKB yang dibatalkan tidak masuk daftar walaupun mobilnya masih di bengkel.
+
 ## Revisi hasil demo · Pindah tangan dan riwayat servis · 29 Desember 2026
 
 **Status: aktif di produksi sejak 29 Desember 2026 22.51 WIB.** Migration 080 diterapkan 15:36Z, [PR 25](https://github.com/azzzull/DJM_Sistem/pull/25), Worker `4d8dc920-68bb-4d6b-86cf-025e8a4de1e1`. Uji lokal: 32 tahap SQL, 61 unit, Playwright 226 lulus dan 1 dilewati; CI `sql` dan `web` lulus.
@@ -9,7 +19,6 @@
 - Pindah tangan dari Detail Kendaraan, atau dari Tambah Kendaraan di PKB saat plat/rangka ternyata milik pelanggan lain. Setelah dipindahkan dari PKB, kendaraan langsung terpilih.
 - Pemilik lama ditutup dengan tanggal. PKB, kwitansi, dan pembayaran lama tetap atas nama pelanggan asal; pengingat oli berikutnya ke pemilik baru.
 - Riwayat servis di Detail Kendaraan memuat tanggal, KM, keluhan, pekerjaan, dan sparepart dari semua pemilik, tanpa nama, telepon, dan biaya. Dibatasi 50 kunjungan terakhir.
-- Berikutnya di Tahap 6: halaman kendaraan menginap dan jam tutup.
 
 ## Revisi hasil demo · Dokumen dan cetak · 29 Desember 2026
 

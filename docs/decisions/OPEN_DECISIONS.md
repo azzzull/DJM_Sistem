@@ -42,6 +42,7 @@
   - Laporan margin dikerjakan sebelum cetak, dan margin menjadi informasi utama Laporan Bengkel (keputusan pengguna 29 Desember 2026; migration 078). Penjualan tanpa catatan modal ditampilkan terpisah, tidak dihitung bermodal Rp. 0.
   - Cetak dokumen mendukung printer A4 dan struk/dot matrix. Satu lembar hitam-putih mengikuti lebar kertas printer; rangkap 3 dihasilkan kertas karbon atau jumlah salinan di printer.
   - Pindah tangan (migration 080, diterapkan) memakai usulan rencana: Owner dan Admin boleh, wajib mencocokkan identitas dan mengisi alasan, ditolak selama ada PKB atau titipan aktif, dan nomor rangka kosong boleh dengan peringatan. Riwayat servis menyembunyikan nama, telepon, dan biaya pemilik lama. Aturan Admin boleh memindahkan tanpa ACC Owner disampaikan ke pengguna sebelum rilis, dan pengguna menyetujui rilisnya.
+  - Kendaraan menginap (kandidat migration 081): pengguna menyetujui satu jam tutup untuk setiap hari, awal 17.00 dan dapat diubah Owner. Mobil yang selesai tetapi belum diambil ikut tampil sebagai Siap diambil.
   - Pertanyaan lain di rencana memakai usulan yang tertulis di sana.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.

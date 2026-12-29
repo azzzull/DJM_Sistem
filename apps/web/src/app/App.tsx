@@ -22,6 +22,7 @@ const ModulePage = lazy(() => import('../features/operations/ModulePage'))
 const ApprovalsPage = lazy(() => import('../features/approvals/ApprovalsPage').then((module) => ({ default: module.ApprovalsPage })))
 const PkbPage = lazy(() => import('../features/pkb/PkbPage'))
 const PkbHistoryPage = lazy(() => import('../features/pkb/PkbHistoryPage'))
+const OvernightVehiclesPage = lazy(() => import('../features/pkb/OvernightVehiclesPage'))
 const PkbDetailPage = lazy(() => import('../features/pkb/PkbDetailPage'))
 const MasterDataPage = lazy(() => import('../features/master-data/MasterDataPage').then(({ MasterDataPage }) => ({ default: MasterDataPage })))
 const StockPage = lazy(() => import('../features/inventory-stock/StockPage'))
@@ -68,6 +69,7 @@ function OperationalRoutes() {
   const serviceId = path.startsWith('/servis/') ? path.slice('/servis/'.length).toLowerCase() : ''
   const readingPkb = pkbIdPattern.test(serviceId)
   const history = path === '/servis/riwayat'
+  const overnight = path === '/servis/menginap'
   const stockPath = sections.stock.path
   const stockId = path.startsWith(`${stockPath}/`) ? path.slice(stockPath.length + 1).toLowerCase() : ''
   const stock = (path === stockPath || pkbIdPattern.test(stockId))
@@ -80,12 +82,13 @@ function OperationalRoutes() {
   const procurement = (path === procurementPath || requestCreate || (requestDetail && (!stage || mode)))
   const belanja = (path === materialPurchasePath || path.startsWith(materialPurchasePath + '/'))
   const oil = path === oilReminderPath
-  const section = creatingPkb || readingPkb || history ? 'service' : stock ? 'stock' : masterData || procurement || settings || belanja || oil ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
+  const section = creatingPkb || readingPkb || history || overnight ? 'service' : stock ? 'stock' : masterData || procurement || settings || belanja || oil ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
   if (!staff) return <AuthStatus />
 
   const ownerOnly = section === 'approvals' || section === 'reports' || path === priceListImportPath || path.startsWith(`${priceListImportPath}/`)
   const activeSection = ownerOnly && staff.role !== 'owner' ? undefined : section
   const page = history ? <PkbHistoryPage />
+    : overnight ? <OvernightVehiclesPage />
     : creatingPkb ? <PkbPage />
     : readingPkb ? <PkbDetailPage id={serviceId} />
     : settings ? <SettingsPage role={staff.role} name={staff.full_name} />
