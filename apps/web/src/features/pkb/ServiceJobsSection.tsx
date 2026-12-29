@@ -29,9 +29,10 @@ import { WorkshopPlanForm } from './WorkshopPlanForm'
 import { inspectionSheet } from './inspectionSheet'
 import { planQuantity, useWorkshopPlanApi } from './workshopPlanApi'
 import type { WorkshopPlan } from './workshopPlanApi'
-import { loadOvernightLetterLogo } from './overnightLetter'
+import { PrintButton } from '../cashier/PrintButton'
+import { quoteDocument } from '../cashier/cashierDocument'
+import { useLetterhead } from '../settings/workshopSettings'
 import { quoteSheet } from './quoteSheet'
-import type { EstimateJob, QuoteReview } from './pkbEstimationApi'
 import { useCommand } from './useCommand'
 import { useRead } from './useRead'
 import { CancelPkbDialog } from './CancelPkbDialog'
@@ -231,6 +232,7 @@ function SavedWorkshopRecord({ entry, renderItem, openPhoto }: {
 function InspectionPdfButton({ pkb, plans, records, api }: {
   pkb: PkbDetail; plans: readonly WorkshopPlan[]; records: readonly WorkshopRecord[]; api: WorkshopRecordApi
 }) {
+  const letterhead = useLetterhead()
   const { pending, execute } = useCommand()
   const [error, setError] = useState('')
   return <div className="grid min-w-0 justify-items-start gap-1">
@@ -238,9 +240,9 @@ function InspectionPdfButton({ pkb, plans, records, api }: {
       setError('')
       void execute(async (signal) => {
         const sheet = inspectionSheet(pkb, plans, records)
-        const [logo, pdf, photos] = await Promise.all([loadOvernightLetterLogo(signal), import('./inspectionPdf'),
+        const [head, pdf, photos] = await Promise.all([letterhead(signal), import('./inspectionPdf'),
           Promise.all(sheet.photoIds.map((photoId) => api.photo(pkb.id, photoId, signal)))])
-        pdf.downloadInspectionPdf(sheet, logo, photos, new Date())
+        pdf.downloadInspectionPdf(sheet, head, photos, new Date())
         return 'ok'
       }, () => undefined, () => setError('PDF hasil pemeriksaan gagal dibuat. Coba lagi.'))
     }}>{pending ? 'Menyiapkan PDF…' : 'PDF Hasil Pemeriksaan'}</Button>
@@ -261,22 +263,6 @@ function PlanSummary({ plan }: { plan: WorkshopPlan }) {
 }
 
 type NextStep = { label: string; hint: string; onClick: () => void; disabled?: boolean; jobId?: string }
-
-function QuotePdfButton({ pkb, jobs, reviews }: { pkb: PkbDetail; jobs: readonly EstimateJob[]; reviews: readonly QuoteReview[] }) {
-  const { pending, execute } = useCommand()
-  const [error, setError] = useState('')
-  return <div className="grid min-w-0 justify-items-start gap-1">
-    <Button variant="light" disabled={pending} onClick={() => {
-      setError('')
-      void execute(async (signal) => {
-        const [logo, pdf] = await Promise.all([loadOvernightLetterLogo(signal), import('./quotePdf')])
-        pdf.downloadQuotePdf(quoteSheet(pkb, jobs, reviews), logo, new Date())
-        return 'ok'
-      }, () => undefined, () => setError('PDF penawaran gagal dibuat. Coba lagi.'))
-    }}>{pending ? 'Menyiapkan PDF…' : 'Unduh PDF Penawaran'}</Button>
-    {error && <p role="alert" className="field-error">{error}</p>}
-  </div>
-}
 
 function PkbProgress({ phase }: { phase: PkbPhase }) {
   const current = pkbPhases.findIndex((item) => item.phase === phase)
@@ -513,7 +499,7 @@ export function ServiceJobsSection({ pkb, api, cancelPkb, vehicleInfo, customerS
   // PDF hanya untuk penawaran yang boleh dikirim ke pelanggan: sudah di-ACC Owner dan masih punya item yang tidak ditolak.
   const quoteReady = flow.reviewResult.status !== 'loading' && !flow.awaitingOwner && quotedJobs.some(({ quotes }) =>
     quotes[0]!.lines.some(({ decision }) => decision?.outcome !== 'rejected'))
-  const pdfButton = quoteReady ? <QuotePdfButton pkb={pkb} jobs={quotedJobs} reviews={flow.review?.reviews ?? []} /> : undefined
+  const pdfButton = quoteReady ? <PrintButton name="Penawaran" build={() => quoteDocument(quoteSheet(pkb, quotedJobs, flow.review?.reviews ?? []), new Date())} /> : undefined
   // Saat pengerjaan, penawaran yang sudah diputuskan dilipat; penawaran tambahan yang masih terbuka tetap tampil.
   const billOn = Boolean(flow.api) && phase === 'done'
   const quoteCollapsed = ((phase === 'work' || phase === 'approved') && !openQuote) || billOn

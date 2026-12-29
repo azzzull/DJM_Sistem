@@ -1,21 +1,15 @@
 import { ShieldCheck, ShieldOff } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
-import { useAccessToken } from '../auth/AuthProvider'
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
-import { catalogRpc } from '../vehicle-catalog/catalogApi'
+import { parseWorkshopSettings, useWorkshopRpc } from './workshopSettings'
 
-function parse(value: unknown) {
-  const on = (value as { skip_owner_approval?: unknown } | null)?.skip_owner_approval
-  if (typeof on !== 'boolean') throw new Error('Respons pengaturan tidak valid.')
-  return on
-}
+const parse = (value: unknown) => parseWorkshopSettings(value).skipOwnerApproval
 
 /** Khusus Owner (074). Server yang menegakkan; tombol ini hanya mengubah setelannya. */
 export function OwnerApprovalToggle() {
-  const token = useAccessToken()
-  const rpc = useMemo(() => token ? catalogRpc(token) : null, [token])
+  const rpc = useWorkshopRpc()
   const [revision, setRevision] = useState(0)
   const [error, setError] = useState('')
   const command = useCommand()

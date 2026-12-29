@@ -118,7 +118,7 @@ function publicApi(token: AccessToken) {
         (typeof odometerKm !== 'number' || !Number.isSafeInteger(odometerKm) || odometerKm < 0))) {
         throw new Error('Detail PKB tidak valid.')
       }
-      return { ...base, odometerKm, complaint: text(row.complaint), note: nullableText(row.note),
+      return { ...base, odometerKm, customerPhone: row.customer_phone === undefined ? null : nullableText(row.customer_phone), complaint: text(row.complaint), note: nullableText(row.note),
         customerId: row.customer_id === undefined ? null : uuid(row.customer_id),
         entrustedItems: strings(row.entrusted_items), creator: nullableText(row.created_by_name) }
     },

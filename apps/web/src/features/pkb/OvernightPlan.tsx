@@ -5,7 +5,8 @@ import { Button } from '../../shared/ui/primitives'
 import type { ContextualApi } from './contextualApi'
 import { OvernightCustodyForm } from './OvernightCustodyForm'
 import type { SaveOvernightCustody } from './OvernightCustodyForm'
-import { loadOvernightLetterLogo, overnightLetter, printOvernightLetter } from './overnightLetter'
+import { useLetterhead } from '../settings/workshopSettings'
+import { overnightLetter, printOvernightLetter } from './overnightLetter'
 import type { PkbDetail } from './pkbApi'
 import { overnightOptions } from './serviceJobsApi'
 import type { OvernightApi, OvernightStatus } from './serviceJobsApi'
@@ -36,6 +37,7 @@ function OvernightChoices({ value, choose, disabled, hint }: {
 function OvernightLetterActions({ api, pkb, getCustomer, refresh }: {
   api: OvernightApi; pkb: PkbDetail; getCustomer: NonNullable<ContextualApi['getCustomer']>; refresh: () => void
 }) {
+  const letterhead = useLetterhead()
   const { pending, execute } = useCommand()
   const [error, setError] = useState('')
 
@@ -56,16 +58,16 @@ function OvernightLetterActions({ api, pkb, getCustomer, refresh }: {
       const cancelPrint = () => { popup?.close() }
       signal.addEventListener('abort', cancelPrint, { once: true })
       try {
-        const [customer, logo, pdf] = await Promise.all([
-          getCustomer(customerId, signal), loadOvernightLetterLogo(signal),
+        const [customer, head, pdf] = await Promise.all([
+          getCustomer(customerId, signal), letterhead(signal),
           action === 'download' ? import('./overnightLetterPdf') : null,
         ])
         const plan = await api.read(pkb.id, signal)
         if (!plan.letter) return null
         const letter = overnightLetter(pkb, customer, plan.letter)
         signal.throwIfAborted()
-        if (popup) await printOvernightLetter(popup, letter, logo)
-        return { letter, logo, pdf }
+        if (popup) await printOvernightLetter(popup, letter, head)
+        return { letter, head, pdf }
       } finally {
         signal.removeEventListener('abort', cancelPrint)
       }
@@ -75,7 +77,7 @@ function OvernightLetterActions({ api, pkb, getCustomer, refresh }: {
         refresh()
         return
       }
-      result.pdf?.downloadOvernightLetter(result.letter, result.logo)
+      result.pdf?.downloadOvernightLetter(result.letter, result.head)
     }, () => {
       popup?.close()
       setError('Surat inap gagal disiapkan. Periksa sesi dan coba lagi.')

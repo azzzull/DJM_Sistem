@@ -1,6 +1,8 @@
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
+import { kilometerText } from './inspectionSheet'
 import { custodyItemKeys, custodyItems } from './overnightCustody'
 import type { PkbDetail } from './pkbApi'
+import type { Letterhead } from '../settings/workshopSettings'
 import { customerPrimaryContact } from './selection'
 import type { Customer } from './selection'
 import type { OvernightApi } from './serviceJobsApi'
@@ -8,7 +10,6 @@ import type { OvernightApi } from './serviceJobsApi'
 export const letterTitle = 'SURAT TANDA TERIMA PENITIPAN KENDARAAN'
 export const letterWorkshop = 'Diant Jaya Motor'
 export const letterAddress = 'BSD Autopart Blok G No. 19, Lengkong Gudang Timur, Kec. Serpong, Kota Tangerang Selatan, Banten 15310'
-export const letterContact = 'Tel./WhatsApp 08xx-xxxx-xxxx (sementara)'
 export const letterStatement = 'Kendaraan tersebut diterima oleh Diant Jaya Motor untuk pemeriksaan atau servis. Daftar barang dan catatan kondisi di atas menjadi rujukan bersama selama penitipan hingga kendaraan diserahkan kembali.'
 export const letterSignatures = ['Tanda tangan pelanggan / pemilik', 'Tanda tangan petugas bengkel']
 
@@ -30,7 +31,7 @@ export function overnightLetter(pkb: PkbDetail, customer: Customer, custody: Let
   ]
   if (custody.vin) vehicle.push(['Nomor rangka / VIN', custody.vin])
   if (custody.engineNumber) vehicle.push(['Nomor mesin', custody.engineNumber])
-  if (pkb.odometerKm !== null) vehicle.push(['Odometer masuk', `${pkb.odometerKm.toLocaleString('id-ID')} km`])
+  vehicle.push(['Odometer masuk', kilometerText(pkb.odometerKm)])
   const custodyRows: LetterRow[] = [
     ['Waktu kendaraan ditinggal', formatWorkshopTimestamp(custody.actualAt)],
     ['Petugas penerima tercatat', custody.staff],
@@ -66,7 +67,7 @@ export function overnightLetter(pkb: PkbDetail, customer: Customer, custody: Let
 
 export type OvernightLetter = ReturnType<typeof overnightLetter>
 
-export async function printOvernightLetter(target: Window, letter: OvernightLetter, logo: ArrayBuffer) {
+export async function printOvernightLetter(target: Window, letter: OvernightLetter, { logo, contact: phone }: Pick<Letterhead, 'logo' | 'contact'>) {
   if (target.closed) throw new Error('Jendela cetak sudah ditutup.')
   const doc = target.document
   doc.title = `Surat Inap ${letter.number}`
@@ -127,7 +128,7 @@ export async function printOvernightLetter(target: Window, letter: OvernightLett
   const contact = doc.createElement('div')
   appendText(contact, 'strong', letterWorkshop)
   appendText(contact, 'p', letterAddress)
-  appendText(contact, 'p', letterContact)
+  if (phone) appendText(contact, 'p', phone)
   header.append(image, contact)
   main.append(header)
   appendText(main, 'h1', letterTitle)

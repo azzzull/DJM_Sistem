@@ -17,8 +17,7 @@ test('total keseluruhan menjumlahkan baris penawaran terbaru tanpa penawaran yan
     job('Ganti rem', 'sent', [line('Kampas', '2.000', '125000.00', '250000.00')]),
     job('Lama', 'superseded', [line('X', '1', '999', '999')]),
   ] as never, [])
-  assert.equal(sheet.sections.length, 2)
-  assert.equal(sheet.sections[0]!.subtotal, 45000050n)
+  assert.deepEqual(sheet.sections.map(({ title, lines, total }) => [title, lines.length, total]), [['Sparepart', 3, 70000050n]])
   assert.equal(sheet.total, 70000050n)
 })
 
@@ -44,7 +43,7 @@ test('PDF membuang item yang ditolak dan memotong diskon ACC Owner', () => {
   const full = quoteSheet(pkb, jobs(null), [review({})])
   assert.deepEqual([full.subtotal, full.discount, full.total], [61000000n, { item: 1000000n, order: 6000000n }, 54000000n])
   const partial = quoteSheet(pkb, jobs('rejected'), [review({})])
-  assert.deepEqual(partial.sections.map(({ title }) => title), ['Oli'])
+  assert.deepEqual(partial.sections.map(({ lines }) => lines.map(({ label }) => label)), [['Oli mesin', 'Filter']])
   assert.equal(partial.total, 31500000n)
   assert.equal(quoteSheet(pkb, jobs('rejected'), [review({ discount_type: 'amount', discount_value: '999999.00' })]).total, 0n)
   // Pengajuan yang belum di-ACC atau versi penawaran lain tidak memotong apa pun.
@@ -66,10 +65,10 @@ test('borongan: nama jasa tanpa harga, satu harga keseluruhan jasa, total sama d
   const review = { status: 'approved', labor_flat: true, estimate_ids: ['Mesin', 'Kaki'], discount_type: 'percent', discount_value: '10.00',
     line_discounts: [{ line_id: 'Bongkar', amount: '60000.00' }, { line_id: 'Pasang', amount: '40000.00' }, { line_id: 'Oli', amount: '5000.00' }] } as never
   const sheet = quoteSheet(pkb, jobs, [review])
-  assert.deepEqual(sheet.sections.map(({ lines, subtotal }) => [lines.map(({ label, priced }) => [label, priced]), subtotal]),
-    [[[['Bongkar', false], ['Oli', true]], 10000000n], [[['Pasang', false]], 0n]])
+  assert.deepEqual(sheet.sections.map(({ title, lines, total }) => [title, lines.map(({ label, priced }) => [label, priced]), total]),
+    [['Jasa', [['Bongkar', false], ['Pasang', false]], 40000000n], ['Sparepart', [['Oli', true]], 10000000n]])
   // 500.000 − 100.000 = 400.000 jasa; + oli 100.000 − 5.000, lalu diskon 10%.
-  assert.deepEqual([sheet.labor, sheet.subtotal, sheet.discount, sheet.total], [40000000n, 50000000n, { item: 500000n, order: 4950000n }, 44550000n])
+  assert.deepEqual([sheet.subtotal, sheet.discount, sheet.total], [50000000n, { item: 500000n, order: 4950000n }, 44550000n])
   assert.equal(quoteSheet(pkb, jobs, [{ ...(review as object), labor_flat: false } as never]).total, sheet.total)
 
   const lines = [{ kind: 'labor', amount: '300000.00', discount: '100000.00' }, { kind: 'part', amount: '100000.00', discount: '5000.00' }] as never

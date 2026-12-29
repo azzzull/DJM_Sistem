@@ -976,3 +976,36 @@
   .divided-list > li:first-child { padding-block-start: 0; }
   .divided-list > li:last-child { padding-block-end: 0; }
 }
+
+/* Lembar cetak langsung: hitam-putih, lebar mengikuti kertas printer. Hanya ada saat mencetak. */
+.print-sheet { display: none; }
+@media print {
+  body:has(> .print-sheet) { background: #fff; }
+  body:has(> .print-sheet) > :not(.print-sheet) { display: none !important; }
+  .print-sheet { display: grid; gap: 0.5em; margin: 0; color: #000; background: #fff; font: 10pt/1.3 "Courier New", Courier, monospace; overflow-wrap: anywhere; }
+  .print-sheet :is(p, h1, h2, dl, dd) { margin: 0; font-size: 1em; }
+  .print-sheet header { padding-block-end: 0.5em; border-block-end: 1px solid #000; }
+  .print-sheet header strong { font-size: 1.3em; }
+  .print-sheet h1 { font-weight: 700; font-size: 1.15em; text-align: center; }
+  .print-sheet h2 { font-weight: 700; border-block-end: 1px dashed #000; }
+  .print-sheet dl > div { display: grid; grid-template-columns: 10em minmax(0, 1fr); }
+  .print-sheet .print-line { break-inside: avoid; }
+  .print-sheet .print-line > p:not(.print-row) { padding-inline-start: 1.5em; }
+  .print-sheet .print-row { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1em; }
+  .print-sheet .print-row > :last-child { margin-inline-start: auto; white-space: nowrap; }
+  .print-sheet .print-row > :first-child { flex: 1 1 12em; }
+  .print-sheet .print-row[data-strong] { font-weight: 700; border-block-start: 1px dashed #000; }
+  .print-sheet .print-lines { white-space: pre-line; }
+  .print-sheet footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2em; break-inside: avoid; }
+  .print-sheet footer p { margin-block-start: 3.5em; padding-block-start: 0.25em; border-block-start: 1px solid #000; text-align: center; }
+}
+/* Kertas lebar (dot matrix, A4): data pelanggan dua kolom supaya hemat baris. */
+@media print and (min-width: 160mm) {
+  .print-sheet { gap: 0.35em; line-height: 1.15; }
+  .print-sheet footer p { margin-block-start: 2.75em; }
+  .print-sheet dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2em; }
+}
+@media print and (max-width: 95mm) {
+  .print-sheet { font-size: 8.5pt; }
+  .print-sheet dl > div { grid-template-columns: 8em minmax(0, 1fr); }
+}
