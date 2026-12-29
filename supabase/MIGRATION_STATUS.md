@@ -4,7 +4,9 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 065 · Katalog harga acuan dan import Excel
 
-- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 11.04 WIB (04:04:01Z).** Disetujui pengguna: "Pasang migration 065 dan rilis halaman import". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–065 belum dicatat dan perlu rekonsiliasi sebelum memakai jalur CLI.
+- **Backup.** Diambil tepat sebelum penerapan, SHA-256 `3b65b2b7d071a9513dd4a7baf8fe4b397d6de1ec24d20187616555fef0b2c948` (95 tabel; tanpa `push_config`, `push_subscriptions`, kata sandi, dan foto). Disimpan di luar repo.
+- **Postflight PASS.** Isi 97 tabel lama identik sebelum dan sesudah; 12 fungsi (329 menjadi 341) cocok dengan file; empat tabel memakai RLS dan tidak dapat dibaca langsung oleh `anon` maupun `authenticated`; `anon` tidak dapat menjalankan RPC baru; tiga profil kolom terisi; katalog masih kosong. RPC belum dijalankan dengan akun nyata.
 - **File.** `migrations/20261229006500_065_price_list_catalog_import.review.sql`, SHA-256 `9FD10D22C1AF8FED221B27644CA4B7602507D5450275CE24A9C097D113EB2744`.
 - **Isi.** Empat tabel baru (`price_list_profiles`, `price_list_imports`, `price_list_items`, `price_list_rows`), tiga profil kolom awal, dan sepuluh RPC. Tidak ada objek lama yang diubah, dan tidak ada fungsi yang menulis ke `spareparts` atau tabel stok.
 - **Uji lokal PostgreSQL 16 PASS.** `tests/run_local.sh`: `tests/90_price_list_import_local.sql` 15 OK dan enam penolakan sesuai harapan; tes 73 dan 75–89 tetap lulus.
