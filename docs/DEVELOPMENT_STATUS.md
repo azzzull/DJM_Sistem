@@ -4,7 +4,7 @@
 
 ## Revisi hasil demo · Harga borongan jasa · 29 Desember 2026
 
-- **Status: frontend di branch, belum dirilis. Tidak perlu migration.**
+- **Status: frontend dirilis lewat merge PR 21 setelah CI lulus. Tidak perlu migration.**
 - **Perilaku.** Di bagian Diskon (Buat Penawaran, persetujuan penawaran, dan tagihan aktual) ada "Harga jasa": Sesuai rincian, Borongan, Potong %, atau Potong Rp. Hasilnya dibagi ke setiap baris jasa menurut nilainya dan disimpan sebagai diskon item, jadi rincian jasa tetap ada dan harga Master tidak berubah. Sparepart tidak ikut.
 - **Siapa.** Sama dengan diskon lain: Owner, atau Admin saat mode tanpa ACC menyala.
 - **Batasan.** Borongan tidak bisa lebih tinggi dari total rincian. Jasa yang ditolak pelanggan membawa bagian potongannya. Di dokumen cetak, borongan tampil sebagai diskon per jasa, belum sebagai satu harga.
@@ -12,7 +12,7 @@
 
 ## Revisi hasil demo · Batas diskon Admin · 29 Desember 2026
 
-- **Status: kandidat migration 075 dan frontend di branch; belum diterapkan dan belum dirilis.**
+- **Status: migration 075 diterapkan ke produksi 29 Desember 2026 18.41 WIB; frontend dirilis lewat merge PR 21 setelah CI lulus.**
 - **Aturan.** Saat Admin yang menyetujui, diskon tidak boleh membuat harga di bawah modal. Tiap barang dibatasi modalnya; diskon total dibatasi seluruh selisih jual dan modal, dan jasa dihitung tanpa modal. Berlaku di penawaran, tagihan aktual (jumlah terpakai), dan nota langsung.
 - **Modal** diambil dari Master Sparepart saat disetujui, atau modal barang non-stok. Barang tanpa modal tidak bisa didiskon Admin; persetujuan tanpa diskon tetap jalan.
 - **Owner** tidak dibatasi. Bila Owner sudah memberi diskon di bawah modal pada penawaran, tagihan aktualnya juga harus disetujui Owner.

@@ -42,8 +42,8 @@ Pengisian stok muncul saat pekerjaan diselesaikan, bukan saat barang dipilih.
 ## Pembayaran dan laporan
 
 - [x] Diskon jasa dan sparepart per item
-- [ ] Harga borongan atau potongan atas total jasa *(permintaan tambahan)*. **Sebagian:** selesai dibuat, menunggu izin rilis
-- [ ] Diskon Admin tidak boleh di bawah modal *(permintaan tambahan)*. **Sebagian:** selesai dibuat, menunggu izin rilis
+- [x] Harga borongan atau potongan atas total jasa *(permintaan tambahan)*
+- [x] Diskon Admin tidak boleh di bawah modal *(permintaan tambahan)*
 - [x] DP dihitung dari total tagihan
 - [x] Catatan "DP sudah dikonfirmasi ke Owner lewat telepon". Ditulis di isian catatan, tidak wajib
 - [ ] Laporan margin harian, bulanan, tahunan. Tahap 5

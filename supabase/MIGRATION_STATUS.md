@@ -4,7 +4,9 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 075 · Batas diskon Admin
 
-- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 18.41 WIB (11:41:40Z).** Disetujui pengguna: "Ya" atas permintaan memasang 075, merge, dan rilis. Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–075 belum dicatat.
+- **Backup.** Diambil sebelum 075, SHA-256 `27d963eb0ea71818ebdba44096f57bc81b9719d7a4ccbb3002da18a343fc025e`, disimpan di luar repo.
+- **Sesudah penerapan.** Sidik isi 101 tabel yang dibandingkan sama persis; trigger aktif di tiga tabel.
 - Bergantung pada 074. Satu fungsi trigger pada `counter_sales`, `pkb_final_bills`, dan `pkb_quote_reviews`; menolak dengan `DJ098`. Tidak mengubah tabel atau data.
 - **Uji lokal PostgreSQL 16 PASS.** `tests/99_admin_discount_cost_floor_local.sql`: 8 OK dan 7 penolakan yang diharapkan.
 - **File.** `migrations/20261229007500_075_admin_discount_cost_floor.review.sql`, SHA-256 `22b5fe837ef58eb1105f3036df764051b202182559854a7917aeaf7ca8619bb1`.
