@@ -8,12 +8,13 @@ import { invoiceDocument, invoiceNumber } from '../cashier/cashierDocument'
 import { PrintButton } from '../cashier/PrintButton'
 import { BillTotals, DiscountFields, useDiscountDraft } from './DiscountEditor'
 import type { DiscountDraft, EditorLine } from './DiscountEditor'
-import { toCents } from './discountMath'
+import { centsValue, toCents } from './discountMath'
 import { estimateMoney, quantityText } from './PkbEstimationForms'
 import type { EstimationFlow } from './PkbEstimationSection'
 import { estimationError } from './pkbEstimationApi'
 import type { FinalBill, FinalBillContext, FinalBillLine } from './pkbEstimationApi'
 import type { PkbDetail } from './pkbApi'
+import { flatBill } from './quoteSheet'
 import { useCommand } from './useCommand'
 import { useRead } from './useRead'
 
@@ -28,17 +29,20 @@ function qty(line: FinalBillLine) {
 }
 
 /** Lembar tagihan: dipakai untuk pratinjau dan tagihan yang sudah diajukan. */
-export function BillPaper({ pkb, lines, totals, title, draft }: {
+export function BillPaper({ pkb, lines, totals, title, draft, laborFlat = false }: {
   pkb: Pick<PkbDetail, 'number' | 'plate' | 'vehicle'>; lines: readonly FinalBillLine[]; title: string
-  totals: { subtotal: bigint; lineDiscount?: bigint; orderDiscount?: bigint; orderLabel?: string }; draft?: DiscountDraft
+  totals: { subtotal: bigint; lineDiscount?: bigint; orderDiscount?: bigint; orderLabel?: string }; draft?: DiscountDraft; laborFlat?: boolean
 }) {
+  const { labor, others, cut, net } = flatBill({ lines: [...lines], labor_flat: laborFlat })
   return <article className="qb-quote-paper qs-paper" aria-label={title}>
     <header>
       <div><strong>Diant Jaya Motor</strong><p className="field-hint">PKB {pkb.number} · {title}</p></div>
       <div className="text-end text-sm">{[pkb.plate, pkb.vehicle].filter(Boolean).join(' · ')}</div>
     </header>
     <ul className="qs-lines" aria-label="Item tagihan">
-      {lines.map((line) => {
+      {labor.map((line) => <li key={line.line_id} className="qs-line"><span className="min-w-0 wrap-anywhere">{line.label}</span></li>)}
+      {labor.length > 0 && <li className="qs-line font-semibold"><span>Total jasa</span><span>{formatRupiahCents(net)}</span></li>}
+      {others.map((line) => {
         const discount = draft ? draft.lineCents(line.line_id) : toCents(line.discount ?? line.suggested_discount)
         const reduced = toCents(line.qty) < toCents(line.quoted_qty)
         return <li key={line.line_id} className="qs-line">
@@ -50,7 +54,7 @@ export function BillPaper({ pkb, lines, totals, title, draft }: {
         </li>
       })}
     </ul>
-    <BillTotals {...totals} total="Total tagihan" draft={draft} />
+    <BillTotals {...totals} subtotal={totals.subtotal - cut} lineDiscount={(totals.lineDiscount ?? 0n) - cut} total="Total tagihan" draft={draft} />
   </article>
 }
 
@@ -62,7 +66,10 @@ export function billTotals(bill: FinalBill) {
 function OwnerBillDecision({ flow, pkb, bill, onSaved }: { flow: EstimationFlow; pkb: PkbDetail; bill: FinalBill; onSaved: (message: string) => void }) {
   const lines: EditorLine[] = bill.lines.map((line) => ({ id: line.line_id, label: line.label, detail: kindLabels[line.kind],
     amount: toCents(line.amount), labor: line.kind === 'labor' }))
+  // Penawaran borongan diteruskan: harga keseluruhan jasa yang terpakai menjadi isian awal.
+  const wasFlat = flow.review?.reviews.some((review) => review.status === 'approved' && review.labor_flat) && lines.some((line) => line.labor)
   const draft = useDiscountDraft(toCents(bill.subtotal), lines, {
+    laborFlat: wasFlat ? centsValue(flatBill({ ...bill, labor_flat: true }).net) : undefined,
     lines: Object.fromEntries(bill.lines.map((line) => [line.line_id, toCents(line.discount ?? line.suggested_discount)])),
     kind: toCents(bill.order_discount_amount) > 0n ? 'amount' : 'none',
     value: toCents(bill.order_discount_amount) > 0n ? bill.order_discount_amount : '',
@@ -150,7 +157,7 @@ export function FinalBillSection({ pkb, flow, revision, onLocked }: {
       ? <BillPaper pkb={pkb} lines={preview.lines} title="Perkiraan tagihan aktual" totals={{ subtotal: toCents(preview.subtotal),
         lineDiscount: toCents(preview.suggested_line_discount), orderDiscount: toCents(preview.suggested_order_discount) }} />
       : <p className="field-hint">Belum ada item disetujui yang terpakai.</p>
-      : !deciding && <BillPaper pkb={pkb} lines={latest!.lines} title={`Tagihan aktual v${latest!.version}`} totals={billTotals(latest!)} />}
+      : !deciding && <BillPaper pkb={pkb} lines={latest!.lines} title={`Tagihan aktual v${latest!.version}`} totals={billTotals(latest!)} laborFlat={latest!.labor_flat} />}
     {latest?.status === 'pending' && (deciding
       ? <OwnerBillDecision key={latest.id} flow={flow} pkb={pkb} bill={latest} onSaved={saved} />
       : <p className="field-hint">Diajukan {latest.submitted_by ? latest.submitted_by + ' · ' : ''}{formatWorkshopTimestamp(latest.submitted_at)}.

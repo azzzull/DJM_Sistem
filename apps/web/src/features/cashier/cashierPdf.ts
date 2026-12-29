@@ -63,12 +63,12 @@ export function cashierPdf(doc: CashierDocument, logo: ArrayBuffer) {
     pdf.setFont('helvetica', 'normal').setFontSize(9.5)
     const label: string[] = pdf.splitTextToSize(latin(line.label), textWidth)
     pdf.setFontSize(8.5)
-    const detail: string[] = pdf.splitTextToSize(latin(line.detail), textWidth)
+    const detail: string[] = pdf.splitTextToSize(latin(line.detail), textWidth).filter(Boolean)
     const height = label.length * 4.6 + detail.length * 4 + (line.discount > 0n ? 4 : 0) + 1.5
     ensure(height)
     pdf.setFontSize(9.5).setTextColor('#241F20')
     pdf.text(label, margin + 2, y)
-    pdf.text(money(line.amount), right - 1, y, { align: 'right' })
+    if (line.amount !== null) pdf.text(money(line.amount), right - 1, y, { align: 'right' })
     y += label.length * 4.6
     pdf.setFontSize(8.5).setTextColor('#6B6466')
     pdf.text(detail, margin + 2, y - 0.6)

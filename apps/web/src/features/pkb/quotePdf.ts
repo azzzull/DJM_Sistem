@@ -78,10 +78,13 @@ export function downloadQuotePdf(sheet: QuoteSheet, logo: ArrayBuffer, printedAt
       ensure(label.length * 4.6 + 1)
       pdf.text(label, cols.item, y)
       pdf.text(latin(line.qty), cols.qty, y)
-      pdf.text(money(line.price), cols.price, y, { align: 'right' })
-      pdf.text(money(line.amount), cols.amount, y, { align: 'right' })
+      if (line.priced) {
+        pdf.text(money(line.price), cols.price, y, { align: 'right' })
+        pdf.text(money(line.amount), cols.amount, y, { align: 'right' })
+      }
       y += label.length * 4.6 + 0.8
     }
+    if (!section.lines.some(({ priced }) => priced)) { y += 4; continue }
     ensure(8)
     pdf.setFont('helvetica', 'bold')
     pdf.text('Subtotal', cols.price, y, { align: 'right' })
@@ -89,7 +92,13 @@ export function downloadQuotePdf(sheet: QuoteSheet, logo: ArrayBuffer, printedAt
     y += 9
   }
   const deductions = [['Diskon item', sheet.discount.item], ['Diskon total', sheet.discount.order]] as const
-  ensure(48)
+  ensure(56)
+  if (sheet.labor !== null) {
+    pdf.setFont('helvetica', 'bold').setFontSize(10)
+    pdf.text('Total jasa', margin + 82, y)
+    pdf.text(money(sheet.labor), right - 1, y, { align: 'right' })
+    y += 8
+  }
   if (sheet.subtotal !== sheet.total) {
     pdf.setFont('helvetica', 'normal').setFontSize(9.5)
     pdf.text('Jumlah sebelum diskon', margin + 82, y)

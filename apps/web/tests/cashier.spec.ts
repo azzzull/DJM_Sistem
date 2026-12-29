@@ -5,13 +5,13 @@ import { accounts, login, logout, stubSupabase } from './supabase-mock'
 const id = (n: number) => '05100000-0000-4000-a000-' + String(n).padStart(12, '0')
 const at = '2026-12-21T03:00:00Z'
 const pkbId = id(1)
-const bill = { id: id(2), version: 1, status: 'approved', subtotal: '150000.00', line_discount_amount: '0.00', discount_type: null,
+const approvedBill = { id: id(2), version: 1, status: 'approved', subtotal: '150000.00', line_discount_amount: '0.00', discount_type: null,
   discount_value: null, order_discount_amount: '0.00', grand_total: '150000.00', submitted_at: at, submitted_by: 'Admin Uji',
   decided_at: at, decided_by: 'Owner Uji', note: null, lines: [{ line_id: id(3), job_id: id(4), kind: 'labor', label: 'Jasa servis berkala',
     unit: 'jasa', quoted_qty: '1.000', qty: '1.000', price: '150000.00', amount: '150000.00', suggested_discount: '0.00', discount: '0.00' }] }
 type Payment = { id: string; kind: 'payment' | 'refund'; amount: string; method: string; reference: null; note: null; received_at: string; received_by: string }
 
-function pkbState() {
+function pkbState(bill: object = approvedBill) {
   const state = { payments: [] as Payment[], receipt: null as null | string, status: 'ready_for_pickup', calls: [] as { rpc: string; args: Record<string, unknown> }[] }
   const paid = () => state.payments.reduce((sum, p) => sum + (p.kind === 'payment' ? 1 : -1) * Number(p.amount), 0)
   const detail = () => ({ pkb_id: pkbId, order_number: 'PKB-2026-00051', status: state.status, customer: 'Budi Kasir', plate: 'B 51 KSR',
@@ -42,6 +42,27 @@ async function noOverflow(page: Page) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow ${width}px`).toBe(0)
   }
 }
+
+test('Invoice borongan menulis nama jasa tanpa harga dan satu total jasa', async ({ page, context }) => {
+  const line = approvedBill.lines[0]!
+  const { handler } = pkbState({ ...approvedBill, labor_flat: true, subtotal: '230000.00', line_discount_amount: '80000.00', lines: [
+    { ...line, discount: '50000.00' }, { ...line, line_id: id(5), label: 'Jasa rem', price: '50000.00', amount: '50000.00', discount: '30000.00' },
+    { ...line, line_id: id(6), kind: 'part', label: 'Minyak rem', unit: 'botol', price: '30000.00', amount: '30000.00', discount: '0.00' }] })
+  await stubSupabase(context, { cashier: handler })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, accounts.admin, '/kasir')
+  await page.locator('.pkb-list-card').filter({ hasText: 'PKB-2026-00051' }).click()
+  const paper = page.getByRole('article', { name: 'Invoice INV/PKB-2026-00051/1' })
+  await expect(paper.getByRole('listitem').nth(0)).toHaveText('Jasa servis berkala')
+  await expect(paper.getByRole('listitem').nth(1)).toHaveText('Jasa rem')
+  await expect(paper.getByRole('listitem').nth(2)).toHaveText('Total jasaRp. 120.000')
+  await expect(paper).not.toContainText('Diskon item')
+  await noOverflow(page)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Cetak Invoice' }).click()
+  const file = await download
+  if (process.env.DJM_PDF_DIR) await file.saveAs(process.env.DJM_PDF_DIR + '/invoice-borongan.pdf')
+})
 
 test('Uang muka lalu pelunasan menerbitkan kwitansi dan menanyakan serah terima', async ({ page, context }) => {
   const { state, handler } = pkbState()

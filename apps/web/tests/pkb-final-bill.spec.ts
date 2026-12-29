@@ -115,7 +115,35 @@ test('Harga borongan jasa menjadi diskon baris jasa; sparepart tidak ikut', asyn
   }
   await box.getByRole('button', { name: /^Setujui/ }).click()
   await expect.poll(() => calls.length).toBe(1)
-  expect(calls[0]!.args).toMatchObject({ p_outcome: 'approved', p_line_discounts: [{ line_id: labor, amount: '25000.00' }], p_discount_type: null })
+  expect(calls[0]!.args).toMatchObject({ p_outcome: 'approved', p_line_discounts: [{ line_id: labor, amount: '25000.00' }], p_discount_type: null, p_labor_flat: true })
+})
+
+test('Penawaran borongan: PDF terunduh dan tagihan akhir meneruskan harga keseluruhan jasa', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  const flatReview = { ...approvedReview, labor_flat: true }
+  const flatLine = { ...billLine, discount: '10000.00' }
+  let decided = false
+  const bill = () => ({ ...pendingBill, ...(decided && { status: 'approved', decided_at: at, decided_by: 'Owner Uji', labor_flat: true }), lines: [flatLine] })
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote('approved', 'approved')], review: { can_decide: true, reviews: [flatReview] },
+    jobStatus: 'completed', calls, bill: () => ({ pkb_id: pkbId, can_decide: true, ready: true, open_jobs: 0, preview, bills: [bill()] }) }) })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  const box = page.getByRole('region', { name: 'Persetujuan tagihan' })
+  await expect(box.getByRole('radio', { name: 'Borongan' })).toBeChecked()
+  await expect(box.getByLabel('Harga borongan semua jasa')).toHaveValue('90.000')
+  const download = page.waitForEvent('download')
+  await openSection(page.getByRole('region', { name: 'Penawaran', exact: true }))
+  await page.getByRole('button', { name: 'Unduh PDF Penawaran' }).click()
+  const file = await download
+  if (process.env.DJM_PDF_DIR) await file.saveAs(process.env.DJM_PDF_DIR + '/penawaran-borongan.pdf')
+  decided = true
+  await box.getByRole('button', { name: 'Setujui Tagihan' }).click()
+  await expect.poll(() => calls.length).toBe(1)
+  expect(calls[0]!.args).toMatchObject({ p_labor_flat: true, p_line_discounts: [{ line_id: labor, amount: '10000.00' }] })
+  const paper = page.getByRole('article', { name: 'Tagihan aktual v1' })
+  await expect(paper.getByRole('listitem')).toHaveText(['Jasa ganti oli', 'Total jasaRp. 90.000'])
+  await expect(paper).not.toContainText('Diskon item')
+  await expect(paper).toContainText('Rp. 81.000')
+  await noOverflow(page)
 })
 
 test('Diskon item melebihi nilai item ditolak sebelum dikirim', async ({ page, context }) => {

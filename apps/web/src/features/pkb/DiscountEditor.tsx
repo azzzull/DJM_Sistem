@@ -10,14 +10,14 @@ export type EditorLine = DiscountLine & { label: string; detail?: string; labor?
 
 /** State diskon Owner: diskon per item (opsional) dan diskon total. Dipakai ACC penawaran dan ACC tagihan aktual. */
 export function useDiscountDraft(subtotal: bigint, lines: readonly EditorLine[], initial?: {
-  lines?: Readonly<Record<string, bigint>>; kind?: DiscountKind; value?: string
+  lines?: Readonly<Record<string, bigint>>; kind?: DiscountKind; value?: string; laborFlat?: string
 }) {
   const [typedValues, setLineValues] = useState<Record<string, string>>(() => Object.fromEntries(
     Object.entries(initial?.lines ?? {}).filter(([, cents]) => cents > 0n).map(([id, cents]) => [id, centsValue(cents)])))
   const [kind, setKind] = useState<DiscountKind>(initial?.kind ?? 'none')
   const [value, setValue] = useState(initial?.value ?? '')
-  const [laborKind, setLaborKind] = useState<LaborKind>('none')
-  const [laborValue, setLaborValue] = useState('')
+  const [laborKind, setLaborKind] = useState<LaborKind>(initial?.laborFlat === undefined ? 'none' : 'flat')
+  const [laborValue, setLaborValue] = useState(initial?.laborFlat ?? '')
   const laborLines = lines.filter((line) => line.labor)
   // Dihitung ulang setiap tampil, supaya pembagian ikut berubah saat jasa ditambah atau dihapus.
   const labor = spreadLabor(laborLines, laborKind, laborKind === 'percent' ? laborValue.replace(',', '.') : laborValue)
@@ -31,10 +31,11 @@ export function useDiscountDraft(subtotal: bigint, lines: readonly EditorLine[],
     setLine: (id: string, next: string) => setLineValues((current) => ({ ...current, [id]: next })),
     setKind: (next: DiscountKind) => { setKind(next); setValue('') },
     setValue,
-    laborKind, laborValue, setLaborValue,
+    laborKind, laborValue, laborError: labor.error, setLaborValue,
     setLaborKind: (next: LaborKind) => { setLaborKind(next); setLaborValue('') },
     payload: () => ({
       lineDiscounts: lineDiscountPayload(lines, lineValues),
+      laborFlat: laborKind === 'flat' && laborLines.length > 0,
       discountType: kind === 'none' ? null : kind,
       discountValue: kind === 'none' ? null : kind === 'amount' ? centsValue(result.order) : value.trim().replace(',', '.'),
     }),
@@ -81,7 +82,7 @@ export function DiscountFields({ draft, lines, name, lineDiscounts = true }: {
         <Input {...props} inputMode="decimal" value={draft.laborValue} onChange={(event) => draft.setLaborValue(event.target.value)} />}</FormField>}
       {draft.laborKind === 'amount' && <FormField label="Potongan jasa (Rp)">{(props) =>
         <RupiahInput {...props} value={draft.laborValue} onValueChange={draft.setLaborValue} />}</FormField>}
-      {draft.laborKind !== 'none' && laborNet < laborTotal && <p className="field-hint" role="status">Jasa menjadi {formatRupiahCents(laborNet)}. Potongannya dibagi ke setiap jasa.</p>}
+      {draft.laborKind !== 'none' && !draft.laborError && <p className="field-hint" role="status">Jasa menjadi {formatRupiahCents(laborNet)}. {draft.laborKind === 'flat' ? 'Dokumen pelanggan menulis nama jasa tanpa harga masing-masing.' : 'Potongannya dibagi ke setiap jasa.'}</p>}
     </fieldset>}
     {lineDiscounts && single.length > 0 && <details className="discount-lines" open={hasLineDiscount || undefined}>
       <summary className="min-h-11 cursor-pointer text-sm font-semibold">

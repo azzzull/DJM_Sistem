@@ -2,10 +2,19 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
-## Migration 076 · Perbaikan simpan setelan Owner
+## Migration 077 · Tanda harga borongan jasa
 
 - **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
-- **Masalah.** Tombol tanpa ACC (074) gagal disimpan dari aplikasi; dilaporkan pengguna 29 Desember 2026 18.41 WIB. Koneksi API produksi memuat `safeupdate` (terlihat di `pg_roles` untuk `authenticator`), yang menolak `UPDATE` tanpa `WHERE`; `djm_set_owner_approval_skip` dan `djm_set_pkb_quote_owner_review` menulisnya tanpa `WHERE`. Setelan produksi tetap mati dan tidak ada audit perubahan.
+- Menambah kolom `labor_flat` (bawaan `false`) pada `pkb_quote_reviews` dan `pkb_final_bills`, overload `djm_decide_pkb_quote_review` dan `djm_decide_pkb_final_bill` dengan `p_labor_flat`, serta tanda itu di bacaan penawaran, tagihan, dan kwitansi. Tanda tangan RPC lama tetap ada.
+- **Uji lokal PostgreSQL 16 PASS.** Semua 29 tahap `tests/run_local.sh`, termasuk `tests/101_labor_flat_display_local.sql` (7 OK dan 2 penolakan yang diharapkan).
+- **File.** `migrations/20261229007700_077_labor_flat_display.review.sql`, SHA-256 `bb9615f4338d95ee795848a3a93218e6d45a098e01d08dec293a588558588330`.
+
+## Migration 076 · Perbaikan simpan setelan Owner
+
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 18.45 WIB (11:45:47Z).** Disetujui pengguna: "Ya". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–076 belum dicatat.
+- **Backup.** Diambil sebelum 076, SHA-256 `4d2097ed650de7734ef0a60bd1f17a16a999c4e41e37b5d3dee19811342e9f5f`, disimpan di luar repo.
+- **Sesudah penerapan.** Sidik isi 101 tabel yang dibandingkan sama persis; tidak ada lagi fungsi yang mengubah tabel tanpa `WHERE`. Owner menyimpan setelan dari aplikasi pukul 18.46 WIB (tercatat di `audit_logs`).
+- **Masalah.** Tombol tanpa ACC (074) gagal disimpan dari aplikasi; dilaporkan pengguna 29 Desember 2026 18.41 WIB. Koneksi API produksi memuat `safeupdate` (terlihat di `pg_roles` untuk `authenticator`), yang menolak `UPDATE` tanpa `WHERE`; `djm_set_owner_approval_skip` dan `djm_set_pkb_quote_owner_review` menulisnya tanpa `WHERE`. Saat itu setelan tetap mati dan tidak ada audit perubahan.
 - **Perbaikan.** Menambah `WHERE singleton` pada dua fungsi itu. Tidak mengubah data.
 - **Uji lokal PostgreSQL 16 PASS.** `tests/100_settings_update_where_local.sql`: 4 OK. Langkah 4 mencari `UPDATE`/`DELETE` tanpa `WHERE` di semua fungsi; tanpa 076 langkah itu gagal menyebut kedua fungsi. `safeupdate` sendiri tidak dipasang di database uji.
 - **File.** `migrations/20261229007600_076_settings_update_where.review.sql`, SHA-256 `dfe904daf57d1058b2cddf9fbefb289931293b19f7a9ac89e8ac4d8e869ce4f8`.

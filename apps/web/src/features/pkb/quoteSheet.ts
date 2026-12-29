@@ -1,8 +1,8 @@
 import type { PkbDetail } from './pkbApi.ts'
-import type { EstimateJob, QuoteReview } from './pkbEstimationApi.ts'
+import type { EstimateJob, FinalBill, QuoteReview } from './pkbEstimationApi.ts'
 import { percentOf, toCents } from './discountMath.ts'
 
-type DiscountReview = Pick<QuoteReview, 'status' | 'estimate_ids' | 'line_discounts' | 'discount_type' | 'discount_value'>
+type DiscountReview = Pick<QuoteReview, 'status' | 'estimate_ids' | 'line_discounts' | 'discount_type' | 'discount_value' | 'labor_flat'>
 
 /**
  * Diskon Owner untuk baris yang masih berlaku (item ditolak tidak ikut). Diskon total dihitung per ACC dari sisa
@@ -32,6 +32,14 @@ export function quoteDiscount(lines: readonly { id: string; quoteId: string; amo
   return { item, order }
 }
 
+/** Jasa borongan pada tagihan: nama jasa tanpa harga, satu harga keseluruhan, dan potongannya tidak disebut sebagai diskon. */
+export function flatBill(bill: Pick<FinalBill, 'lines' | 'labor_flat'>) {
+  const labor = bill.labor_flat ? bill.lines.filter((line) => line.kind === 'labor') : []
+  const cut = labor.reduce((sum, line) => sum + toCents(line.discount ?? line.suggested_discount), 0n)
+  return { labor, others: bill.lines.filter((line) => !labor.includes(line)), cut,
+    net: labor.reduce((sum, line) => sum + toCents(line.amount), 0n) - cut }
+}
+
 export type QuoteSheet = ReturnType<typeof quoteSheet>
 
 /**
@@ -39,6 +47,10 @@ export type QuoteSheet = ReturnType<typeof quoteSheet>
  * Item yang ditolak pelanggan tidak ikut dan diskon dari ACC Owner dipotong.
  */
 export function quoteSheet(pkb: PkbDetail, jobs: readonly EstimateJob[], reviews: readonly DiscountReview[]) {
+  const flat = reviews.filter((review) => review.status === 'approved' && review.labor_flat)
+  const flatCuts = new Map(flat.flatMap((review) => review.line_discounts.map((entry) => [entry.line_id, toCents(entry.amount)] as const)))
+  let labor: bigint | null = null
+  let laborCut = 0n
   const included: { id: string; quoteId: string; amount: bigint }[] = []
   const sections = jobs.flatMap((job) => {
     const quote = job.quotes[0]
@@ -46,17 +58,27 @@ export function quoteSheet(pkb: PkbDetail, jobs: readonly EstimateJob[], reviews
     const offered = quote.lines.filter(({ decision }) => decision?.outcome !== 'rejected')
     if (!offered.length) return []
     included.push(...offered.map((line) => ({ id: line.id, quoteId: quote.id, amount: toCents(line.amount) })))
+    const isFlat = flat.some((review) => review.estimate_ids.includes(quote.id))
+    for (const line of offered) {
+      if (!isFlat || line.kind !== 'labor') continue
+      const cut = flatCuts.get(line.id) ?? 0n
+      laborCut += cut
+      labor = (labor ?? 0n) + toCents(line.amount) - cut
+    }
     const lines = offered.map((line) => ({
+      priced: !isFlat || line.kind !== 'labor',
       // Dokumen pelanggan hanya memuat nama item dan nominal: tanpa asal harga, alasan custom, merek, atau nomor part.
       label: line.label,
       qty: line.qty.replace(/\.?0+$/, '') + ' ' + line.unit, price: toCents(line.price), amount: toCents(line.amount),
     }))
     return [{ title: job.description, version: quote.version, sentAt: quote.sent_at, lines,
-      subtotal: lines.reduce((sum, { amount }) => sum + amount, 0n) }]
+      subtotal: lines.reduce((sum, { amount, priced }) => priced ? sum + amount : sum, 0n) }]
   })
-  const subtotal = sections.reduce((sum, section) => sum + section.subtotal, 0n)
-  const discount = quoteDiscount(included, reviews)
+  const subtotal = sections.reduce((sum, section) => sum + section.subtotal, labor ?? 0n)
+  const all = quoteDiscount(included, reviews)
+  const discount = { ...all, item: all.item - laborCut }
   return { number: pkb.number, customer: pkb.customer, plate: pkb.plate, vehicle: pkb.vehicle, sections,
-    subtotal, discount, total: subtotal - discount.item - discount.order }
+    /** Harga keseluruhan jasa borongan; null bila harga jasa ditulis per baris. */
+    labor, subtotal, discount, total: subtotal - discount.item - discount.order }
 }
 

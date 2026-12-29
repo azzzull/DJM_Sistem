@@ -5,6 +5,7 @@ import { quantityText } from '../pkb/PkbEstimationForms'
 import { methodLabel } from './cashierApi'
 import type { CounterSale, PkbCashier } from './cashierApi'
 import type { FinalBill } from '../pkb/pkbEstimationApi'
+import { flatBill } from '../pkb/quoteSheet'
 
 /** Isi lembar kwitansi/nota yang siap dicetak. Murni (tanpa jsPDF) agar dapat diuji unit. */
 export type CashierDocument = {
@@ -12,7 +13,8 @@ export type CashierDocument = {
   number: string
   fileName: string
   info: [label: string, value: string][]
-  lines: { label: string; detail: string; amount: bigint; discount: bigint }[]
+  /** Tanpa nominal: jasa borongan, harganya ada di baris Total jasa. */
+  lines: { label: string; detail: string; amount: bigint | null; discount: bigint }[]
   totals: [label: string, value: bigint][]
   grand: bigint
   grandLabel: string
@@ -26,16 +28,18 @@ const safeName = (value: string) => value.replace(/[^a-z0-9_-]+/gi, '-')
 export { terbilang } from './terbilang'
 
 function billParts(bill: FinalBill) {
-  const lineDiscount = toCents(bill.line_discount_amount)
+  const { labor, others, cut, net } = flatBill(bill)
+  const lineDiscount = toCents(bill.line_discount_amount) - cut
   const orderDiscount = toCents(bill.order_discount_amount)
   const percent = bill.discount_type === 'percent' && bill.discount_value ? ` ${Number(bill.discount_value).toLocaleString('id-ID')}%` : ''
   return {
-    lines: bill.lines.map((line) => {
+    lines: [...labor.map((line) => ({ label: line.label, detail: 'Jasa', amount: null, discount: 0n })),
+      ...(labor.length ? [{ label: 'Total jasa', detail: '', amount: net, discount: 0n }] : []), ...others.map((line) => {
       const service = line.kind === 'labor' || line.kind === 'external_service'
       return { label: line.label, detail: service ? 'Jasa' : `${quantityText(line.qty, line.unit ?? '')} × ${formatRupiahCents(toCents(line.price))}`,
         amount: toCents(line.amount), discount: toCents(line.discount ?? line.suggested_discount) }
-    }),
-    totals: [['Subtotal', toCents(bill.subtotal)], ...(lineDiscount > 0n ? [['Diskon item', -lineDiscount] as [string, bigint]] : []),
+    })],
+    totals: [['Subtotal', toCents(bill.subtotal) - cut], ...(lineDiscount > 0n ? [['Diskon item', -lineDiscount] as [string, bigint]] : []),
       ...(orderDiscount > 0n ? [[`Diskon${percent}`, -orderDiscount] as [string, bigint]] : [])] as [string, bigint][],
   }
 }
