@@ -349,3 +349,62 @@ test('Owner mengotorisasi barang non-stok dan mengutip UUID yang sama', async ({
   await expect(quote).toBeHidden()
   expect(quoted).toBe(true)
 })
+
+test('Stok kurang saat pekerjaan selesai: isi stok fisik atau lewati tanpa pindah halaman', async ({ page, context }) => {
+  let done: Record<string, unknown> | null = null
+  const line = (n: number, sku: string, physical: string): QuotedLine => ({
+    id: id(n), kind: 'part', reference_id: id(n + 100), label: `Barang ${sku}`, qty: '2.000', unit: 'pcs', price: '12000.00', amount: '24000.00',
+    sku, brand: null, part_number: null, verified_fit: true, stock: { physical, available: physical, rack: '', revision: '0', issued: '0', remaining: '2.000' },
+    decision: { outcome: 'approved', channel: 'phone', confirmed_at: decisionAt, actor: 'Admin Uji', evidence_reference: null },
+  })
+  const lines = [line(101, 'SP-HITUNG', '0'), line(102, 'SP-LEWATI', '1.000'), line(103, 'SP-CUKUP', '9.000')]
+  await stubSupabase(context, {
+    inventory: () => ok([]), servicePricelist: () => ok([]), catalogManagement: () => ok([]),
+    pkb(rpc, args) {
+      const status = done ? 'completed' : 'in_progress'
+      const version = done ? 5 : 4
+      if (rpc === 'djm_get_service_order') return ok({ id: pkbId, order_number: 'PKB-QA-067', status: 'in_progress', checked_in_at: sentAt,
+        customer: 'Pelanggan Uji', vehicle: 'Model Uji', plate: 'B 067 QA', complaint: 'Servis', note: null, handover_requested: false,
+        odometer_km: 42000, entrusted_items: [], created_by_name: 'Admin Uji', mechanics: [] })
+      if (rpc === 'djm_get_workshop_context') return ok({ pkb_id: pkbId, mechanics: [], custody: null, custody_history: [], custody_has_more: false,
+        legacy_handover: null, inspection: null })
+      if (rpc === 'djm_get_vehicle_overnight_custody') return ok({ pkb_id: pkbId, status: 'undecided', version: 0, custody: null, custody_version: 0,
+        reconfirm: false, details: null, letter: null })
+      if (rpc === 'djm_list_workshop_records') return ok({ pkb_id: pkbId, can_write: true, has_more: false, linked_job_ids: [jobId],
+        records_has_more: false, records: [], items: [{ id: jobId, description, status, version, description_editable: false, start_block: null,
+          created_at: sentAt, started_at: decisionAt, completed_at: done ? decisionAt : null, mechanics_ready: true,
+          mechanics: [{ id: id(70), name: 'Mekanik Uji', phone: null, specialization: null, active: true }] }] })
+      if (rpc === 'djm_get_pkb_estimation') return ok({ pkb_id: pkbId, model_id: modelId, year: 2020, vehicle_id: id(26), brand_id: id(25),
+        configuration, can_write: true, jobs: [{ id: jobId, description, status, version, work_approved: true, legacy_quote: false, mechanics: [],
+          quotes: [{ id: id(31), version: 1, status: 'accepted', sent_at: sentAt, channel: 'phone', configuration_id: configId, total: '72000.00', lines }],
+          issues: done ? [{ id: id(60), line_id: id(102), sku: 'SP-LEWATI', label: 'Barang SP-LEWATI', unit: 'pcs', qty: '2.000', at: decisionAt,
+            actor: 'Admin Uji', stock_revision: '0', returnable: '2.000', returns: [], uncounted: true }] : [] }] })
+      if (rpc === 'djm_complete_pkb_job') { done = args; return ok({ pkb_id: pkbId, job_id: jobId, status: 'completed', version: 5 }) }
+      return ok(null)
+    },
+  })
+  await login(page, accounts.admin, '/servis/' + pkbId)
+  await page.getByRole('button', { name: 'Selesaikan Pekerjaan', exact: true }).first().click()
+  const finish = page.getByRole('dialog', { name: 'Selesaikan Pekerjaan' })
+  const count = finish.getByRole('textbox', { name: 'Stok fisik sebelum dipakai (pcs)' })
+  await expect(count).toHaveCount(2)
+  await finish.getByRole('checkbox', { name: 'Lewati, tandai belum diopname' }).nth(1).check()
+  await expect(count).toHaveCount(1)
+  await count.fill('1')
+  await checkLayout(page, finish)
+  if (process.env.DJM_SHOT) await page.screenshot({ path: process.env.DJM_SHOT + '/tahap3.png' })
+  const save = finish.getByRole('button', { name: 'Selesaikan dan Catat Pemakaian' })
+  await save.click()
+  await expect(finish.getByRole('alert')).toContainText('SP-HITUNG · stok fisik sebelum dipakai')
+  expect(done).toBeNull()
+  await count.fill('5')
+  await save.click()
+  await expect(finish).toBeHidden()
+  expect(done!.p_actual).toEqual([
+    { line_id: id(101), qty: '2', stock_revision: '0', counted: '5' },
+    { line_id: id(102), qty: '2', stock_revision: '0', uncounted: true },
+    { line_id: id(103), qty: '2', stock_revision: '0' }])
+  await openSection(page.getByRole('region', { name: 'Penawaran', exact: true }))
+  await page.getByText('Barang keluar dan retur', { exact: true }).click()
+  await expect(page.getByText('Belum diopname · stok tidak dipotong')).toBeVisible()
+})

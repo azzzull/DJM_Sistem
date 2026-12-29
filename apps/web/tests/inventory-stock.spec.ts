@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { accounts, login, stubSupabase } from './supabase-mock'
+import { accounts, login, logout, stubSupabase } from './supabase-mock'
 
 const id = '03500000-0000-4000-a000-000000000001'
 const otherId = '03500000-0000-4000-a000-000000000002'
@@ -202,4 +202,22 @@ test('Owner menemukan Stok Opname pada kedua detail barang yang belum punya stok
     await page.keyboard.press('Escape')
     await expect(action).toBeFocused()
   }
+})
+
+test('Owner meninjau stok dari PKB; Admin tidak melihatnya', async ({ page, context }) => {
+  const entry = { id: movementId, sparepart_id: id, sku: part.sku, name: part.name, unit: 'pcs', pkb_id: opnameId, pkb_number: 'PKB-QA-067',
+    at: '2026-12-29T03:00:00+00:00', actor: 'Admin Uji' }
+  await stubSupabase(context, { inventory: () => ({ status: 200, json: [part] }),
+    pkbStockReviews: { uncounted: [{ ...entry, qty: '2.000' }], counted: [{ ...entry, before: '0.000', counted: '5.000' }] } })
+  await login(page, accounts.owner, '/stok')
+  await page.getByText('Belum diopname dari PKB (1)').click()
+  await expect(page.getByRole('list', { name: 'Belum diopname dari PKB' })).toContainText('Terpakai 2 pcs')
+  await page.getByText('Stok fisik diisi dari PKB (1)').click()
+  await expect(page.getByRole('list', { name: 'Stok fisik diisi dari PKB' })).toContainText('Sistem 0 → dihitung 5 pcs')
+  await expect(page.getByRole('link', { name: 'PKB-QA-067' }).first()).toHaveAttribute('href', `/servis/${opnameId}`)
+  for (const width of viewports) await fit(page, width)
+  await logout(page)
+  await login(page, accounts.admin, '/stok')
+  await expect(page.getByRole('link', { name: part.name }).first()).toBeVisible()
+  await expect(page.getByText(/dari PKB \(/)).toHaveCount(0)
 })

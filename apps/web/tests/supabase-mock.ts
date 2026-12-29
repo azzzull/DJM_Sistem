@@ -30,6 +30,7 @@ type StubOptions = {
   catalog?: () => Promise<MockResponse> | MockResponse
   catalogManagement?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   servicePricelist?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  pkbStockReviews?: object
   inventory?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   procurement?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   customer?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
@@ -221,6 +222,11 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
+    if (url.pathname.endsWith('/rpc/djm_list_pkb_stock_reviews')) {
+      await send(readAccount(request)?.role === 'owner' ? { status: 200, json: options.pkbStockReviews ?? { uncounted: [], counted: [] } }
+        : { status: 403, json: { code: '42501' } })
+      return
+    }
     if (options.inventory && /^\/rest\/v1\/rpc\/djm_(list_inventory_(spareparts|suppliers|racks|rack_master)|(get|save)_inventory_rack|(get|register|approve|reject)_inventory_sparepart|register_inventory_sparepart_with_brand|(register|save)_sparepart_variant|register_sparepart_(variants|configurations)|save_sparepart_configuration_edit|create_sparepart_(draft|reference)|list_sparepart_(brands|price_history)|list_universal_spareparts|(list|save)_sparepart_products?|register_product_variants|save_product_variant|set_sparepart_(prices|procurement_method)|(get|save)_sparepart_edit|save_inventory_supplier|get_inventory_stock|record_inventory_opname)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)

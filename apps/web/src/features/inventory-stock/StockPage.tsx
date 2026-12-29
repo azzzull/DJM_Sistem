@@ -215,11 +215,35 @@ function StockDetailPage({ path, id }: { path: string; id: string }) {
   </>
 }
 
+function PkbStockReviews({ api, path }: { api: InventoryApi; path: string }) {
+  const read = useRead(api.pkbStockReviews)
+  const line = (item: { partId: string; sku: string; name: string; pkbId: string; pkbNumber: string; at: string; actor: string | null }, amount: string) => <>
+    <Link className="inline-flex min-h-11 items-center font-semibold text-action underline" to={`${path}/${item.partId}`}>{item.sku} · {item.name}</Link>
+    <p>{amount}</p>
+    <p className="field-hint"><Link className="inline-flex min-h-11 items-center text-action underline" to={`/servis/${item.pkbId}`}>{item.pkbNumber}</Link>
+      {` · ${formatWorkshopTimestamp(item.at)}${item.actor ? ` · ${item.actor}` : ''}`}</p>
+  </>
+  return <InventoryRead read={read} label="Stok dari PKB">{({ uncounted, counted }) => <>
+    {uncounted.length > 0 && <details className="mb-3 min-w-0 rounded-lg border border-line px-3">
+      <summary className="min-h-11 cursor-pointer py-2 font-semibold">Belum diopname dari PKB ({uncounted.length})</summary>
+      <p className="field-hint">Barang ini terpakai tanpa memotong stok. Lakukan Stok Opname dengan jumlah yang tersisa sekarang.</p>
+      <ul className="divided-list" aria-label="Belum diopname dari PKB">{uncounted.map((item) => <li key={item.id} className="min-w-0 wrap-anywhere">
+        {line(item, `Terpakai ${stockAmount(stockMillis(item.qty))} ${item.unit}`)}</li>)}</ul>
+    </details>}
+    {counted.length > 0 && <details className="mb-3 min-w-0 rounded-lg border border-line px-3">
+      <summary className="min-h-11 cursor-pointer py-2 font-semibold">Stok fisik diisi dari PKB ({counted.length})</summary>
+      <ul className="divided-list" aria-label="Stok fisik diisi dari PKB">{counted.map((item) => <li key={item.id} className="min-w-0 wrap-anywhere">
+        {line(item, `Sistem ${stockAmount(stockMillis(item.before))} → dihitung ${stockAmount(stockMillis(item.counted))} ${item.unit}`)}</li>)}</ul>
+    </details>}
+  </>}</InventoryRead>
+}
+
 function StockDirectoryPage({ path }: { path: string }) {
-  const { api } = useInventory()
+  const { api, isOwner } = useInventory()
   const read = useRead(api.listParts)
   return <>
     <PageHeader title="Stok Barang" />
+    {isOwner && <PkbStockReviews api={api} path={path} />}
     <InventoryRead read={read} label="Stok barang">
       {(items) => <StockDirectory path={path} items={items.filter((item): item is StockItem => item.catalog !== null)} />}
     </InventoryRead>

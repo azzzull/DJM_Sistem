@@ -20,7 +20,9 @@ export type NonStockItem = {
   sourcing?: 'direct' | 'order'; proposed_cost?: string | null; eta?: string | null; ordered_at?: string | null
   audit: { action: string; at: string; actor: string | null; note: string | null }[]
 }
-export type ActualPartInput = { line_id: string; qty: string; stock_revision: string; fitment_confirmed?: true }
+export type ActualPartInput = { line_id: string; qty: string; stock_revision: string; fitment_confirmed?: true
+  /** Hanya saat stok kurang: stok fisik sebelum dipakai, atau dilewati tanpa potong stok (067). */
+  counted?: string; uncounted?: true }
 type Decision = { outcome: 'approved' | 'rejected'; channel: Channel; confirmed_at: string; actor: string | null; evidence_reference: string | null }
 type Stock = { physical: string; available: string; revision: string; rack: string; issued: string; remaining: string }
 export type QuotedLine = {
@@ -36,7 +38,7 @@ export type Quote = {
 }
 type Movement = { id: string; qty: string; at: string; actor: string | null }
 export type Issue = Movement & {
-  line_id: string; sku: string; label: string; unit: string; stock_revision: string; returnable: string
+  uncounted: boolean; line_id: string; sku: string; label: string; unit: string; stock_revision: string; returnable: string
   whole_quantity?: boolean
   returns: (Movement & { note: string })[]
 }
@@ -169,7 +171,7 @@ function issue(value: unknown): Issue {
   const row = record(value)
   return { ...movement(row), line_id: uuid(row.line_id), sku: string(row.sku), label: string(row.label), unit: string(row.unit),
     stock_revision: numeric(row.stock_revision), returnable: numeric(row.returnable), whole_quantity: row.whole_quantity === true,
-    returns: rows(row.returns, (item) => {
+    uncounted: row.uncounted === true, returns: rows(row.returns, (item) => {
       const result = record(item)
       return { ...movement(result), note: string(result.note) }
     }) }
@@ -344,7 +346,7 @@ function createApi(token: AccessToken) {
         p_quantity: fields.quantity, p_stock_revision: fields.revision, p_note: fields.note,
         ...(fields.fitmentConfirmed ? { p_fitment_confirmed: true } : {}),
       }, signal)
-      uuid(response.movement_id)
+      nullable(response.movement_id, uuid)
       return uuid(response.id)
     },
   }

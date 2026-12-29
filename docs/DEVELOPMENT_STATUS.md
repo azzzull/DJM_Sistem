@@ -2,9 +2,19 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Stok fisik dari PKB (Tahap 3) · 29 Desember 2026
+
+- **Status: migration 067 diterapkan ke produksi 29 Desember 2026 12.18 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Selesaikan Pekerjaan.** Bila stok kurang dari jumlah terpakai, petugas mengisi stok fisik sebelum dipakai atau memilih "Lewati, tandai belum diopname". Contoh: fisik 5, dipakai 2, sisa 3. Stok yang sudah cukup tetap memakai alur lama.
+- **Dilewati.** Barang tetap ditagih, stok tidak berubah dan tidak minus. Retur sebelum opname tidak mengubah stok; retur sesudah opname menambah stok.
+- **Tinjauan Owner.** Halaman Stok menampilkan "Belum diopname dari PKB" dan "Stok fisik diisi dari PKB" (100 terbaru). Yang belum diopname hilang dari daftar setelah barangnya diopname.
+- **Tidak termasuk.** Isi stok saat barang dipilih di penawaran; pengisian dilakukan saat pekerjaan diselesaikan, ketika stok dipotong. Tidak ada notifikasi ke Owner. Nota langsung tetap menolak stok kurang.
+- **Uji.** Lokal 29 Desember 2026: lint, typecheck, 57 unit test, 20 tahap uji SQL, dan suite Playwright penuh lulus (211 lulus, 1 dilewati). Belum diuji di HP nyata atau terhadap server produksi.
+- **Berikutnya.** Tahap 4 (PKB ringkas).
+
 ## Revisi hasil demo · Barang Daftar Harga dipakai di PKB dan belanja · 29 Desember 2026
 
-- **Status: migration 066 diterapkan ke produksi 29 Desember 2026 11.19 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Status: migration 066 diterapkan ke produksi 29 Desember 2026 11.19 WIB; PR #12 di-merge dan versi Worker `81575b09-9ed5-48e7-a01c-933e9542c2d6` aktif 100% sejak 11.28 WIB.** Halaman produksi belum dibuka dari sesi ini (**UNVERIFIED**).
 - **Masukkan ke Master.** Tersedia di Daftar Harga Pemasok, penawaran PKB (tab Sparepart), dan Catat Belanja. Barang masuk dengan stok 0. Owner mengisi harga jual dan barang langsung aktif; usulan Admin menunggu harga dari Owner.
 - **Penawaran.** Barang baru dari Owner langsung masuk pratinjau tanpa menghapus draf dan tetap meminta konfirmasi kecocokan kendaraan.
 - **Part number.** Ditampilkan tebal sebelum SKU di master, stok, penawaran, belanja, dan nota langsung.
@@ -14,13 +24,14 @@
 
 ## Revisi hasil demo · Import Excel dan Daftar Harga Pemasok · 29 Desember 2026
 
-- **Status: migration 065 diterapkan ke produksi 29 Desember 2026 11.04 WIB; PR #11 di-merge dan versi Worker `aed9f992-b145-4372-a542-b6d9d5cf4008` aktif 100% sejak 11.12 WIB.** Halaman produksi belum dibuka dari sesi ini (**UNVERIFIED**) dan kedua Excel belum diimport.
+- **Status: migration 065 diterapkan ke produksi 29 Desember 2026 11.04 WIB; PR #11 di-merge dan versi Worker `aed9f992-b145-4372-a542-b6d9d5cf4008` aktif 100% sejak 11.12 WIB.** Halaman produksi belum dibuka dari sesi ini (**UNVERIFIED**)
+- **Import produksi 29 Desember 2026, 12.10–12.15 WIB (izin pengguna: "Import kedua Excel").** Dijalankan dari sesi kerja lewat RPC import yang sama dengan halaman, dan tercatat atas nama akun Owner. Hasil: MANDO 1.903, HMI-QP 678, HMID 50.786 barang. Jumlah barang dan total harga per merek sama dengan Excel. Dua baris HMID dilewati karena nomor rusak (baris 6268 dan 46945). Tanggal harga: MANDO/HMI-QP 10 Desember 2026 (nama file; judul kolomnya menulis HET 01 Nov 2026), HMID 4 Maret 2026 (periode di dalam file).
+- **Dampak ke data lain.** Hanya tabel daftar harga dan catatan audit yang berubah; stok dan sparepart sama. Backup sebelum import: SHA-256 `0c5ebdd86717cf9f892f0697cd837375335174505570da4f23571c02f581f1ab`, disimpan di luar repo.
 - **Daftar Harga Pemasok.** Halaman baru di Master Data. Owner dan Admin mencari part number (dengan atau tanpa tanda hubung), nama, atau nomor referensi. Harga di sini hanya acuan.
 - **Import (Owner).** Sheet dikenali dari nama dan judul kolom; tanggal di judul diabaikan. Sheet yang belum dikenal diatur sekali lalu disimpan. Hasil pemeriksaan dikelompokkan sebelum disimpan, dan import terakhir bisa dibatalkan.
 - **Tidak termasuk.** Memasukkan barang dari daftar harga ke master sparepart atau PKB, dan penanda part number yang mirip.
 - **Dependensi baru.** `read-excel-file` (MIT), dimuat hanya saat Owner memilih file.
 - **Uji.** Lokal 29 Desember 2026: lint, typecheck, 57 unit test, dan 18 tahap uji SQL lulus. Playwright: 205 lulus, 1 dilewati (upgrade PWA), dan 1 gagal di `customer.spec.ts:272`. Penyebabnya tes memeriksa sebelum permintaan dan tata letak selesai berganti; celah permintaan itu juga terukur di master. Setelah tes diperbaiki, lulus 25 dari 25; suite penuh belum diulang sesudahnya. Import diuji dengan Excel asli. Belum diuji di HP nyata atau terhadap server produksi.
-- **Berikutnya.** Import kedua Excel oleh Owner, lalu pakai daftar harga saat menambah barang di PKB.
 
 ## Revisi hasil demo · Modal terkunci dan riwayat harga · 29 Desember 2026
 
