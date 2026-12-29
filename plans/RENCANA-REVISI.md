@@ -1,6 +1,16 @@
 # Rencana Revisi DJM
 
-Disusun 29 Desember 2026 dari [REVISI-DJM.md](REVISI-DJM.md). **Status: menunggu persetujuan. Belum ada kode, migration, atau data yang diubah.**
+Disusun 29 Desember 2026 dari [REVISI-DJM.md](REVISI-DJM.md). **Status: disetujui dikerjakan bertahap pada 29 Desember 2026. Migration 064 selesai di lokal dan belum diterapkan ke produksi.**
+
+> **Perubahan setelah jawaban Owner (29 Desember 2026).** Bagian ini mengalahkan bagian lain di dokumen ini bila berbeda.
+>
+> - **Harga Excel hanya acuan.** Import tidak mengisi modal maupun harga jual. Keduanya selalu ditetapkan Owner.
+> - **Daftar harga disimpan terpisah dari master sparepart.** Semua baris masuk sebagai katalog acuan dengan stok 0 dan bisa dicari. Barang baru masuk master saat dipakai atau dibeli. Alasannya: master mewajibkan harga jual untuk barang aktif, dan 53 ribu barang tanpa harga akan memenuhi antrean ACC serta memperlambat semua daftar.
+> - **Kelompok preview naik/turun** membandingkan harga acuan lama dan baru. Perubahan di atas 30% ditandai, dan harga jual tidak pernah ikut berubah.
+> - **HMID dan HMI-QP** diimport apa adanya dari file sekarang. Semua barang HMID masuk; nomor `USE` ditandai sudah diganti.
+> - **Migration 064 dan 065 ditukar:** 064 = modal terkunci dan riwayat harga, 065 = katalog harga acuan, pencarian, dan import. `list_price` di tabel sparepart tidak jadi dibuat.
+> - **Modal transaksi lama** tidak diisi dengan perkiraan di database. Laporan margin nanti yang menandainya.
+> - Pertanyaan lain memakai kolom usulan. Nomor 8, 9, 17, dan 18 ditanyakan lagi saat tahapnya dikerjakan.
 
 Sumber pemeriksaan: kode di commit `d489ee7`, database lokal yang dibangun dari migration 001–063, dan pembacaan produksi (hanya jumlah baris, daftar fungsi, dan setelan; tanpa data pelanggan). Fungsi dan jumlah kolom produksi cocok dengan lokal, kecuali satu fungsi tambahan `public.rls_auto_enable()` yang tidak ada di migration repo.
 

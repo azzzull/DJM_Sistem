@@ -11,6 +11,7 @@ import { RupiahInput } from '../../shared/ui/RupiahInput'
 import { SelectField } from '../../shared/ui/SelectField'
 import { DetailHeader, DetailSection } from '../../shared/ui/management'
 import type { DataColumn } from '../../shared/ui/management'
+import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { StockOpnameDialog, opnameConfirmation } from '../inventory-stock/StockOpnameDialog'
 import { StockQuantityInput, stockAmount, stockDifference, stockMillis } from '../inventory-stock/StockQuantityInput'
 import { useRead } from '../pkb/useRead'
@@ -24,7 +25,7 @@ import { groupByProduct, sparepartGroupSearch, SparepartGroups, stockWarning } f
 import { sparepartDisplayName, variantBrandLine } from './sparepartProducts'
 import type { ProductFields, SparepartProduct } from './sparepartProducts'
 import { partStatuses, procurementMethods, rackLabel, sparepartBatchLimit, useInventory } from './inventoryApi'
-import type { InventoryApi, PartRegistration, PriceFields, RegisteredVariant, Sparepart, SparepartDetail, SparepartEdit, SparepartReferenceKind } from './inventoryApi'
+import type { InventoryApi, PartRegistration, PriceChange, PriceFields, RegisteredVariant, Sparepart, SparepartDetail, SparepartEdit, SparepartReferenceKind } from './inventoryApi'
 import { variantLabel } from './sparepartVariant'
 import { isPackagedOil } from './workshopParts'
 
@@ -713,6 +714,29 @@ function SparepartEditFields({ item, proposal, referenceApi, supplierOptions, ra
   </>
 }
 
+const priceSources: Record<string, string> = { initial: 'Harga awal', manual: 'Ditetapkan Owner', purchase: 'Rata-rata belanja' }
+
+function priceChangeLabel(source: string, before: number | null, after: number | null) {
+  const label = (value: number | null) => value === null ? 'belum diisi' : formatRupiah(value)
+  return source === 'initial' || before === after ? label(after) : `${label(before)} → ${label(after)}`
+}
+
+function PriceHistory({ api, id }: { api: InventoryApi; id: string }) {
+  const [open, setOpen] = useState(false)
+  const reader = useCallback((signal: AbortSignal) => api.listPriceHistory(id, signal), [api, id])
+  const read = useRead(open ? reader : null)
+  return <details className="min-w-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary className="min-h-11 cursor-pointer py-2 font-semibold">Riwayat harga</summary>
+    {open && <InventoryRead read={read} label="Riwayat harga">{(items: PriceChange[]) => items.length === 0
+      ? <p className="field-hint">Belum ada perubahan harga.</p>
+      : <ul className="grid min-w-0 gap-2">{items.map((item) => <li key={item.id} className="grid min-w-0 gap-1 border-t border-line pt-2">
+        <span className="wrap-anywhere">Jual: {priceChangeLabel(item.source, item.oldPrice, item.newPrice)}</span>
+        <span className="wrap-anywhere">Modal: {priceChangeLabel(item.source, item.oldCost, item.newCost)}</span>
+        <span className="field-hint wrap-anywhere">{[formatWorkshopTimestamp(item.changedAt), priceSources[item.source] ?? item.source, item.actor].filter(Boolean).join(' · ')}</span>
+      </li>)}</ul>}</InventoryRead>}
+  </details>
+}
+
 export function SparepartDetailPage({ path, supplierPath, id }: { path: string; supplierPath: string; id: string }) {
   const { api, isOwner } = useInventory()
   const [params] = useSearchParams()
@@ -772,6 +796,7 @@ export function SparepartDetailPage({ path, supplierPath, id }: { path: string; 
                 ? '—' : percentage.format(pricing.margin / current.selling_price)]]),
             ] as [string, string][] : []),
           ]} />
+          {isOwner && <PriceHistory api={api} id={current.id} />}
         </DetailSection>
         <DetailSection title="Supplier dan kompatibilitas">
           <InventoryFields values={[

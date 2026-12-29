@@ -52,6 +52,10 @@ export type SparepartEdit = SparepartDetail & {
   price: string | null; legacyPrice: string | null; cost: string | null; physical: string; stockRevision: string
   unitLockReason: 'stock' | 'transaction' | null; openingEligible: boolean
 }
+export type PriceChange = {
+  id: string; source: string; actor: string | null; changedAt: string
+  oldCost: number | null; newCost: number | null; oldPrice: number | null; newPrice: number | null
+}
 export type StockCursor = { createdAt: string; id: string }
 export type StockMovement = StockCursor & {
   type: string; delta: string; before: string; after: string; actor: string | null; reason: string | null
@@ -144,6 +148,15 @@ function stockMovement(value: unknown): StockMovement {
     before: stockAmount(row.balance_before), after: stockAmount(row.balance_after), source: text(row.source_table),
     sourceId: uuid(row.source_id), sourceNumber: optional(row.source_number, text),
     actor: optional(row.actor, text), reason: optional(row.reason, text) }
+}
+
+function priceChange(value: unknown): PriceChange {
+  const row = record(value)
+  const changedAt = text(row.changed_at)
+  if (!Number.isFinite(Date.parse(changedAt))) invalid()
+  return { id: text(row.id), source: text(row.source), actor: optional(row.actor, text), changedAt,
+    oldCost: optional(row.old_cost, amount), newCost: optional(row.new_cost, amount),
+    oldPrice: optional(row.old_price, amount), newPrice: optional(row.new_price, amount) }
 }
 
 function variant(row: Record<string, unknown>): Variant {
@@ -359,6 +372,9 @@ function createInventoryApi(token: AccessToken, isOwner: boolean) {
       if (!fields.stock && (opname || movement)) invalid()
       if (fields.stock?.opening === true && (opname || !movement)) invalid()
       if (fields.stock?.opening === false && !opname) invalid()
+    },
+    async listPriceHistory(id: string, signal: AbortSignal) {
+      return list(await rpc('djm_list_sparepart_price_history', { p_sparepart_id: id }, signal), priceChange)
     },
     listVehicles: (signal: AbortSignal) => listVehicleCatalog(token, signal),
     async listPartBrands(signal: AbortSignal) {
