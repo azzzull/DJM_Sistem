@@ -2,6 +2,13 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 079 · Data dokumen
+
+- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- Menambah kolom `phone` dan `payment_info` (kosong) pada `djm.workshop_settings`, RPC Owner `djm_set_workshop_document_details`, dan kunci `customer_phone`/`odometer_km` pada `djm_get_service_order` serta `djm_get_pkb_cashier`.
+- **Uji lokal PostgreSQL 16 PASS.** Semua 31 tahap `tests/run_local.sh`, termasuk `tests/103_document_details_local.sql` (7 OK dan 3 penolakan yang diharapkan).
+- **File.** `migrations/20261229007900_079_document_details.review.sql`, SHA-256 `56c58afda18325bd10f9e62dd23c90548e130731d40205d5ce3b4071c3658922`.
+
 ## Migration 078 · Margin pada laporan Owner
 
 - **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 19.43 WIB (12:43:36Z).** Disetujui pengguna: "Ya". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–078 belum dicatat.

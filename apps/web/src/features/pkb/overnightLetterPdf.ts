@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
-import { letterAddress, letterContact, letterSignatures, letterStatement, letterTitle, letterWorkshop } from './overnightLetter'
+import { letterAddress, letterSignatures, letterStatement, letterTitle, letterWorkshop } from './overnightLetter'
+import type { Letterhead } from '../settings/workshopSettings'
 import type { OvernightLetter } from './overnightLetter'
 
 const margin = 16
@@ -13,7 +14,7 @@ const pixelsPerMm = 12
 
 type Cursor = { x: number; width: number; page: number; y: number }
 
-export function downloadOvernightLetter(letter: OvernightLetter, logo: ArrayBuffer) {
+export function downloadOvernightLetter(letter: OvernightLetter, { logo, contact }: Letterhead) {
   const pdf = new jsPDF({ format: 'a4', unit: 'mm', compress: true, putOnlyUsedFonts: true })
   pdf.setProperties({ title: letterTitle, author: letterWorkshop })
   const logoBytes = new Uint8Array(logo)
@@ -28,7 +29,7 @@ export function downloadOvernightLetter(letter: OvernightLetter, logo: ArrayBuff
   pdf.setFont('helvetica', 'normal').setFontSize(9.5)
   const addressLines: string[] = pdf.splitTextToSize(letterAddress, pageWidth - margin - headerTextX)
   pdf.text(addressLines, headerTextX, 27)
-  pdf.text(letterContact, headerTextX, 27 + addressLines.length * 4)
+  pdf.text(contact, headerTextX, 27 + addressLines.length * 4)
   pdf.setDrawColor('#ED1B24').setLineWidth(0.6)
   pdf.line(margin, 41, pageWidth - margin, 41)
   pdf.setFont('helvetica', 'bold').setFontSize(14)

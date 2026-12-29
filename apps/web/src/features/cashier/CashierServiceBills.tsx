@@ -185,8 +185,8 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
         <div><dt>Sisa</dt><dd>{balance === null ? 'Menunggu ACC tagihan' : formatRupiahCents(balance)}</dd></div>
       </dl>
       <div className="checkout-docs">
-        {invoiceReady && <PrintButton label="Cetak Invoice" build={() => invoiceDocument(pkb)} />}
-        {pkb.receipt && <PrintButton label="Cetak Kwitansi" build={() => receiptDocument(pkb)} />}
+        {invoiceReady && <PrintButton name="Invoice" build={() => invoiceDocument(pkb)} />}
+        {pkb.receipt && <PrintButton name="Kwitansi" build={() => receiptDocument(pkb)} />}
         <ButtonLink variant="ghost" to={`/servis/${pkb.pkb_id}`}>Buka PKB</ButtonLink>
       </div>
     </Card>

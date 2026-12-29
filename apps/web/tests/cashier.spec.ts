@@ -15,7 +15,7 @@ function pkbState(bill: object = approvedBill) {
   const state = { payments: [] as Payment[], receipt: null as null | string, status: 'ready_for_pickup', calls: [] as { rpc: string; args: Record<string, unknown> }[] }
   const paid = () => state.payments.reduce((sum, p) => sum + (p.kind === 'payment' ? 1 : -1) * Number(p.amount), 0)
   const detail = () => ({ pkb_id: pkbId, order_number: 'PKB-2026-00051', status: state.status, customer: 'Budi Kasir', plate: 'B 51 KSR',
-    vehicle: 'Pabrikan Uji Model Uji', checked_in_at: at, bill, net_paid: paid().toFixed(2), balance: (150000 - paid()).toFixed(2), payments: state.payments,
+    vehicle: 'Pabrikan Uji Model Uji', customer_phone: '081234567890', odometer_km: 45200, checked_in_at: at, bill, net_paid: paid().toFixed(2), balance: (150000 - paid()).toFixed(2), payments: state.payments,
     receipt: state.receipt ? { id: id(9), number: state.receipt, total: '150000.00', issued_at: at, issued_by: 'Admin Uji', bill } : null,
     can_pay: state.status !== 'completed' && !state.receipt, can_release: Boolean(state.receipt) && state.status !== 'completed' })
   const handler = (rpc: string, args: Record<string, unknown>) => {
@@ -49,6 +49,8 @@ test('Invoice borongan menulis nama jasa tanpa harga dan satu total jasa', async
     { ...line, discount: '50000.00' }, { ...line, line_id: id(5), label: 'Jasa rem', price: '50000.00', amount: '50000.00', discount: '30000.00' },
     { ...line, line_id: id(6), kind: 'part', label: 'Minyak rem', unit: 'botol', price: '30000.00', amount: '30000.00', discount: '0.00' }] })
   await stubSupabase(context, { cashier: handler })
+  await context.route('**/rpc/djm_get_workshop_settings', (route) => route.fulfill({ json: { skip_owner_approval: false, phone: '0812-0000', payment_info: 'Bank Uji 123 a.n. DJM\nBank Dua 456 a.n. DJM' } }))
+  await page.addInitScript(() => { Object.assign(window, { prints: 0, print: () => { (window as unknown as { prints: number }).prints += 1 } }) })
   await page.setViewportSize({ width: 390, height: 844 })
   await login(page, accounts.admin, '/kasir')
   await page.locator('.pkb-list-card').filter({ hasText: 'PKB-2026-00051' }).click()
@@ -59,9 +61,36 @@ test('Invoice borongan menulis nama jasa tanpa harga dan satu total jasa', async
   await expect(paper).not.toContainText('Diskon item')
   await noOverflow(page)
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Cetak Invoice' }).click()
+  await page.getByRole('button', { name: 'Unduh PDF Invoice' }).click()
   const file = await download
   if (process.env.DJM_PDF_DIR) await file.saveAs(process.env.DJM_PDF_DIR + '/invoice-borongan.pdf')
+
+  // Cetak langsung: satu lembar hitam-putih yang mengikuti lebar kertas, hilang setelah selesai mencetak.
+  await page.getByRole('button', { name: 'Cetak Invoice' }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { prints: number }).prints)).toBe(1)
+  await page.emulateMedia({ media: 'print' })
+  const sheet = page.locator('.print-sheet')
+  await expect(sheet).toContainText('Telepon: 081234567890')
+  await expect(sheet).toContainText('Kilometer: 45.200 km')
+  await expect(sheet).toContainText('Bank Uji 123 a.n. DJM')
+  await expect(sheet).toContainText('Tel./WhatsApp 0812-0000')
+  await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(['Jasa', 'Sparepart'])
+  await expect(sheet.locator('.print-row[data-strong]')).toHaveText(['Total jasaRp. 120.000', 'Total sparepartRp. 30.000', 'TOTAL TAGIHANRp. 150.000'])
+  await expect(page.locator('#root')).toBeHidden()
+  for (const width of [180, 270, 794]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => [...document.querySelectorAll('.print-sheet *')].filter((node) => node.getBoundingClientRect().right > innerWidth + 1).length), `kertas ${width}px`).toBe(0)
+  }
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await expect(sheet).toHaveCount(0)
+  if (process.env.DJM_PDF_DIR) for (const [name, width, height] of [['struk', '80mm', '260mm'], ['dotmatrix', '241mm', '140mm'], ['a4', '210mm', '297mm']] as const) {
+    // page.pdf memicu afterprint, jadi lembar dibuka lagi untuk setiap ukuran kertas.
+    await page.emulateMedia({ media: 'screen' })
+    await page.getByRole('button', { name: 'Cetak Invoice' }).click()
+    await expect(sheet).toHaveCount(1)
+    await page.emulateMedia({ media: null })
+    await page.pdf({ path: `${process.env.DJM_PDF_DIR}/cetak-${name}.pdf`, width, height, margin: { top: '5mm', bottom: '5mm', left: '5mm', right: '5mm' } })
+  }
 })
 
 test('Uang muka lalu pelunasan menerbitkan kwitansi dan menanyakan serah terima', async ({ page, context }) => {
@@ -76,7 +105,7 @@ test('Uang muka lalu pelunasan menerbitkan kwitansi dan menanyakan serah terima'
   // Tampilan kasir: panel pembayaran langsung di halaman (bukan popup), invoice dapat dicetak dari tagihan yang di-ACC.
   await expect(page.getByRole('article', { name: 'Invoice INV/PKB-2026-00051/1' })).toBeVisible()
   const invoicePdf = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Cetak Invoice' }).click()
+  await page.getByRole('button', { name: 'Unduh PDF Invoice' }).click()
   const invoiceFile = await invoicePdf
   expect(invoiceFile.suggestedFilename()).toBe('invoice-PKB-2026-00051-1.pdf')
   if (process.env.DJM_PDF_DIR) await invoiceFile.saveAs(process.env.DJM_PDF_DIR + '/invoice.pdf')
@@ -105,7 +134,7 @@ test('Uang muka lalu pelunasan menerbitkan kwitansi dan menanyakan serah terima'
   await expect(page.getByText('Kendaraan menunggu diambil.')).toBeVisible()
   await expect(page.getByText('KW-2026-00001').first()).toBeVisible()
   const receiptPdf = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Cetak Kwitansi' }).click()
+  await page.getByRole('button', { name: 'Unduh PDF Kwitansi' }).click()
   const receiptFile = await receiptPdf
   expect(receiptFile.suggestedFilename()).toBe('kwitansi-KW-2026-00001.pdf')
   if (process.env.DJM_PDF_DIR) await receiptFile.saveAs(process.env.DJM_PDF_DIR + '/kwitansi.pdf')
@@ -215,7 +244,7 @@ test('Nota langsung: Admin mengajukan, Owner ACC dengan diskon, lalu dibayar tun
   await expect(page.getByText('Nota NT-2026-00001 lunas. Kembalian Rp. 9.500.')).toBeVisible()
   expect(calls.find((call) => call.rpc === 'djm_pay_counter_sale')?.args).toMatchObject({ p_method: 'cash', p_cash_tendered: '50000.00' })
   const notaPdf = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Cetak Nota' }).click()
+  await page.getByRole('button', { name: 'Unduh PDF Nota' }).click()
   const notaFile = await notaPdf
   expect(notaFile.suggestedFilename()).toBe('nota-NT-2026-00001.pdf')
   if (process.env.DJM_PDF_DIR) await notaFile.saveAs(process.env.DJM_PDF_DIR + '/nota.pdf')

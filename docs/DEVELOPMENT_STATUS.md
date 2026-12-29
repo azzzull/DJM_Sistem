@@ -2,6 +2,16 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Dokumen dan cetak · 29 Desember 2026
+
+**Status: kandidat di branch, belum dirilis. Migration 079 belum diterapkan dan harus dipasang sebelum frontend.**
+
+- Penawaran, invoice, dan kwitansi memisahkan Jasa dan Sparepart, masing-masing dengan totalnya, lalu total keseluruhan. Penawaran kini memakai pembuat PDF yang sama dengan Kasir.
+- Telepon pelanggan dan kilometer tampil di penawaran, invoice, kwitansi, hasil pemeriksaan, dan surat inap. Nota langsung tidak terikat kendaraan, jadi hanya telepon.
+- Owner mengisi telepon bengkel (kop semua dokumen) dan nomor rekening (invoice) di Pengaturan. Selama kosong, barisnya tidak ditulis. Nomor bengkel sementara `08xx` dihapus.
+- Setiap dokumen Kasir dan penawaran punya "Unduh PDF" (A4) dan "Cetak" (hitam-putih, lebar mengikuti kertas printer: dot matrix rangkap, struk, atau A4).
+- Belum diuji pada printer fisik. Dokumen lama ikut tampil dengan data pelanggan saat ini.
+
 ## Revisi hasil demo · Laporan margin · 29 Desember 2026
 
 **Status: aktif. Migration 078 diterapkan 19.43 WIB; frontend PR 23 aktif 20.06 WIB (Worker `6fef51b9-1141-4700-8e98-4c8004bb09ee`). Belum dicoba dengan akun bengkel nyata. Uji: 30 tahap SQL, 61 unit, typecheck, lint, Playwright 223 lulus dan 1 dilewati; CI `sql` dan `web` lulus.**

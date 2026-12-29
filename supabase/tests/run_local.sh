@@ -96,4 +96,5 @@ stage 058 t99; migrate "${prefix}_t99" 59 75; check "${prefix}_t99" 99_admin_dis
 stage 058 t100; migrate "${prefix}_t100" 59 76; check "${prefix}_t100" 100_settings_update_where_local.sql
 stage 058 t101; migrate "${prefix}_t101" 59 77; check "${prefix}_t101" 101_labor_flat_display_local.sql
 stage 058 t102; migrate "${prefix}_t102" 59 78; check "${prefix}_t102" 102_margin_report_local.sql
+stage 058 t103; migrate "${prefix}_t103" 59 79; check "${prefix}_t103" 103_document_details_local.sql
 exit $status

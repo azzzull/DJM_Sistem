@@ -41,6 +41,7 @@ test('Admin tidak melihat setelan persetujuan Owner', async ({ page, context }) 
   await login(page, accounts.admin, '/lainnya/pengaturan')
   await expect(page.getByRole('heading', { name: 'Akun' })).toBeVisible()
   await expect(page.getByRole('switch', { name: 'Selesaikan tagihan tanpa ACC Owner' })).toHaveCount(0)
+  await expect(page.getByLabel('Nomor rekening')).toHaveCount(0)
 })
 
 test('Mode menyala: Admin menyetujui nota dengan catatan telepon, tetapi tidak dapat membatalkannya', async ({ page, context }) => {
@@ -72,4 +73,31 @@ test('Mode menyala: Admin menyetujui nota dengan catatan telepon, tetapi tidak d
   await expect(page.getByRole('region', { name: 'Pembayaran' })).toBeVisible()
   expect(calls.find((call) => call.rpc === 'djm_decide_counter_sale')?.args).toMatchObject({ p_outcome: 'approved', p_note: 'Owner OK lewat telepon' })
   await expect(page.getByRole('button', { name: 'Batalkan Nota' })).toHaveCount(0)
+})
+
+test('Owner mengisi telepon dan rekening untuk dokumen; kegagalan tidak dianggap tersimpan', async ({ page, context }) => {
+  let fail = true
+  const calls: unknown[] = []
+  await stubSupabase(context)
+  await context.route('**/rpc/djm_set_workshop_document_details', (route) => {
+    const args = route.request().postDataJSON() as { p_phone: string; p_payment_info: string }
+    calls.push(args)
+    return fail ? route.fulfill({ status: 500, json: { code: 'XX000', message: 'gagal' } })
+      : route.fulfill({ json: { skip_owner_approval: false, phone: args.p_phone.trim(), payment_info: args.p_payment_info } })
+  })
+  await login(page, accounts.owner, '/lainnya/pengaturan')
+  const box = page.getByRole('region', { name: 'Dokumen dan rekening' })
+  await box.getByLabel('Telepon / WhatsApp bengkel').fill(' 0812-0000')
+  await box.getByLabel('Nomor rekening').fill('Bank Uji 123 a.n. DJM')
+  await box.getByRole('button', { name: 'Simpan' }).click()
+  await expect(box.getByRole('alert')).toContainText('belum tersimpan')
+  fail = false
+  await box.getByRole('button', { name: 'Simpan' }).click()
+  await expect(box.getByRole('status')).toContainText('Tersimpan')
+  await expect(box.getByLabel('Telepon / WhatsApp bengkel')).toHaveValue('0812-0000')
+  expect(calls.at(-1)).toEqual({ p_phone: ' 0812-0000', p_payment_info: 'Bank Uji 123 a.n. DJM' })
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width}px`).toBe(0)
+  }
 })

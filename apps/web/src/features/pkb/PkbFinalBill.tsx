@@ -112,7 +112,7 @@ function BillActions({ pkbId }: { pkbId: string }) {
   if (!cashier) return null
   return <div className="flex flex-wrap items-start gap-2">
     <ButtonLink to={`/kasir?tab=servis&id=${pkbId}`}>Bayar / Pelunasan di Kasir</ButtonLink>
-    <PrintButton label="Cetak Invoice" build={async (signal) => invoiceDocument(await cashier.getPkb(pkbId, signal))} />
+    <PrintButton name="Invoice" build={async (signal) => invoiceDocument(await cashier.getPkb(pkbId, signal))} />
   </div>
 }
 

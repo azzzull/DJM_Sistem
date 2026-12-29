@@ -40,7 +40,7 @@
   - Total harga jasa boleh dibuat harga borongan atau dipotong (persen/nominal) tanpa mengubah rincian dan harga Master. Di dokumen pelanggan, borongan menulis nama setiap jasa tanpa harga dan satu harga keseluruhan, tanpa kata "borongan" (keputusan pengguna 29 Desember 2026).
   - Mode tanpa ACC Owner memakai migration 074: nilai awal mati, berlaku untuk penawaran, tagihan aktual, dan nota langsung. Diskon yang disetujui Admin tidak boleh membuat harga di bawah modal (diputuskan pengguna: "Diskon admin gaboleh lebih kurang dari harga modal"; migration 075). Catatan konfirmasi telepon tidak wajib; Owner diberi tahu setiap keputusan Admin.
   - Laporan margin dikerjakan sebelum cetak, dan margin menjadi informasi utama Laporan Bengkel (keputusan pengguna 29 Desember 2026; migration 078). Penjualan tanpa catatan modal ditampilkan terpisah, tidak dihitung bermodal Rp. 0.
-  - Cetak dokumen mendukung printer A4 dan struk/dot matrix. Belum dikerjakan.
+  - Cetak dokumen mendukung printer A4 dan struk/dot matrix. Satu lembar hitam-putih mengikuti lebar kertas printer; rangkap 3 dihasilkan kertas karbon atau jumlah salinan di printer.
   - Pertanyaan lain di rencana memakai usulan yang tertulis di sana.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.

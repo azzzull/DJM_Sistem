@@ -33,6 +33,7 @@ export type PkbPayment = { id: string; kind: 'payment' | 'refund'; amount: strin
 export type PkbReceipt = { id: string; number: string; total: string; issued_at: string; issued_by: string | null; bill: FinalBill }
 export type PkbCashier = {
   pkb_id: string; order_number: string; status: PkbStatus; customer: string; plate: string | null; vehicle: string | null
+  customer_phone: string | null; odometer_km: number | null
   bill: FinalBill | null; net_paid: string; balance: string | null; payments: PkbPayment[]; receipt: PkbReceipt | null
   can_pay: boolean; can_release: boolean
 }
@@ -111,7 +112,8 @@ function receipt(value: unknown): PkbReceipt {
 function pkbCashier(value: unknown): PkbCashier {
   const row = record(value)
   return { pkb_id: uuid(row.pkb_id), order_number: string(row.order_number), status: pkbStatus(row.status), customer: string(row.customer),
-    plate: nullable(row.plate, string), vehicle: nullable(row.vehicle, string), bill: nullable(row.bill, finalBill),
+    plate: nullable(row.plate, string), vehicle: nullable(row.vehicle, string), customer_phone: nullable(row.customer_phone, string),
+    odometer_km: nullable(row.odometer_km, count), bill: nullable(row.bill, finalBill),
     net_paid: money(row.net_paid), balance: nullable(row.balance, money), payments: rows(row.payments, payment),
     receipt: nullable(row.receipt, receipt), can_pay: bool(row.can_pay), can_release: bool(row.can_release) }
 }

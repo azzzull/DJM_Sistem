@@ -1,6 +1,8 @@
 import { jsPDF } from 'jspdf'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
-import { letterAddress, letterContact, letterWorkshop } from './overnightLetter'
+import { letterAddress, letterWorkshop } from './overnightLetter'
+import type { Letterhead } from '../settings/workshopSettings'
+import { kilometerText } from './inspectionSheet'
 import type { InspectionSheet } from './inspectionSheet'
 
 const margin = 16
@@ -16,7 +18,7 @@ const signatures = ['Mekanik pemeriksa', 'Pelanggan / pemilik']
 /** Font bawaan PDF hanya mendukung aksara Latin; karakter lain diganti agar teks tetap terbaca. */
 function latin(value: string) { return value.normalize('NFC').replace(/[^\x20-\x7e\u00a0-\u00ff]/gu, '?') }
 
-export function downloadInspectionPdf(sheet: InspectionSheet, logo: ArrayBuffer, photos: readonly string[], printedAt: Date) {
+export function downloadInspectionPdf(sheet: InspectionSheet, { logo, contact }: Letterhead, photos: readonly string[], printedAt: Date) {
   const pdf = new jsPDF({ format: 'a4', unit: 'mm', compress: true, putOnlyUsedFonts: true })
   pdf.setProperties({ title: `${title} ${sheet.number}`, author: letterWorkshop })
   const logoBytes = new Uint8Array(logo)
@@ -30,7 +32,7 @@ export function downloadInspectionPdf(sheet: InspectionSheet, logo: ArrayBuffer,
   pdf.setFont('helvetica', 'normal').setFontSize(9.5)
   const address: string[] = pdf.splitTextToSize(letterAddress, right - textX)
   pdf.text(address, textX, 27)
-  pdf.text(letterContact, textX, 27 + address.length * 4)
+  pdf.text(contact, textX, 27 + address.length * 4)
   pdf.setDrawColor('#ED1B24').setLineWidth(0.6)
   pdf.line(margin, 41, right, 41)
   pdf.setFont('helvetica', 'bold').setFontSize(14)
@@ -52,7 +54,9 @@ export function downloadInspectionPdf(sheet: InspectionSheet, logo: ArrayBuffer,
     ['Nomor PKB', sheet.number],
     ['Tanggal periksa', sheet.inspectedAt ? formatWorkshopTimestamp(sheet.inspectedAt) : formatWorkshopTimestamp(printedAt.toISOString())],
     ['Pelanggan', sheet.customer || 'Belum tercatat'],
+    ['Telepon', sheet.phone ?? 'Belum tercatat'],
     ['Kendaraan', [sheet.vehicle, sheet.plate].filter(Boolean).join(', ') || 'Belum tercatat'],
+    ['Kilometer', kilometerText(sheet.odometerKm)],
     ['Mekanik pemeriksa', sheet.mechanics.join(', ') || '-'],
   ]
   pdf.setFontSize(9.5)

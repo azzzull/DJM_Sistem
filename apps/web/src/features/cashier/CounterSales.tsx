@@ -280,7 +280,7 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
         <p className="subheading wrap-anywhere">{sale.buyer_name ?? 'Pembeli umum'}{sale.buyer_phone && ` · ${sale.buyer_phone}`}</p>
       </div></div>
       <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
-      {sale.status === 'paid' && <div className="checkout-docs"><PrintButton label="Cetak Nota" build={() => saleDocument(sale)} /></div>}
+      {sale.status === 'paid' && <div className="checkout-docs"><PrintButton name="Nota" build={() => saleDocument(sale)} /></div>}
     </Card>
     {notice && <p role="status" className="notice">{notice}</p>}
     <div className={sideNeeded ? 'checkout' : 'grid min-w-0 gap-4'}>
