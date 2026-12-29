@@ -4,14 +4,14 @@
 
 ## Revisi hasil demo · Jasa diketik manual di PKB · 29 Desember 2026
 
-- **Status: selesai di lokal; migration 071 dan frontend belum dirilis.** Dirilis bersama 070 atas permintaan pengguna.
+- **Status: migration 071 diterapkan ke produksi 29 Desember 2026 15.32 WIB; frontend aktif 15.41 WIB (Worker `17c23d6f-e968-4530-862c-8a24404f3544`).**
 - **Perilaku.** Di Catat Pengecekan dan Penawaran ada "Ketik Jasa Manual" (nama dan harga). Jasa langsung terpilih, bisa ditawarkan, dan hanya terlihat di PKB itu. Harganya bisa diganti lewat "Ubah Harga"; penawaran yang sudah terbit tidak berubah. Nama yang sudah ada di Master ditolak.
 - **Owner.** Jasa muncul di Persetujuan. Pilihannya "Masukkan ke Master Jasa" atau "Khusus PKB Itu Saja"; PKB asalnya tetap berjalan dengan pilihan mana pun.
 - **Berikutnya.** Tambahan jasa/sparepart lisan saat PKB berjalan, lalu mode tanpa ACC Owner.
 
 ## Revisi hasil demo · Sparepart "ALL" · 29 Desember 2026
 
-- **Status: selesai di lokal; migration 070 dan frontend belum dirilis.**
+- **Status: migration 070 diterapkan ke produksi 29 Desember 2026 15.32 WIB; frontend aktif 15.41 WIB (Worker `17c23d6f-e968-4530-862c-8a24404f3544`).**
 - **Arti "ALL".** Semua model satu merek mobil, bukan semua mobil. File HMID hanya memuat Hyundai. Isinya 1.549 barang, banyak di antaranya alat bengkel dan soket kabel.
 - **Perilaku.** Barang "ALL" di Master muncul di penawaran untuk semua mobil merek itu, dan Admin tetap mencentang konfirmasi. Barang tidak ditandai universal; tanda itu tetap dipasang manual di detail sparepart. Untuk merek lain, barang tidak ditolak dan bisa dicari dengan "Tampilkan juga SKU".
 - **Daftar Harga** menampilkan "Semua model Hyundai", bukan "ALL".
