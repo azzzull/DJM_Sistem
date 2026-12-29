@@ -4,12 +4,13 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 064 · Modal terkunci saat barang keluar dan riwayat harga
 
-- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit.
+- **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 064 pada 29 Desember 2026. Dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-29 03:32:58Z (10.32 WIB). Tidak ada entri ledger untuk 20261229006400; ledger 050–064 perlu direkonsiliasi sebelum memakai `supabase db push`. Kepala file masih bertuliskan kandidat karena isi file dipertahankan sesuai SHA-256.
 - **File.** `migrations/20261229006400_064_cost_lock_and_price_history.review.sql`, SHA-256 `0592E50DEDC5CA70281CB338B646AF2EAAF11999914CCBEDB1C8D6F61B3CFEDA`.
 - **Isi.** Kolom `stock_movements.unit_cost` yang diisi trigger untuk barang keluar; tabel `sparepart_price_history` yang diisi trigger dan tidak bisa diubah; RPC baca khusus Owner `djm_list_sparepart_price_history`. Mutasi lama tetap tanpa modal.
 - **Uji lokal PostgreSQL 16 PASS.** `tests/run_local.sh`: `tests/89_cost_lock_and_price_history_local.sql` 5 OK dan empat penolakan sesuai harapan; tes 73 dan 75–88 tetap lulus. Tes 83, 86, 87, dan 88 juga lulus di atas skema 001–064.
 - **Backup dan restore PASS.** Backup data 29 Desember 2026 lewat endpoint baca-saja, SHA-256 `0D286BF072DE5B67C39FB34F0F09C27DE377B94F0C97E1DE6CB925495859B2B2`, diserahkan ke pengguna dan tidak masuk repo. Dipulihkan ke skema lokal 001–063: isi 94 tabel sama persis. Tidak termasuk: `push_config`, `push_subscriptions`, kata sandi login, dan foto di storage.
-- **Rehearsal PASS.** 064 diterapkan ke salinan data produksi itu: isi seluruh tabel lama identik sebelum dan sesudah; dua harga lama tercatat sebagai riwayat awal. PostgreSQL 17 belum diuji.
+- **Rehearsal PASS.** 064 diterapkan ke salinan data produksi itu: isi seluruh tabel lama identik sebelum dan sesudah; dua harga lama tercatat sebagai riwayat awal.
+- **Preflight dan postflight produksi PASS.** Tepat sebelum penerapan, isi data sama dengan backup di atas. Sesudahnya, sidik isi 96 tabel lama identik, empat fungsi baru sama dengan file, tiga trigger aktif, dan RPC tertutup bagi `anon`. Alur belum dicoba lewat aplikasi produksi.
 
 ## Migration 063 · PKB Rp. 0 dan penitipan kendaraan
 

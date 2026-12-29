@@ -4,11 +4,11 @@
 
 ## Revisi hasil demo · Modal terkunci dan riwayat harga · 29 Desember 2026
 
-- **Status: selesai di lokal; migration 064 dan frontend belum dirilis.** Rencana: [RENCANA-REVISI](../plans/RENCANA-REVISI.md).
+- **Status: migration 064 diterapkan ke produksi 29 Desember 2026 10.32 WIB; frontend belum dirilis.** Rencana: [RENCANA-REVISI](../plans/RENCANA-REVISI.md).
 - **Modal per transaksi.** Barang keluar menyimpan modal saat itu, sebagai dasar laporan margin.
-- **Riwayat harga.** Owner melihat perubahan harga jual dan modal di Detail Sparepart. RPC baru `djm_list_sparepart_price_history`; sebelum 064 diterapkan, bagian ini menampilkan pesan API belum tersedia.
+- **Riwayat harga.** Owner melihat perubahan harga jual dan modal di Detail Sparepart. RPC baru `djm_list_sparepart_price_history`.
 - **Uji.** Lokal 29 Desember 2026: lint, typecheck, 55 unit test, 17 tahap uji SQL, dan 44 uji Playwright bagian sparepart, stok, rak, belanja, dan lebar layar lulus. Suite Playwright penuh belum dijalankan.
-- **Berikutnya.** Terapkan 064 setelah diizinkan, tonjolkan part number, lalu katalog harga acuan dan import (065).
+- **Berikutnya.** Tonjolkan part number, lalu katalog harga acuan dan import (065).
 
 ## Perbaikan Tahap 3, bagian pertama · 28 Desember 2026
 

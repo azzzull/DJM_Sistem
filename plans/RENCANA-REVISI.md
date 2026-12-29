@@ -1,6 +1,6 @@
 # Rencana Revisi DJM
 
-Disusun 29 Desember 2026 dari [REVISI-DJM.md](REVISI-DJM.md). **Status: disetujui dikerjakan bertahap pada 29 Desember 2026. Migration 064 selesai di lokal dan belum diterapkan ke produksi.**
+Disusun 29 Desember 2026 dari [REVISI-DJM.md](REVISI-DJM.md). **Status: disetujui dikerjakan bertahap pada 29 Desember 2026. Migration 064 sudah diterapkan ke produksi.**
 
 > **Perubahan setelah jawaban Owner (29 Desember 2026).** Bagian ini mengalahkan bagian lain di dokumen ini bila berbeda.
 >
