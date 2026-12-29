@@ -2,6 +2,13 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 077 · Tanda harga borongan jasa
+
+- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- Menambah kolom `labor_flat` (bawaan `false`) pada `pkb_quote_reviews` dan `pkb_final_bills`, overload `djm_decide_pkb_quote_review` dan `djm_decide_pkb_final_bill` dengan `p_labor_flat`, serta tanda itu di bacaan penawaran, tagihan, dan kwitansi. Tanda tangan RPC lama tetap ada.
+- **Uji lokal PostgreSQL 16 PASS.** Semua 29 tahap `tests/run_local.sh`, termasuk `tests/101_labor_flat_display_local.sql` (7 OK dan 2 penolakan yang diharapkan).
+- **File.** `migrations/20261229007700_077_labor_flat_display.review.sql`, SHA-256 `bb9615f4338d95ee795848a3a93218e6d45a098e01d08dec293a588558588330`.
+
 ## Migration 076 · Perbaikan simpan setelan Owner
 
 - **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 18.45 WIB (11:45:47Z).** Disetujui pengguna: "Ya". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–076 belum dicatat.

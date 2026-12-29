@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { quoteDiscount, quoteSheet } from '../../src/features/pkb/quoteSheet.ts'
+import { flatBill, quoteDiscount, quoteSheet } from '../../src/features/pkb/quoteSheet.ts'
 
 const line = (label: string, qty: string, price: string, amount: string) => ({
   id: label, kind: 'part', reference_id: label, label, qty, unit: 'pcs', price, amount,
@@ -56,4 +56,24 @@ test('diskon 10% untuk dua pekerjaan hanya tersisa di pekerjaan yang belum direv
   const review = { status: 'approved', estimate_ids: ['q1', 'q2'], discount_type: 'percent', discount_value: '10.00', line_discounts: [] } as never
   const discount = quoteDiscount([{ id: 'a', quoteId: 'q1', amount: 17500000n }, { id: 'b', quoteId: 'q3', amount: 5000000n }], [review])
   assert.deepEqual(discount, { item: 0n, order: 1750000n })
+})
+
+test('borongan: nama jasa tanpa harga, satu harga keseluruhan jasa, total sama dengan ACC Owner', () => {
+  const pkb = { number: 'PKB-4', customer: 'Budi', plate: 'B 1 A', vehicle: 'Kia' } as never
+  const labor = (label: string, amount: string) => ({ ...line(label, '1.000', amount, amount), kind: 'labor' })
+  const jobs = [job('Mesin', 'sent', [labor('Bongkar', '300000.00'), line('Oli', '1.000', '100000.00', '100000.00')]),
+    job('Kaki', 'sent', [labor('Pasang', '200000.00')])] as never
+  const review = { status: 'approved', labor_flat: true, estimate_ids: ['Mesin', 'Kaki'], discount_type: 'percent', discount_value: '10.00',
+    line_discounts: [{ line_id: 'Bongkar', amount: '60000.00' }, { line_id: 'Pasang', amount: '40000.00' }, { line_id: 'Oli', amount: '5000.00' }] } as never
+  const sheet = quoteSheet(pkb, jobs, [review])
+  assert.deepEqual(sheet.sections.map(({ lines, subtotal }) => [lines.map(({ label, priced }) => [label, priced]), subtotal]),
+    [[[['Bongkar', false], ['Oli', true]], 10000000n], [[['Pasang', false]], 0n]])
+  // 500.000 − 100.000 = 400.000 jasa; + oli 100.000 − 5.000, lalu diskon 10%.
+  assert.deepEqual([sheet.labor, sheet.subtotal, sheet.discount, sheet.total], [40000000n, 50000000n, { item: 500000n, order: 4950000n }, 44550000n])
+  assert.equal(quoteSheet(pkb, jobs, [{ ...(review as object), labor_flat: false } as never]).total, sheet.total)
+
+  const lines = [{ kind: 'labor', amount: '300000.00', discount: '100000.00' }, { kind: 'part', amount: '100000.00', discount: '5000.00' }] as never
+  const flat = flatBill({ lines, labor_flat: true })
+  assert.deepEqual([flat.labor.length, flat.others.length, flat.cut, flat.net], [1, 1, 10000000n, 20000000n])
+  assert.deepEqual([flatBill({ lines, labor_flat: false }).cut, flatBill({ lines, labor_flat: false }).labor.length], [0n, 0])
 })

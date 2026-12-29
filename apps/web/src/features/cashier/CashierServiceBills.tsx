@@ -193,7 +193,7 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
     {notice && <p role="status" className="notice">{notice}</p>}
     <div className="checkout">
       <div className="checkout-main">
-        {paper ? <BillPaper pkb={header} lines={paper.lines} totals={billTotals(paper)}
+        {paper ? <BillPaper pkb={header} lines={paper.lines} totals={billTotals(paper)} laborFlat={paper.labor_flat}
           title={pkb.receipt ? `Kwitansi ${pkb.receipt.number}` : paper.status === 'approved' ? `Invoice ${invoiceNumber(pkb.order_number, paper.version)}` : 'Tagihan (menunggu ACC Owner)'} />
           : <Card className="p-4"><EmptyState title="Tagihan aktual belum dibuat" description="Uang muka tetap dapat dicatat sejak PKB dibuat." /></Card>}
         <Card className="grid min-w-0 gap-2 p-4 sm:p-5">

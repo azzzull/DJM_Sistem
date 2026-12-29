@@ -2,6 +2,15 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Dokumen borongan jasa · 29 Desember 2026
+
+**Status: kandidat di branch, belum dirilis. Migration 077 belum diterapkan dan harus dipasang sebelum frontend.**
+
+- Bila harga jasa borongan, PDF penawaran, invoice, dan kwitansi menulis nama setiap jasa tanpa harga, lalu satu baris "Total jasa". Kata "borongan" dan potongannya tidak ditulis. Sparepart tetap berharga per baris.
+- Migration 077 menambah tanda `labor_flat` pada ACC penawaran dan tagihan akhir, dengan overload baru dua RPC keputusan. Dokumen lama tidak berubah.
+- Tagihan akhir terisi otomatis dari penawaran borongan: jumlah harga jasa yang dikerjakan setelah potongan. Bisa diubah sebelum disetujui.
+- "Potong %" dan "Potong Rp" tetap tampil per baris sebagai diskon item. Lembar penawaran di layar staf tetap menampilkan rincian.
+
 ## Revisi hasil demo · Harga borongan jasa · 29 Desember 2026
 
 - **Status: frontend aktif 18.53 WIB (Worker `9137110e-d97d-45cd-a7e3-26352b63dcdb`). Tidak perlu migration.**
