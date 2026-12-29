@@ -19,7 +19,7 @@ import type { Sparepart } from '../inventory-master/inventoryApi'
 import { PartCodes } from '../inventory-master/InventoryUi'
 import { PriceListPicker } from '../price-list/PriceListPicker'
 import type { AddedPart } from '../price-list/priceListApi'
-import { useUniversalParts } from '../inventory-master/universalApi'
+import { useBrandWideParts, useUniversalParts } from '../inventory-master/universalApi'
 import { isPackagedOil, partFitment } from '../inventory-master/workshopParts'
 import { BillTotals, DiscountFields, useDiscountDraft } from './DiscountEditor'
 import type { EditorLine } from './DiscountEditor'
@@ -183,8 +183,9 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
   const validConfig = context.configuration?.id ?? none
   const fitmentConfig = context.configuration?.catalog_active ? validConfig : none
   const universal = useUniversalParts()
+  const brandWide = useBrandWideParts()
   const scope = { configurationId: fitmentConfig === none ? null : fitmentConfig, modelId: context.model_id, year: context.year,
-    universal: universal.ids }
+    universal: universal.ids, brandId: context.brand_id, brandWide }
   const activeParts = items.filter((item) => item.master_status === 'active')
   const partPrices = new Map(activeParts.map((item) => [
     item.id, item.price_status === 'official' && item.selling_price !== null ? String(item.selling_price) : null,

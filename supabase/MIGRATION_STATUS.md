@@ -2,6 +2,13 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 070 · Sparepart "ALL" untuk semua model satu merek
+
+- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit. Aplikasi versi baru tetap berjalan tanpa 070, tetapi barang "ALL" belum muncul otomatis di penawaran.
+- **Isi.** Satu fungsi baca, `djm_list_brand_wide_spareparts`. Tidak ada tabel, kolom, atau data yang berubah.
+- **File.** `migrations/20261229007000_070_brand_wide_spareparts.review.sql`, SHA-256 `1011357b4909fde2c993ce0187bb53206486138c83b0966c74757d6b5c94de27`.
+- **Uji.** `tests/run_local.sh` 23 tahap lulus di PostgreSQL 16 lokal, termasuk `95_brand_wide_spareparts_local.sql`.
+
 ## Migration 069 · Model mobil dan pemasok dari Daftar Harga
 
 - **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 14.16 WIB (07:16:42Z).** Disetujui pengguna: "Pasang 069 dan rilis setelah tesnya lulus". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–069 belum dicatat.

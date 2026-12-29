@@ -64,6 +64,7 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, dan menyelesaikan pe
     inventory(rpc) {
       expect(rpc).toBe('djm_list_inventory_spareparts')
       return ok([{ ...product, vehicle_configurations: [{ ...configuration, verified: true }] }, alternate,
+        { ...product, id: id(79), sku: 'SP-070-SEMERK', name: 'Pembersih Uji' }, { ...product, id: id(80), sku: 'SP-070-MEREKLAIN', name: 'Pembersih Lain' },
         ...([{ ...product, id: id(27), sku: 'SP-042-OLI', name: 'Oli Uji', category: 'Oli Kemasan',
           unit: 'botol', available_stock: 0, specification: '5W-30 API SP 4 L', part_number: null },
         { ...product, id: id(76), sku: 'SP-044-OLI', name: 'Oli Terverifikasi', category: 'Oli Kemasan',
@@ -166,6 +167,9 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, dan menyelesaikan pe
     },
   })
 
+  await context.route('**/rpc/djm_list_brand_wide_spareparts', (route) => route.request().method() === 'OPTIONS' ? route.fallback()
+    : route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, json: [
+      { id: id(79), brand_id: id(25), brand: 'Pabrikan Uji' }, { id: id(80), brand_id: id(99), brand: 'Pabrikan Lain' }] }))
   await page.setViewportSize({ width: 320, height: 720 })
   await login(page, accounts.admin, '/servis/' + pkbId)
   await expect(page.getByRole('region', { name: 'Riwayat' })).toContainText(description)
@@ -180,6 +184,9 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, dan menyelesaikan pe
   const search = offer.getByRole('searchbox', { name: 'Cari' })
   await expect(partList.getByRole('listitem').filter({ hasText: 'SP-044-OLI' })).toContainText('Kecocokan terverifikasi')
     await expect(partList.getByText(/SP-040-ALT|SP-044-PENDING/)).toHaveCount(0)
+    // "ALL" dari pemasok berlaku untuk semua model merek itu saja.
+    await expect(partList.getByRole('listitem').filter({ hasText: 'SP-070-SEMERK' })).toContainText('Semua model Pabrikan Uji menurut pemasok, periksa kecocokannya')
+    await expect(partList.getByText(/SP-070-MEREKLAIN/)).toHaveCount(0)
     // Tercatat untuk model mobil ini dari daftar harga: muncul tanpa centang, tetapi belum dianggap terverifikasi.
     await expect(partList.getByRole('listitem').filter({ hasText: 'SP-069-MODEL' })).toContainText('Tercatat untuk model mobil ini, periksa kecocokannya')
     await search.fill('SP-042-LAIN')

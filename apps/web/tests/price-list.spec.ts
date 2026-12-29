@@ -104,7 +104,7 @@ test('Admin mencari harga acuan, melihat stok master, dan tidak bisa membuka imp
       if (rpc === 'djm_get_price_list_history') return { status: 200, json: [{ id: 'a', price: 771561, old_price: 700000, price_date: '2026-03-04', file_name: 'hmid.xlsx' }] }
       expect(rpc).toBe('djm_search_price_list')
       return { status: 200, json: args.p_query === '5172002000'
-        ? { total: 2, items: [item, { ...item, id: partId, brand: 'HMI-QP', part_number: '51720-02000HMI', replaced: false, models: ['Hyundai Palisade', 'Hyundai Santa Fe TM'], supplier: 'PT Cakra Indonesia Autopart',
+        ? { total: 2, items: [item, { ...item, id: partId, brand: 'HMI-QP', part_number: '51720-02000HMI', fitment: 'HYUNDAI, ALL', replaced: false, models: ['Hyundai Palisade', 'Hyundai Santa Fe TM'], supplier: 'PT Cakra Indonesia Autopart',
           master: { id: partId, sku: 'SP-000001', unit: 'pcs', stock: 3 } }] }
         : { total: 0, items: [] } }
     },
@@ -124,7 +124,7 @@ test('Admin mencari harga acuan, melihat stok master, dan tidak bisa membuka imp
   await expect(rows.last().getByRole('link', { name: 'SP-000001 · Stok 3 pcs' })).toBeVisible()
   await rows.first().getByRole('button', { name: 'Detail 51720-02000' }).click()
   await expect(table.getByRole('list', { name: 'Riwayat harga acuan' })).toContainText('Rp. 700.000 → Rp. 771.561')
-  await expect(rows.last()).toContainText('Hyundai Palisade, Hyundai Santa Fe TM')
+  await expect(rows.last()).toContainText('Hyundai Palisade, Hyundai Santa Fe TM, Semua model HYUNDAI')
   await noOverflow(page)
   await page.setViewportSize({ width: 320, height: 800 })
   const compact = page.getByRole('list', { name: 'Daftar harga pemasok' })

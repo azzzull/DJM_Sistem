@@ -88,4 +88,5 @@ stage 058 t92; migrate "${prefix}_t92" 59 67; check "${prefix}_t92" 92_pkb_stock
 stage 058 t93; migrate "${prefix}_t93" 59 68; check "${prefix}_t93" 93_pkb_mechanic_non_stock_local.sql
 stage 058 t94; migrate "${prefix}_t94" 59 68; seed "${prefix}_t94" 94_price_list_vehicles_seed_local.sql; migrate "${prefix}_t94" 69 69
 check "${prefix}_t94" 94_price_list_vehicles_local.sql
+stage 058 t95; migrate "${prefix}_t95" 59 70; check "${prefix}_t95" 95_brand_wide_spareparts_local.sql
 exit $status

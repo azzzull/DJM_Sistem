@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAccessToken } from '../auth/AuthProvider'
 import { catalogRpc } from '../vehicle-catalog/catalogApi'
-import { parseUniversalIds } from './universalIds'
+import { parseBrandWide, parseUniversalIds } from './universalIds'
+import type { BrandWide } from './universalIds'
 
 export function universalError(error: unknown) {
   if (!navigator.onLine) return 'Anda sedang offline. Sambungkan internet dan coba lagi.'
@@ -15,6 +16,21 @@ export function universalError(error: unknown) {
 }
 
 const none: ReadonlySet<string> = new Set()
+const noBrandWide: BrandWide = new Map()
+
+/** Sparepart yang ditulis pemasok untuk semua model satu merek mobil. Hanya pelengkap: bila gagal dimuat, barang tetap bisa dicari. */
+export function useBrandWideParts() {
+  const token = useAccessToken()
+  const [parts, setParts] = useState(noBrandWide)
+  useEffect(() => {
+    if (!token) return
+    const controller = new AbortController()
+    catalogRpc(token)('djm_list_brand_wide_spareparts', undefined, controller.signal)
+      .then((data) => setParts(parseBrandWide(data))).catch(() => undefined)
+    return () => controller.abort()
+  }, [token])
+  return parts
+}
 
 /** Daftar sparepart yang berlaku untuk semua kendaraan. Kosong bila flag mati. */
 export function useUniversalParts() {
