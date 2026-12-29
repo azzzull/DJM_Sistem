@@ -211,3 +211,37 @@ test('Hanya Owner membatalkan belanja yang sudah diterima, dengan alasan dan ver
   expect(statuses).toEqual([{ p_request_key: expect.any(String), p_id: id(201), p_version: 1, p_note: 'Salah catat' }])
   expect(url).toContain(id(201))
 })
+
+test('Owner memasukkan barang dari Daftar Harga lalu langsung mencatat belanjanya', async ({ page }) => {
+  const saves: Record<string, unknown>[] = []
+  let added: Record<string, unknown> | null = null
+  const bearing = { ...filter, id: id(3), sku: 'SP-000103', name: 'BEARING-FR WHEEL HUB - HMID', part_number: '51720-02000', stock: '0' }
+  await stubSupabase(page.context(), {
+    inventory: () => ok([]),
+    priceList(rpc, args) {
+      if (rpc === 'djm_add_price_list_item_to_master') { added = args; return ok({ id: bearing.id, sku: bearing.sku, master_status: 'active' }) }
+      return ok({ total: 1, items: [{ id: id(500), brand: 'HMID', part_number: '51720-02000', name: 'BEARING-FR WHEEL HUB', category: null, reference_numbers: null,
+        fitment: null, price: 771561, price_date: '2026-03-04', replaced: false, master: null }] })
+    },
+    materialPurchase(rpc, args, account) {
+      if (rpc === 'djm_list_material_parts') return ok(added ? [filter, bearing] : [filter])
+      if (rpc === 'djm_save_material_purchase') saves.push(args)
+      return ok(purchaseJson(id(200), saves[0]!, 'received', 1, account.fullName))
+    },
+  })
+  await login(page, accounts.owner, '/belanja/baru')
+  await page.getByRole('combobox', { name: 'Cari sparepart' }).fill('51720')
+  await page.getByRole('button', { name: 'Masukkan 51720-02000 ke Master' }).click()
+  await page.getByRole('button', { name: 'Simpan ke Master' }).click()
+  await expect(page.getByText('Isi harga jual lebih dari Rp. 0.')).toBeVisible()
+  await page.getByLabel(/^Harga jual/).fill('900000')
+  await page.getByLabel(/^Harga jual/).press('Enter')
+  const line = page.getByRole('list', { name: 'Barang di belanja' })
+  await expect(line).toContainText('51720-02000 · SP-000103')
+  expect(added).toMatchObject({ p_item_id: id(500), p_unit: 'pcs', p_unit_cost: null, p_selling_price: '900000' })
+  expect(saves).toHaveLength(0)
+  await page.getByLabel(/^Harga beli BEARING/).fill('700000')
+  await page.getByRole('button', { name: 'Simpan & Masukkan Stok' }).click()
+  await expect.poll(() => saves.length).toBe(1)
+  expect(saves[0]!.p_lines).toEqual([{ sparepart_id: bearing.id, qty: '1', unit_cost: '700000.00' }])
+})

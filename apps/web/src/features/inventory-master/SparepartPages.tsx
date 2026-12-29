@@ -18,7 +18,7 @@ import { useRead } from '../pkb/useRead'
 import { configurationFitmentLabel, configurationLabel, useConfigurations } from '../vehicle-catalog/configurationApi'
 import type { VehicleConfiguration } from '../vehicle-catalog/configurationApi'
 import { ConfigurationFitmentFields, configurationFitmentsFromForm } from './ConfigurationFitmentFields'
-import { field, InventoryDialog, InventoryDirectory, InventoryFields, InventoryRead } from './InventoryUi'
+import { field, InventoryDialog, InventoryDirectory, InventoryFields, InventoryRead, PartCodes } from './InventoryUi'
 import { RackForm } from './RackForm'
 import { SparepartCompatibility } from './SparepartCompatibility'
 import { groupByProduct, sparepartGroupSearch, SparepartGroups, stockWarning } from './SparepartGroups'
@@ -112,8 +112,7 @@ export function SparepartDirectoryPage({ path }: { path: string }) {
     { key: 'item', label: 'Varian', rowHeader: true, width: '34%', render: (item) => <div className="variant-cell">
       <Link to={skuHref(item)} className="management-row-link variant-cell-title whitespace-normal wrap-anywhere">
         {variantBrandLine(item) || 'Merek belum dicatat'}</Link>
-      <span className="subheading text-xs wrap-anywhere">{[item.specification, item.part_number && `No. part ${item.part_number}`, item.sku]
-        .filter(Boolean).join(' · ')}</span>
+      <span className="subheading text-xs wrap-anywhere">{item.specification && `${item.specification} · `}<PartCodes item={item} /></span>
     </div> },
     { key: 'stock', label: 'Stok', width: '16%', render: (item) => <div className="grid justify-items-start gap-1 wrap-anywhere">
       <span>{stockLabel(item)}</span><PartStockBadge item={item} />
@@ -126,7 +125,7 @@ export function SparepartDirectoryPage({ path }: { path: string }) {
     { key: 'item', label: group ? 'SKU / Varian' : 'Nama / SKU', rowHeader: true, width: '25%', render: (item) => <>
       <Link to={skuHref(item)} className="management-row-link whitespace-normal wrap-anywhere">{group ? item.sku : item.name}</Link>
       {!group && <div className="subheading text-xs wrap-anywhere">
-        {item.sku}
+        <PartCodes item={item} />
       </div>}
       <div className="subheading text-xs wrap-anywhere">{variantLabel(item)}</div>
     </> },

@@ -253,7 +253,11 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       return
     }
 
-    if (options.priceList && /^\/rest\/v1\/rpc\/djm_(search_price_list|get_price_list_(history|import)|list_price_list_(profiles|imports)|save_price_list_profile|(start|apply|revert)_price_list_import|upload_price_list_rows)$/.test(url.pathname)) {
+    if (!options.priceList && url.pathname.endsWith('/rpc/djm_search_price_list')) {
+      await send({ status: 200, json: { total: 0, items: [] } })
+      return
+    }
+    if (options.priceList && /^\/rest\/v1\/rpc\/djm_(search_price_list|add_price_list_item_to_master|get_price_list_(history|import)|list_price_list_(profiles|imports)|save_price_list_profile|(start|apply|revert)_price_list_import|upload_price_list_rows)$/.test(url.pathname)) {
       expect(request.headers()['content-profile']).toBe('public')
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Price list RPC called without authorized staff')

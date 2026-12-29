@@ -9,7 +9,7 @@ import { PageHeader } from '../../shared/ui/PageHeader'
 import { Button, ButtonLink, Card, StatusBadge } from '../../shared/ui/primitives'
 import { rackLabel, useInventory } from '../inventory-master/inventoryApi'
 import type { InventoryApi, Sparepart, StockCursor, StockDetail, StockMovement } from '../inventory-master/inventoryApi'
-import { InventoryDirectory, InventoryFields, InventoryRead } from '../inventory-master/InventoryUi'
+import { InventoryDirectory, InventoryFields, InventoryRead, PartCodes } from '../inventory-master/InventoryUi'
 import { fitmentLabel, variantLabel } from '../inventory-master/sparepartVariant'
 import { procurementForPart } from '../procurement/procurementPrefill'
 import { useRead } from '../pkb/useRead'
@@ -109,7 +109,7 @@ function StockDirectory({ path, items: allItems }: { path: string; items: StockI
     searchValues={(item) => [item.name, item.sku, item.brand, item.part_number, item.specification, item.catalog.rack,
       item.catalog.rackName, ...compatibleModels(item.catalog)]}
     cardSummary={(item) => <>
-      <span>{item.sku}</span><AvailabilityBadge available={item.catalog.available} />
+      <span><PartCodes item={item} /></span><AvailabilityBadge available={item.catalog.available} />
       <span className="basis-full">{variantLabel(item)}</span>
       <span className="basis-full">Fisik {listQuantity(item)} · Tersedia {listQuantity(item)}</span>
       <span className="basis-full">Rak {location(item.catalog) ?? '—'}</span>

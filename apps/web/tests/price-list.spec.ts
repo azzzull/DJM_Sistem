@@ -124,3 +124,27 @@ test('Admin mencari harga acuan, melihat stok master, dan tidak bisa membuka imp
   await page.goto(`${path}/import`)
   await expect(page.getByLabel(/^File Excel pemasok/)).toHaveCount(0)
 })
+
+test('Admin mengajukan barang dari Daftar Harga ke master, dan kegagalan tidak menggandakan permintaan', async ({ page, context }) => {
+  const requests: Record<string, unknown>[] = []
+  await stubSupabase(context, {
+    priceList(rpc, args) {
+      if (rpc === 'djm_add_price_list_item_to_master') {
+        requests.push(args)
+        return requests.length === 1 ? { status: 503, json: { message: 'terputus' } } : { status: 200, json: { id: partId, sku: 'SP-000009', master_status: 'pending' } }
+      }
+      return { status: 200, json: { total: 1, items: [{ ...item, master: requests.length > 1 ? { id: partId, sku: 'SP-000009', unit: 'pcs', stock: 0 } : null }] } }
+    },
+  })
+  await login(page, accounts.admin, path)
+  await page.getByRole('button', { name: 'Masukkan 51720-02000 ke Master' }).click()
+  await expect(page.getByLabel(/^Harga jual/)).toHaveCount(0)
+  await noOverflow(page)
+  await page.getByRole('button', { name: 'Ajukan ke Owner' }).click()
+  await expect(page.getByRole('alert')).toContainText('tidak akan dobel')
+  await page.getByRole('button', { name: 'Ajukan ke Owner' }).click()
+  await expect(page.getByRole('link', { name: 'SP-000009 · Stok 0 pcs' })).toBeVisible()
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toEqual(requests[0])
+  expect(requests[0]).toMatchObject({ p_item_id: item.id, p_unit: 'pcs', p_unit_cost: null, p_selling_price: null })
+})

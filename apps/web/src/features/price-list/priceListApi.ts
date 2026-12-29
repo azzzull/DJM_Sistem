@@ -19,6 +19,7 @@ export type PriceListItem = {
   id: string; brand: string; partNumber: string; name: string; category: string | null; references: string | null; fitment: string | null
   price: number; priceDate: string; replaced: boolean; master: { id: string; sku: string; unit: string; stock: number } | null
 }
+export type AddedPart = { id: string; sku: string; active: boolean }
 export type PriceListHistory = { id: string; price: number; oldPrice: number | null; priceDate: string; fileName: string }
 export type PriceListImport = { id: string; fileName: string; priceDate: string; status: ImportStatus; expectedRows: number }
 export type ImportRow = {
@@ -85,6 +86,10 @@ function createPriceListApi(rpc: ReturnType<typeof catalogRpc>) {
         return { id: text(row.id), price: number(row.price), oldPrice: optional(row.old_price, number), priceDate: text(row.price_date), fileName: text(row.file_name) }
       })
     },
+    async addToMaster(key: string, id: string, unit: string, cost: string | null, price: string | null, signal: AbortSignal): Promise<AddedPart> {
+      const row = record(await rpc('djm_add_price_list_item_to_master', { p_key: key, p_item_id: id, p_unit: unit, p_unit_cost: cost, p_selling_price: price }, signal))
+      return { id: text(row.id), sku: text(row.sku), active: text(row.master_status) === 'active' }
+    },
     async profiles(signal: AbortSignal): Promise<PriceListProfile[]> {
       return list(await rpc('djm_list_price_list_profiles', undefined, signal), (value) => {
         const row = record(value)
@@ -133,6 +138,20 @@ export function usePriceList() {
   const token = useAccessToken()
   return { api: useMemo(() => createPriceListApi(catalogRpc(token ?? noToken)), [token]),
     isOwner: state.status === 'authenticated' && state.staff.role === 'owner' }
+}
+
+export function addToMasterError(error: unknown) {
+  if (!navigator.onLine) return 'Anda sedang offline. Sambungkan internet dan coba lagi.'
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : null
+  switch (code) {
+    case 'DJ095': case '23505': return 'Part number ini sudah ada di Master Sparepart. Cari lagi di daftar.'
+    case 'PGRST202': return 'Fitur ini belum tersedia pada server.'
+    case 'P0002': return 'Barang sudah tidak ada di Daftar Harga. Cari lagi.'
+    case '42501': return 'Akses ditolak. Harga hanya boleh diisi Owner.'
+    case 'PGRST301': case 'PGRST303': return 'Sesi tidak berlaku. Masuk kembali untuk melanjutkan.'
+    case '22023': case '23514': case 'DJ060': case 'DJ081': return 'Periksa satuan dan harga, lalu coba lagi.'
+    default: return 'Barang belum dipastikan tersimpan. Coba lagi, barang tidak akan dobel.'
+  }
 }
 
 export function priceListError(error: unknown) {

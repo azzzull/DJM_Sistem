@@ -2,6 +2,13 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 066 · Barang Daftar Harga masuk master
+
+- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit.
+- **File.** `migrations/20261229006600_066_price_list_to_master.review.sql`, SHA-256 `a55a6edcb13520fe95ed791d4cff24a093b2e64cb41045401d173074c3603ecf`.
+- **Isi.** Satu RPC baru, `djm_add_price_list_item_to_master`. Tidak ada tabel atau fungsi lama yang diubah. Barang dibuat lewat registrasi sparepart yang ada, dengan stok 0; harga acuan tidak disalin ke modal atau harga jual.
+- **Uji lokal PostgreSQL 16 PASS.** `tests/91_price_list_to_master_local.sql` 5 OK dan empat penolakan sesuai harapan; `tests/run_local.sh` lulus 19 tahap.
+
 ## Migration 065 · Katalog harga acuan dan import Excel
 
 - **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 11.04 WIB (04:04:01Z).** Disetujui pengguna: "Pasang migration 065 dan rilis halaman import". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–065 belum dicatat dan perlu rekonsiliasi sebelum memakai jalur CLI.

@@ -11,6 +11,9 @@ import { Button, Card, FormField, Input } from '../../shared/ui/primitives'
 import { DatePicker } from '../../shared/ui/DatePicker'
 import { useCurrentStaff } from '../auth/AuthProvider'
 import { useInventory } from '../inventory-master/inventoryApi'
+import { PartCodes } from '../inventory-master/InventoryUi'
+import { PriceListPicker } from '../price-list/PriceListPicker'
+import type { AddedPart } from '../price-list/priceListApi'
 import { StockQuantityInput, stockMillis } from '../inventory-stock/StockQuantityInput'
 import { quantityText } from '../pkb/PkbEstimationForms'
 import { useCommand } from '../pkb/useCommand'
@@ -93,6 +96,13 @@ function PurchaseEditor({ api, parts, purchase }: { api: MaterialPurchaseApi; pa
     setLines((current) => [...current, { key: crypto.randomUUID(), kind: 'existing', part, qty: '1',
       price: (part.last_cost ?? part.unit_cost ?? '').replace(/\.00$/, '') }])
   }
+  async function addCatalogPart({ id }: AddedPart, signal: AbortSignal) {
+    const part = (await api.parts(signal)).find((entry) => entry.id === id)
+    if (!part) throw new Error('Sparepart baru belum terbaca.')
+    setLines((current) => [...current, { key: crypto.randomUUID(), kind: 'existing', part, qty: '1', price: part.unit_cost?.replace(/\.00$/, '') ?? '' }])
+    setError('')
+    setQuery('')
+  }
   const term = query.trim().toLocaleLowerCase('id-ID')
   const matches = term.length < 2 ? [] : parts.filter((part) => [part.name, part.sku, part.part_number].some((field) =>
     field?.toLocaleLowerCase('id-ID').includes(term))).slice(0, 30)
@@ -158,11 +168,12 @@ function PurchaseEditor({ api, parts, purchase }: { api: MaterialPurchaseApi; pa
         <div className="form-field">
           <label className="field-label" htmlFor={searchId}>Cari sparepart</label>
           <SearchableCombobox id={searchId} query={query} onQuery={setQuery} onSelect={addPart} placeholder="Nama, SKU, atau nomor part"
-            options={matches.map((part) => ({ id: part.id, label: `${part.name} · ${part.sku} · stok ${quantityText(part.stock, part.unit)}${
+            options={matches.map((part) => ({ id: part.id, label: `${[part.part_number, part.name, part.sku].filter(Boolean).join(' · ')} · stok ${quantityText(part.stock, part.unit)}${
               part.master_status !== 'active' ? ' · menunggu persetujuan' : ''}` }))} />
           {term.length >= 2 && !matches.length && <p className="field-hint" role="status">
-            Tidak ditemukan. Gunakan “Barang baru” untuk sparepart yang belum ada di Master Sparepart.</p>}
+            Tidak ada di Master Sparepart. Pilih dari Daftar Harga di bawah, atau gunakan “Barang baru”.</p>}
         </div>
+        <PriceListPicker query={query} onAdded={addCatalogPart} />
         {lines.length > 0 && <ul className="belanja-lines" aria-label="Barang di belanja">
           {lines.map((line, index) => line.kind === 'existing'
             ? <ExistingLineCard key={line.key} line={line} status={status} onChange={(change) => update(line.key, change)} onRemove={() => remove(line.key)} />
@@ -237,7 +248,7 @@ function ExistingLineCard({ line, status, onChange, onRemove }: {
     <div className="belanja-line-head">
       <div className="min-w-0">
         <strong className="wrap-anywhere">{part.name}</strong>
-        <p className="field-hint">{[part.sku, `stok ${quantityText(part.stock, part.unit)}`, part.unit_cost && `modal ${money(part.unit_cost)}`,
+        <p className="field-hint"><PartCodes item={part} />{' · '}{[`stok ${quantityText(part.stock, part.unit)}`, part.unit_cost && `modal ${money(part.unit_cost)}`,
           part.last_cost && `beli terakhir ${money(part.last_cost)}`, part.master_status !== 'active' && 'menunggu persetujuan Owner']
           .filter(Boolean).join(' · ')}</p>
       </div>

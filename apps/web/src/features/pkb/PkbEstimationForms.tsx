@@ -15,6 +15,10 @@ import { RupiahInput } from '../../shared/ui/RupiahInput'
 import { SelectField } from '../../shared/ui/SelectField'
 import { useCurrentStaff } from '../auth/AuthProvider'
 import { useInventory } from '../inventory-master/inventoryApi'
+import type { Sparepart } from '../inventory-master/inventoryApi'
+import { PartCodes } from '../inventory-master/InventoryUi'
+import { PriceListPicker } from '../price-list/PriceListPicker'
+import type { AddedPart } from '../price-list/priceListApi'
 import { useUniversalParts } from '../inventory-master/universalApi'
 import { isPackagedOil, partFitment } from '../inventory-master/workshopParts'
 import { BillTotals, DiscountFields, useDiscountDraft } from './DiscountEditor'
@@ -139,11 +143,12 @@ function planQty(value: string) { return value.includes('.') ? value.replace(/0+
 type QuoteCollector = (values: FormData) => QuoteDraft
 
 /** Bagian penawaran untuk satu pekerjaan. Dipakai di dalam form penawaran PKB yang memuat beberapa pekerjaan sekaligus. */
-function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, reload, onLines, active, tab, query, slot, included, showSubtotal }: {
+function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, reload, onLines, active, tab, query, slot, included, showSubtotal, onCatalogPart }: {
   api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; catalog: QuoteCatalog
   register: (jobId: string, collector: QuoteCollector | null) => void; reload: (signal: AbortSignal) => Promise<void>
   onLines: (jobId: string, lines: EditorLine[]) => void
   active: boolean; tab: 'service' | 'part' | 'nonstock'; query: string; slot: HTMLElement | null; included: boolean; showSubtotal: boolean
+  onCatalogPart: (part: Sparepart) => void
 }) {
   const term = query.trim().toLocaleLowerCase('id-ID')
   const latest = job.quotes[0]
@@ -249,6 +254,17 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
     setParts((current) => current.map((part) => part.key === key ? { ...part, ...patch } : part))
   }
 
+  const { api: inventory } = useInventory()
+  const [catalogNotice, setCatalogNotice] = useState('')
+  async function addCatalogPart({ id, sku, active: usable }: AddedPart, signal: AbortSignal) {
+    if (!usable) { setCatalogNotice(`${sku} diajukan ke Owner. Bisa ditawarkan setelah Owner menetapkan harga jual.`); return }
+    const part = await inventory.getPart(id, signal)
+    if (!part) throw new Error('Sparepart baru belum terbaca.')
+    onCatalogPart(part)
+    if (parts.length < maxParts) setParts((entries) => [...entries, { key: crypto.randomUUID(), partId: id, quantity: '1' }])
+    setCatalogNotice(`${sku} masuk ke penawaran. Centang kecocokannya di pratinjau.`)
+  }
+
   const collect: QuoteCollector = (values) => {
     if (price.result.status === 'loading') throw new Error('Tarif jasa masih dimuat. Coba lagi sebentar.')
 
@@ -314,7 +330,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
         return <div key={row.key} className="grid min-w-0 gap-1 border-b border-dashed border-line pb-2">
           <div className="qb-quote-row">
             <span className="min-w-0 wrap-anywhere">{current ? sparepartTitle(current) : 'Pilih sparepart'}<br />
-              <span className="qb-hint">{current ? `${current.sku} · ` : ''}{unit ? estimateMoney(unit) + ' / ' + (current?.unit ?? '') : 'Harga perlu ditetapkan Owner.'}</span></span>
+              <span className="qb-hint">{current && <><PartCodes item={current} />{' · '}</>}{unit ? estimateMoney(unit) + ' / ' + (current?.unit ?? '') : 'Harga perlu ditetapkan Owner.'}</span></span>
             <button type="button" className="qb-icon-remove" aria-label={'Hapus sparepart ' + (index + 1)}
               onClick={() => setParts((entries) => entries.filter(({ key }) => key !== row.key))}><Trash2 size={14} aria-hidden="true" /></button>
           </div>
@@ -437,7 +453,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
             const f = fitments.get(item.id)
             const unit = partPrices.get(item.id)
             return <li key={item.id} className="qb-cat-row">
-              <div><strong>{sparepartTitle(item)}</strong><p className="qb-hint">{[item.sku, item.catalog ? `stok ${item.catalog.available} ${item.unit}` : null].filter(Boolean).join(' · ')}</p>
+              <div><strong>{sparepartTitle(item)}</strong><p className="qb-hint"><PartCodes item={item} />{item.catalog && ` · stok ${item.catalog.available} ${item.unit}`}</p>
                 {f?.label && <p className="qb-hint">{f.label}</p>}</div>
               <div className="qb-cat-end">
                 <span className="qb-money">{unit ? estimateMoney(unit) : 'Belum ada harga'}</span>
@@ -447,6 +463,8 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
             </li>
           })}
         </ul>
+        {catalogNotice && <p role="status" className="field-hint">{catalogNotice}</p>}
+        {active && <PriceListPicker query={query} onAdded={addCatalogPart} />}
       </>}
       {tab === 'nonstock' && <>
       <div className="grid min-w-0 gap-2">
@@ -595,7 +613,10 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
     if (collector) collectors.current.set(id, collector)
     else collectors.current.delete(id)
   }, [])
-  const catalogData = catalog.result.status === 'ready' ? catalog.result.data : null
+  // Barang yang baru dimasukkan dari Daftar Harga ditambahkan tanpa memuat ulang katalog, supaya draf tidak hilang.
+  const [newParts, setNewParts] = useState<Sparepart[]>([])
+  const loaded = catalog.result.status === 'ready' ? catalog.result.data : null
+  const catalogData = useMemo<QuoteCatalog | null>(() => loaded && [loaded[0], [...loaded[1], ...newParts], loaded[2]], [loaded, newParts])
   const multiple = list.length > 1
   const decideKey = useRef(crypto.randomUUID())
   /** Petakan kunci baris form ke id baris penawaran yang baru terbit, lalu setujui pengajuan Owner sendiri. */
@@ -723,9 +744,9 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
           <button key={key} role="tab" type="button" aria-selected={tab === key} onClick={() => setTab(key)}>{text}</button>)}
       </div>
       {tab !== 'nonstock' && <div className="qb-search"><Search aria-hidden="true" size={18} />
-        <input type="search" className="field-control qb-search-input" aria-label="Cari" placeholder={tab === 'service' ? 'Cari jasa…' : 'Cari nama, merek, SKU…'}
+        <input type="search" className="field-control qb-search-input" aria-label="Cari" placeholder={tab === 'service' ? 'Cari jasa…' : 'Cari part number, nama, merek…'}
           value={query} onChange={(event) => setQuery(event.target.value)} /></div>}
-      {list.map((entry) => <QuoteJobSection key={entry.id} api={api} context={context} job={entry} pkbNumber={pkbNumber} catalog={catalogData}
+      {list.map((entry) => <QuoteJobSection key={entry.id} api={api} context={context} job={entry} pkbNumber={pkbNumber} onCatalogPart={(part) => setNewParts((current) => [...current, part])} catalog={catalogData}
         register={register} reload={reload} onLines={onLines} active={entry.id === activeId} tab={tab} query={query}
         slot={slots[entry.id] ?? null} included={included.has(entry.id) && !saved.current.has(entry.id)} showSubtotal={included.size > 1} />)}
     </section>}
