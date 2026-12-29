@@ -2,9 +2,17 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
-## Migration 079 · Data dokumen
+## Migration 080 · Pindah tangan dan riwayat servis
 
 - **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- Menambah RPC `djm_transfer_vehicle_ownership` (Owner dan Admin, diaudit, ditolak bila ada PKB atau titipan aktif) dan `djm_get_vehicle_service_record`. Tidak mengubah tabel atau data yang ada.
+- **Uji lokal PostgreSQL 16 PASS.** Semua 32 tahap `tests/run_local.sh`, termasuk `tests/104_vehicle_ownership_transfer_local.sql` (8 OK dan 5 penolakan yang diharapkan).
+- **File.** `migrations/20261229008000_080_vehicle_ownership_transfer.review.sql`, SHA-256 `fcd58e4beed2562cc7455d0e488d2e750e9c2720cf74c16bb7c3bc62ca9bc9ec`.
+
+## Migration 079 · Data dokumen
+
+- **Status: diterapkan ke produksi** `ymxaebpmxtsecbdrsfrr` pada 2026-12-29T13:31Z (HTTP 201) lewat Management API, dengan izin pengguna. Ledger `schema_migrations` belum dicatat.
+- Cadangan sebelum pemasangan: 101 tabel, SHA-256 `888530c25c25bd52e01359461cccdb68e87cf964d580191f0f36be422bcfaecb` (di luar repo). Sidik isi tabel sama sebelum dan sesudah. RPC baru hanya untuk authenticated; anon ditolak.
 - Menambah kolom `phone` dan `payment_info` (kosong) pada `djm.workshop_settings`, RPC Owner `djm_set_workshop_document_details`, dan kunci `customer_phone`/`odometer_km` pada `djm_get_service_order` serta `djm_get_pkb_cashier`.
 - **Uji lokal PostgreSQL 16 PASS.** Semua 31 tahap `tests/run_local.sh`, termasuk `tests/103_document_details_local.sql` (7 OK dan 3 penolakan yang diharapkan).
 - **File.** `migrations/20261229007900_079_document_details.review.sql`, SHA-256 `56c58afda18325bd10f9e62dd23c90548e130731d40205d5ce3b4071c3658922`.

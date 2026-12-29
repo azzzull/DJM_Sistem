@@ -361,7 +361,7 @@ export function VehicleForm({
                             <VehicleCandidates
                                 result={candidatePage}
                                 enteredPlate={registrationDraft.plate}
-                                customerName={customer.name}
+                                customer={customer}
                                 onUseExisting={(id) =>
                                     onUseExisting(id, customer.id)
                                 }

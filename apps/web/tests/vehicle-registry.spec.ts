@@ -456,3 +456,84 @@ test('Owner melihat penolakan dependensi lalu konfirmasi kendaraan nonaktif dari
   await expect(page.getByText('Nonaktif', { exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Daftar Kendaraan' })).toHaveAttribute('href', path)
 })
+
+test('Admin memindahkan kepemilikan dari detail; riwayat servis pemilik lama tetap tampil tanpa data pribadi', async ({ page, context }, info) => {
+  let owner = customers[0]!
+  let version = 1
+  const calls: Record<string, unknown>[] = []
+  await stubSupabase(context, { customer: customerResponse, vehicleRegistry(rpc, args) {
+    if (rpc === 'djm_get_vehicle_detail') return { status: 200, json: { ...detail, owner_name: owner.name, row_version: version } }
+    expect(rpc).toBe('djm_transfer_vehicle_ownership')
+    calls.push(args)
+    if (calls.length === 1) return { status: 400, json: { code: '23514', message: 'aktif', details: 'transfer_active_pkb' } }
+    owner = customers[1]!
+    version = 2
+    return { status: 200, json: { vehicle_id: vehicleId, row_version: 2, is_active: true } }
+  } })
+  await context.route('**/rpc/djm_get_vehicle_service_record', (route) => route.fulfill({ json: { total: 2,
+    owners: [{ id: idAt(60), valid_from: '2026-12-29', valid_to: null }, { id: idAt(61), valid_from: '2026-01-02', valid_to: '2026-12-29' }],
+    visits: [
+      { id: idAt(70), number: 'PKB-2026-00070', status: 'in_progress', checked_in_at: '2026-12-29T03:00:00Z', odometer_km: null, complaint: null, previous_owner: version === 1 ? false : true,
+        jobs: [{ id: idAt(71), description: 'Ganti kampas rem', done: false }], items: [] },
+      { id: idAt(72), number: 'PKB-2026-00010', status: 'completed', checked_in_at: '2026-03-01T03:00:00Z', odometer_km: 45200, complaint: 'Rem bunyi', previous_owner: true,
+        jobs: [{ id: idAt(73), description: 'Servis berkala', done: true }],
+        items: [{ id: idAt(74), service: true, description: 'Jasa ganti oli', qty: '1', unit: null }, { id: idAt(75), service: false, description: 'Oli mesin', qty: '3.500', unit: 'liter' }] },
+    ] } }))
+  await login(page, accounts.admin, `${path}/${vehicleId}`)
+  const record = page.getByRole('region', { name: 'Riwayat servis' })
+  await expect(record.getByText('Oli mesin · 3,5 liter')).toBeVisible()
+  await expect(record.getByText('45.200 km')).toBeVisible()
+  await expect(record.getByText('Ganti kampas rem (belum selesai)')).toBeVisible()
+  await expect(record).not.toContainText('Pelanggan QA')
+  await expect(record).not.toContainText('Rp.')
+  await page.getByRole('region', { name: 'Kepemilikan' }).getByRole('button', { name: 'Pindah Tangan' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Pindah Tangan' })
+  await keyboardChoose(dialog.getByRole('combobox', { name: 'Cari pelanggan' }), 'Pelanggan Lain')
+  await expect(dialog.getByText('QAVIN012')).toBeVisible()
+  const move = dialog.getByRole('button', { name: 'Pindahkan Kendaraan' })
+  await dialog.getByRole('textbox', { name: 'Alasan pindah tangan' }).fill('Dibeli dari pemilik lama')
+  await move.click()
+  await expect(dialog.getByRole('alert')).toContainText('Cocokkan identitas')
+  expect(calls).toHaveLength(0)
+  await dialog.getByRole('checkbox').check()
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 })
+    await noOverflow(page)
+    expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+    if (width === 390) await page.screenshot({ path: info.outputPath('transfer-390.png') })
+  }
+  await move.click()
+  await expect(dialog.getByRole('alert')).toContainText('PKB yang belum selesai')
+  await move.click()
+  await expect(page.getByText('Kendaraan sekarang milik Pelanggan Lain.')).toBeVisible()
+  expect(calls.at(-1)).toEqual({ p_vehicle_id: vehicleId, p_expected_version: 1, p_customer_id: otherCustomerId, p_identity_confirmed: true, p_note: 'Dibeli dari pemilik lama' })
+  await expect(page.getByRole('region', { name: 'Kepemilikan' })).toContainText('Pelanggan Lain')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await record.screenshot({ path: info.outputPath('record-390.png') })
+})
+
+test('PKB: kendaraan milik pelanggan lain dipindahkan lalu langsung terpilih', async ({ page, context }) => {
+  let moved = false
+  await stubSupabase(context, { customer: customerResponse, catalog: () => ({ status: 200, json: catalog }),
+    vehicles: () => ({ status: 200, json: moved ? [row] : [] }),
+    vehicleRegistry(rpc, args) {
+      if (rpc === 'djm_get_vehicle_detail') return { status: 200, json: { ...detail, chassis_number: null, chassis_verified: false } }
+      if (rpc === 'djm_find_vehicle_candidates') return { status: 200, json: { classification: 'potential', total_matches: 1, has_more: false,
+        items: [{ ...candidate, ownership: 'other_customer', matched_by: ['plate'], verified_chassis: false }] } }
+      expect(rpc).toBe('djm_transfer_vehicle_ownership')
+      expect(args).toMatchObject({ p_vehicle_id: vehicleId, p_customer_id: customerId })
+      moved = true
+      return { status: 200, json: { vehicle_id: vehicleId, row_version: 2, is_active: true } }
+    } })
+  const dialog = await openPkb(page)
+  await enterPlate(dialog)
+  await chooseCatalog(dialog)
+  await dialog.getByRole('button', { name: 'Simpan kendaraan' }).click()
+  await dialog.getByRole('button', { name: 'Pindah Tangan' }).click()
+  await expect(dialog.getByText(/Nomor rangka belum tercatat/)).toBeVisible()
+  await dialog.getByRole('textbox', { name: 'Alasan pindah tangan' }).fill('Dibeli dari pemilik lama')
+  await dialog.getByRole('checkbox', { name: /sudah saya cocokkan/ }).check()
+  await dialog.getByRole('button', { name: 'Pindahkan Kendaraan' }).click()
+  await expect(page.getByRole('radio', { name: 'Hyundai Trajet · B 1200 QA' })).toBeChecked()
+  await expect(dialog).toHaveCount(0)
+})

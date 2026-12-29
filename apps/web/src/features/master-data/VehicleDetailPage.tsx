@@ -6,11 +6,13 @@ import { DetailHeader, DetailSection, ResponsiveDataList } from '../../shared/ui
 import { Button } from '../../shared/ui/primitives'
 import { VehicleOilSection } from '../oil-reminder/OilHistory'
 import { useRead } from '../pkb/useRead'
+import { VehicleServiceRecord } from '../vehicles/VehicleServiceRecord'
 import { useVehicleRegistry } from '../vehicles/vehicleApi'
 import type { IdentityHistory } from '../vehicles/vehicleApi'
 import { RegisteredConfigurationSummary } from '../vehicle-catalog/RegisteredConfigurationField'
 import { vehicleMake, vehiclePath, VehicleStatusBadge } from './VehicleDirectoryPage'
 import { VehicleManagementDialog } from './VehicleManagementDialog'
+import { VehicleTransferDialog } from './VehicleTransferDialog'
 import type { VehicleManagementAction } from './VehicleManagementDialog'
 
 const dateFormatter = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeZone: 'UTC' })
@@ -39,6 +41,7 @@ export function VehicleDetailPage({ id }: { id: string }) {
   const registry = useVehicleRegistry()
   const staff = useCurrentStaff()
   const [editing, setEditing] = useState<VehicleManagementAction | null>(null)
+  const [transferring, setTransferring] = useState(false)
   const [notice, setNotice] = useState('')
   const owner = staff?.role === 'owner'
   const { state } = useLocation()
@@ -83,17 +86,16 @@ export function VehicleDetailPage({ id }: { id: string }) {
         </dl>
         {vehicle.active && !canManage && <p className="subheading mt-3">Layanan perubahan kendaraan belum tersedia.</p>}
       </DetailSection>
-      <DetailSection title="Kepemilikan">
+      <DetailSection title="Kepemilikan" action={canManage && <Button variant="ghost" onClick={() => { setNotice(''); setTransferring(true) }}>Pindah Tangan</Button>}>
         <dl className="management-details">
           <div><dt>Pemilik aktif</dt><dd>{vehicle.ownerName || '—'}</dd></div>
           <div><dt>Terdaftar sejak</dt><dd>{vehicle.ownerSince ? formatDate(vehicle.ownerSince) : '—'}</dd></div>
         </dl>
-        <p className="subheading mt-3">Riwayat dan penyelesaian kepemilikan menunggu P2-04.</p>
       </DetailSection>
+      <VehicleServiceRecord vehicleId={id} version={vehicle.version} />
       <VehicleOilSection vehicleId={id} active={vehicle.active} />
       <HistorySection title="Riwayat nomor polisi" history={vehicle.plateHistory} />
       <HistorySection title="Riwayat nomor mesin" history={vehicle.engineHistory} />
-      <DetailSection title="Riwayat servis"><p className="subheading">Riwayat servis menunggu integrasi PKB.</p></DetailSection>
     </div>}
     {canManage && vehicle && registry && editing && <VehicleManagementDialog action={editing} vehicle={vehicle}
       registry={registry} owner={owner} onDismiss={() => setEditing(null)} onSaved={() => {
@@ -101,5 +103,7 @@ export function VehicleDetailPage({ id }: { id: string }) {
         setNotice(editing === 'deactivate' ? 'Kendaraan dinonaktifkan.' : 'Perubahan kendaraan disimpan.')
         retry()
       }} />}
+    {transferring && vehicle && <VehicleTransferDialog vehicleId={id} plate={vehicle.plate} onDismiss={() => setTransferring(false)}
+      onDone={(customer) => { setTransferring(false); setNotice(`Kendaraan sekarang milik ${customer.name}.`); retry() }} />}
   </>
 }

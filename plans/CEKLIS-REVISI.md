@@ -52,16 +52,16 @@ Pengisian stok muncul saat pekerjaan diselesaikan, bukan saat barang dipilih.
 ## Dokumen dan cetak (Tahap 5)
 
 - [x] PDF penawaran, invoice, kwitansi, dan nota
-- [ ] Jasa dan sparepart dipisah lalu ditotal. Siap, menunggu rilis
-- [ ] KM mobil dan nomor telepon pelanggan di semua dokumen. Siap, menunggu rilis
-- [ ] Nomor rekening di invoice. Siap, menunggu rilis
-- [ ] Cetak 3 lapis. Siap, menunggu rilis
+- [x] Jasa dan sparepart dipisah lalu ditotal
+- [x] KM mobil dan nomor telepon pelanggan di semua dokumen
+- [x] Nomor rekening di invoice
+- [x] Cetak 3 lapis
 
 ## Kendaraan dan riwayat (Tahap 6)
 
-- [ ] Cari plat atau nomor rangka lalu pindah tangan. **Sebagian:** pencarian sudah ada, pindah tangan belum
-- [ ] Riwayat servis mengikuti nomor rangka
-- [ ] Halaman service record, termasuk riwayat dari pemilik lama
+- [ ] Cari plat atau nomor rangka lalu pindah tangan. Siap, menunggu rilis
+- [ ] Riwayat servis mengikuti nomor rangka. Siap, menunggu rilis
+- [ ] Halaman service record, termasuk riwayat dari pemilik lama. Siap, menunggu rilis (di Detail Kendaraan)
 
 ## Pengingat (Tahap 7)
 

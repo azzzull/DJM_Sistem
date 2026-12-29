@@ -1,23 +1,28 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button, Card, StatusBadge } from '../../shared/ui/primitives'
 import { OwnershipTransferForm } from './OwnershipTransferForm'
+import type { Customer } from './selection'
 import { normalizeIdentity } from './vehicleRegistration'
 import type { CandidatePage, VehicleCandidate } from './vehicleRegistration'
 
 const matchLabels = { plate: 'Nomor polisi', chassis: 'Nomor rangka', engine: 'Nomor mesin' }
 
-export function VehicleCandidates({ result, customerName, enteredPlate, onUseExisting }: {
+export function VehicleCandidates({ result, customer, enteredPlate, onUseExisting }: {
   result: CandidatePage
-  customerName: string
+  customer: Pick<Customer, 'id' | 'name'>
   enteredPlate: string
   onUseExisting: (id: string) => void
 }) {
   const kind = result.classification
+  const panel = useRef<HTMLDivElement>(null)
   const [transfer, setTransfer] = useState<VehicleCandidate | null>(null)
   const selectedTransfer = transfer && result.items.find(({ vehicleId, ownership }) =>
     vehicleId === transfer.vehicleId && ownership === 'other_customer')
-  if (selectedTransfer) return <OwnershipTransferForm customerName={customerName}
-    vehicleLabel={vehicleSummary(selectedTransfer)} onBack={() => setTransfer(null)} />
+  if (selectedTransfer) return <div ref={panel}><OwnershipTransferForm vehicleId={selectedTransfer.vehicleId} customer={customer}
+    onBack={() => setTransfer(null)} onDone={() => {
+      panel.current?.closest('dialog')?.close()
+      onUseExisting(selectedTransfer.vehicleId)
+    }} /></div>
   const plate = normalizeIdentity(enteredPlate)
 
   return (
@@ -77,8 +82,7 @@ function CandidateCard({ candidate, canReuse, onUseExisting, onReview }: {
       ) : candidate.ownership === 'other_customer' ? (
         <div className="grid justify-items-start gap-2">
           <p>Kendaraan terdaftar dengan kepemilikan berbeda.</p>
-          <p className="subheading">Hubungi pengelola untuk memeriksa pemilik kendaraan.</p>
-          <Button variant="ghost" onClick={onReview}>Periksa Kepemilikan</Button>
+          {candidate.isActive && <Button variant="ghost" onClick={onReview}>Pindah Tangan</Button>}
         </div>
       ) : <p className="subheading">Cocokkan identitas dan kepemilikan secara manual sebelum melanjutkan.</p>}
     </Card>
