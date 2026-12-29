@@ -2,16 +2,27 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Tambahan lisan dan pemasok HMID · 29 Desember 2026
+
+- **Status: migration 072 dan 073 diterapkan ke produksi 29 Desember 2026 16.34 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Tambahan lisan.** Di PKB yang sudah punya pekerjaan disetujui, tambahkan pekerjaan lalu Buat Penawaran. Centang "Pelanggan sudah setuju lisan", isi nama yang menyetujui dan lewat apa. Jasa, sparepart master, dan barang manual bisa sekaligus. Tambahan langsung disetujui dan bisa dikerjakan; item, jam, admin, kanal, dan nama tampil di lembar penawaran. Total dan tagihan aktual ikut berubah.
+- **Owner.** Diberi tahu tanpa perlu ACC. Tagihan aktual tetap di-ACC Owner. Tambahan lisan tidak bisa diberi diskon di form ini; diskon tetap di tagihan aktual.
+- **Batasan.** Hanya untuk pekerjaan baru. Merevisi penawaran yang sudah ada, dan pekerjaan pertama di PKB, tetap lewat alur biasa. RPC baru: `djm_issue_pkb_verbal_quote`; kolom baru `estimate_versions.verbal_approver`.
+- **Pemasok HMID.** Hyundai Motor Indonesia dibuat di Master Pemasok dan dihubungkan ke daftar harga HMID, sehingga barang HMID yang dimasukkan ke Master langsung terhubung.
+- **Pengujian.** Lint, typecheck, unit test, 25 tahap uji SQL, dan suite Playwright penuh (216 lulus, 1 dilewati) lulus secara lokal.
+- **Pengaturan produksi.** Saat dicek 29 Desember 2026, `pkb_quote_review_settings.required` bernilai `false`: keputusan pelanggan bisa dicatat tanpa ACC Owner atas penawaran.
+- **Berikutnya.** Mode tanpa ACC Owner di Pengaturan.
+
 ## Revisi hasil demo · Jasa diketik manual di PKB · 29 Desember 2026
 
-- **Status: selesai di lokal; migration 071 dan frontend belum dirilis.** Dirilis bersama 070 atas permintaan pengguna.
+- **Status: migration 071 diterapkan ke produksi 29 Desember 2026 15.32 WIB; frontend aktif 15.41 WIB (Worker `17c23d6f-e968-4530-862c-8a24404f3544`).**
 - **Perilaku.** Di Catat Pengecekan dan Penawaran ada "Ketik Jasa Manual" (nama dan harga). Jasa langsung terpilih, bisa ditawarkan, dan hanya terlihat di PKB itu. Harganya bisa diganti lewat "Ubah Harga"; penawaran yang sudah terbit tidak berubah. Nama yang sudah ada di Master ditolak.
 - **Owner.** Jasa muncul di Persetujuan. Pilihannya "Masukkan ke Master Jasa" atau "Khusus PKB Itu Saja"; PKB asalnya tetap berjalan dengan pilihan mana pun.
 - **Berikutnya.** Tambahan jasa/sparepart lisan saat PKB berjalan, lalu mode tanpa ACC Owner.
 
 ## Revisi hasil demo · Sparepart "ALL" · 29 Desember 2026
 
-- **Status: selesai di lokal; migration 070 dan frontend belum dirilis.**
+- **Status: migration 070 diterapkan ke produksi 29 Desember 2026 15.32 WIB; frontend aktif 15.41 WIB (Worker `17c23d6f-e968-4530-862c-8a24404f3544`).**
 - **Arti "ALL".** Semua model satu merek mobil, bukan semua mobil. File HMID hanya memuat Hyundai. Isinya 1.549 barang, banyak di antaranya alat bengkel dan soket kabel.
 - **Perilaku.** Barang "ALL" di Master muncul di penawaran untuk semua mobil merek itu, dan Admin tetap mencentang konfirmasi. Barang tidak ditandai universal; tanda itu tetap dipasang manual di detail sparepart. Untuk merek lain, barang tidak ditolak dan bisa dicari dengan "Tampilkan juga SKU".
 - **Daftar Harga** menampilkan "Semua model Hyundai", bukan "ALL".

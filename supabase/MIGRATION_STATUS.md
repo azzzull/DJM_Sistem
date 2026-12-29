@@ -2,16 +2,38 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 073 · Pemasok daftar harga HMID
+
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 16.34 WIB (09:34:55Z).** Disetujui pengguna: "Pasang dan rilis". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–073 belum dicatat.
+- **Backup.** Diambil sebelum 072 dan 073, SHA-256 `655547d2b25a4a5d40689b463b86b910e3ce3a89ff58bc504a6b35acabaf9176`, disimpan di luar repo.
+- **Sesudah penerapan 072 dan 073.** Sidik isi 101 tabel sama kecuali `suppliers` (+1), `price_list_profiles` (pemasok HMID), dan `audit_logs` (+1); kolom baru kosong untuk data lama. `anon` tidak punya akses ke RPC baru.
+- Bergantung pada 069. Menambah satu pemasok dan mengisi `price_list_profiles.supplier_id` HMID yang masih kosong. Pada 29 Desember 2026 belum ada barang daftar harga di Master Sparepart, jadi tidak ada data yang perlu disusulkan.
+- **Uji lokal PostgreSQL 16 PASS.** `tests/97_pkb_verbal_additions_local.sql` langkah 13–14.
+- **File.** `migrations/20261229007300_073_hmid_supplier.review.sql`, SHA-256 `1fb5539e9e11d19d781fab6c061170f076f9287ac4ce2cada1f9155eb6e0665e`.
+
+## Migration 072 · Tambahan PKB yang disetujui lisan
+
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 16.34 WIB (09:34:54Z).** Disetujui pengguna: "Pasang dan rilis". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–073 belum dicatat.
+- **Backup.** Diambil sebelum 072 dan 073, SHA-256 `655547d2b25a4a5d40689b463b86b910e3ce3a89ff58bc504a6b35acabaf9176`, disimpan di luar repo.
+- **Sesudah penerapan 072 dan 073.** Sidik isi 101 tabel sama kecuali `suppliers` (+1), `price_list_profiles` (pemasok HMID), dan `audit_logs` (+1); kolom baru kosong untuk data lama. `anon` tidak punya akses ke RPC baru.
+- Bergantung pada 048, 053, 060, 068, 071. Menambah kolom `estimate_versions.verbal_approver` dan RPC `djm_issue_pkb_verbal_quote`; mengganti `djm.require_pkb_quote_owner_review`.
+- **Uji lokal PostgreSQL 16 PASS.** Semua 25 tahap `tests/run_local.sh`, termasuk `tests/97_pkb_verbal_additions_local.sql`: penolakan tanpa nama, harga berbeda, PKB belum disetujui, pekerjaan yang sudah punya penawaran, setelah tagihan di-ACC, dan tanpa login; penawaran biasa dan revisi tetap menunggu Owner.
+- **File.** `migrations/20261229007200_072_pkb_verbal_additions.review.sql`, SHA-256 `264243a25f5018e07f7676844866fd609dd13e6ad7cafc50465a94c1202e977c`.
+
 ## Migration 071 · Jasa di luar Master diketik di PKB
 
-- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit dan harus sebelum rilis frontend yang memuat tombol "Ketik Jasa Manual".
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 15.32 WIB (08:32:26Z).** Disetujui pengguna: "Pasang dan rilis". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–071 belum dicatat.
+- **Backup.** Diambil sebelum 070 dan 071; isi tabel masih sama saat penerapan. SHA-256 `550e1426da1df33b548f8ba4be022b0d657b4b465965dd9e425f71a2cd736bf0`. Disimpan di luar repo.
+- **Postflight PASS.** Isi 101 tabel identik selain empat kolom baru. Satu-satunya jasa yang ada berstatus `active`. Fungsi baca berjalan sebagai Owner, dan `anon` tidak dapat menjalankan RPC-nya. Menyimpan jasa manual dengan akun nyata belum dicoba.
 - **Isi.** Empat kolom baru di `service_catalog` (`master_status`, `origin_order_id`, `proposed_by`, `proposed_at`); jasa yang ada otomatis `active` dan tarifnya tidak berubah. RPC baru `djm_list_pkb_services`, `djm_save_pkb_service`, `djm_review_pkb_service`. Kotak Persetujuan dan notifikasi Owner memuat jasa yang menunggu. Trigger menolak jasa manual dipakai di PKB lain.
 - **File.** `migrations/20261229007100_071_manual_pkb_services.review.sql`, SHA-256 `cb45475fd58eb2154f87545df3222665d0aabfba4ab8100fe192b61f62d26a4a`.
 - **Uji.** `tests/run_local.sh` 24 tahap lulus di PostgreSQL 16 lokal, termasuk `96_manual_pkb_services_local.sql`.
 
 ## Migration 070 · Sparepart "ALL" untuk semua model satu merek
 
-- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit. Aplikasi versi baru tetap berjalan tanpa 070, tetapi barang "ALL" belum muncul otomatis di penawaran.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 15.32 WIB (08:32:24Z).** Disetujui pengguna: "Pasang dan rilis". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–071 belum dicatat.
+- **Backup.** Diambil sebelum 070 dan 071; isi tabel masih sama saat penerapan. SHA-256 `550e1426da1df33b548f8ba4be022b0d657b4b465965dd9e425f71a2cd736bf0`. Disimpan di luar repo.
+- **Postflight PASS.** Fungsi berjalan dan `anon` tidak dapat menjalankannya. Hasilnya masih 0 karena belum ada barang "ALL" di Master.
 - **Isi.** Satu fungsi baca, `djm_list_brand_wide_spareparts`. Tidak ada tabel, kolom, atau data yang berubah.
 - **File.** `migrations/20261229007000_070_brand_wide_spareparts.review.sql`, SHA-256 `1011357b4909fde2c993ce0187bb53206486138c83b0966c74757d6b5c94de27`.
 - **Uji.** `tests/run_local.sh` 23 tahap lulus di PostgreSQL 16 lokal, termasuk `95_brand_wide_spareparts_local.sql`.
