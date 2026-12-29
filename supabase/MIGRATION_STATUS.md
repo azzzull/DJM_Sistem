@@ -4,7 +4,9 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 078 · Margin pada laporan Owner
 
-- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 19.43 WIB (12:43:36Z).** Disetujui pengguna: "Ya". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–078 belum dicatat.
+- **Backup.** Diambil sebelum 078, SHA-256 `af3e264a5e63334aa3aeefc7119f61c78cbd9d68e4c05b63beddb57ef575125a`, disimpan di luar repo.
+- **Sesudah penerapan.** Isi 101 tabel yang dibandingkan sama. Fungsi internal tidak bisa dipanggil `authenticated`; `anon` tidak punya akses ke RPC laporan.
 - Bergantung pada 059, 064, dan 067. Menambah `djm.margin_rows` dan `djm.margin_totals`, lalu menambah margin pada `djm_get_owner_report`. Hanya membaca; tidak mengubah tabel atau data.
 - **Uji lokal PostgreSQL 16 PASS.** Semua 30 tahap `tests/run_local.sh`, termasuk `tests/102_margin_report_local.sql` (7 OK dan 1 penolakan yang diharapkan). Kueri yang sama dijalankan baca-saja pada data produksi: jasa Rp. 514.000 dan sparepart tanpa catatan modal Rp. 283.500, jumlahnya sama dengan tiga kwitansi (Rp. 797.500).
 - **File.** `migrations/20261229007800_078_margin_report.review.sql`, SHA-256 `e1677bde20787fd5adc3f50283e0dc0a9a15f696eb65ba5e57c1a13bdfea38be`.

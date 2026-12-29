@@ -46,8 +46,8 @@ Pengisian stok muncul saat pekerjaan diselesaikan, bukan saat barang dipilih.
 - [x] Diskon Admin tidak boleh di bawah modal *(permintaan tambahan)*
 - [x] DP dihitung dari total tagihan
 - [x] Catatan "DP sudah dikonfirmasi ke Owner lewat telepon". Ditulis di isian catatan, tidak wajib
-- [ ] Laporan margin harian, bulanan, tahunan. Tahap 5
-- [ ] Rekap yang memisahkan jasa dan sparepart. Tahap 5
+- [x] Laporan margin harian, bulanan, tahunan. Tahap 5
+- [x] Rekap yang memisahkan jasa dan sparepart. Tahap 5
 
 ## Dokumen dan cetak (Tahap 5)
 
