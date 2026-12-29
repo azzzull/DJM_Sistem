@@ -41,7 +41,7 @@ export default function OvernightVehiclesPage() {
     <Card>
       {result.status === 'error' ? <ErrorState title="Daftar kendaraan menginap gagal dimuat" description={result.description} onRetry={retry} />
         : result.status !== 'ready' ? <LoadingState label="Memuat kendaraan menginap…" /> : <>
-          <div className="card-heading"><div className="min-w-0"><h2>{result.data.total} kendaraan</h2>
+          <div className="card-heading pb-3"><div className="min-w-0"><h2>{result.data.total} kendaraan</h2>
             <p className="subheading">Sejak tutup {formatWorkshopTimestamp(result.data.lastClose)}</p></div></div>
           {!result.data.items.length ? <EmptyState icon={CarFront} title="Tidak ada kendaraan menginap" />
             : <ResponsiveDataList label="Kendaraan menginap" rows={result.data.items} columns={columns} renderCard={(row) =>

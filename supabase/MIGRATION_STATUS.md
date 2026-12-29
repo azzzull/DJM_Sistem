@@ -6,7 +6,7 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 - **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
 - Menambah kolom `djm.workshop_settings.closing_time` (awal 17.00), fungsi internal `djm.overnight_vehicles`, RPC `djm_list_overnight_vehicles` (Owner dan Admin) dan `djm_set_closing_time` (Owner, diaudit). `djm_get_workshop_settings` ditambah `closing_time`. Tidak mengubah data PKB atau penitipan.
-- **Uji lokal PostgreSQL 16:** `tests/105_overnight_vehicles_local.sql` dalam `tests/run_local.sh`.
+- **Uji lokal PostgreSQL 16 PASS.** Semua 33 tahap `tests/run_local.sh`, termasuk `tests/105_overnight_vehicles_local.sql` (10 OK dan 4 penolakan yang diharapkan).
 - **File.** `migrations/20261229008100_081_overnight_vehicles.review.sql`, SHA-256 `f7b19421a096e478a676a2592f749aac45608b8e63a7ba30f5546590a01b09f0`.
 
 ## Migration 080 · Pindah tangan dan riwayat servis
