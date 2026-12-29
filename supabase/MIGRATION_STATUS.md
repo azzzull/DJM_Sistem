@@ -4,7 +4,8 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 079 · Data dokumen
 
-- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- **Status: diterapkan ke produksi** `ymxaebpmxtsecbdrsfrr` pada 2026-12-29T13:31Z (HTTP 201) lewat Management API, dengan izin pengguna. Ledger `schema_migrations` belum dicatat.
+- Cadangan sebelum pemasangan: 101 tabel, SHA-256 `888530c25c25bd52e01359461cccdb68e87cf964d580191f0f36be422bcfaecb` (di luar repo). Sidik isi tabel sama sebelum dan sesudah. RPC baru hanya untuk authenticated; anon ditolak.
 - Menambah kolom `phone` dan `payment_info` (kosong) pada `djm.workshop_settings`, RPC Owner `djm_set_workshop_document_details`, dan kunci `customer_phone`/`odometer_km` pada `djm_get_service_order` serta `djm_get_pkb_cashier`.
 - **Uji lokal PostgreSQL 16 PASS.** Semua 31 tahap `tests/run_local.sh`, termasuk `tests/103_document_details_local.sql` (7 OK dan 3 penolakan yang diharapkan).
 - **File.** `migrations/20261229007900_079_document_details.review.sql`, SHA-256 `56c58afda18325bd10f9e62dd23c90548e130731d40205d5ce3b4071c3658922`.

@@ -52,10 +52,10 @@ Pengisian stok muncul saat pekerjaan diselesaikan, bukan saat barang dipilih.
 ## Dokumen dan cetak (Tahap 5)
 
 - [x] PDF penawaran, invoice, kwitansi, dan nota
-- [ ] Jasa dan sparepart dipisah lalu ditotal. Siap, menunggu rilis
-- [ ] KM mobil dan nomor telepon pelanggan di semua dokumen. Siap, menunggu rilis
-- [ ] Nomor rekening di invoice. Siap, menunggu rilis
-- [ ] Cetak 3 lapis. Siap, menunggu rilis
+- [x] Jasa dan sparepart dipisah lalu ditotal
+- [x] KM mobil dan nomor telepon pelanggan di semua dokumen
+- [x] Nomor rekening di invoice
+- [x] Cetak 3 lapis
 
 ## Kendaraan dan riwayat (Tahap 6)
 
