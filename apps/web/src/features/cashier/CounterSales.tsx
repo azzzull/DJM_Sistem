@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { Pagination, ResponsiveDataList } from '../../shared/ui/management'
 import type { DataColumn } from '../../shared/ui/management'
 import { Button, Card, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
+import { useCurrentStaff } from '../auth/AuthProvider'
 import { StockQuantityInput } from '../inventory-stock/StockQuantityInput'
 import { BillTotals, DiscountFields, useDiscountDraft } from '../pkb/DiscountEditor'
 import type { EditorLine } from '../pkb/DiscountEditor'
@@ -193,7 +194,7 @@ function DecideDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale
         : 'Nota ditolak.'),
       (failure) => setError(cashierError(failure)))
   }
-  return <DialogShell open layout="sheet" title="Keputusan Owner" description={`${sale.buyer_name ?? 'Pembeli umum'} · ${money(sale.subtotal)}`}
+  return <DialogShell open layout="sheet" title="Keputusan Nota" description={`${sale.buyer_name ?? 'Pembeli umum'} · ${money(sale.subtotal)}`}
     onDismiss={onDismiss} allowClose={() => !command.pending}
     footer={<>
       <Button variant="light" disabled={command.pending} onClick={() => send('rejected')}>Tolak</Button>
@@ -212,7 +213,7 @@ function DecideDialog({ api, sale, onDismiss, onSaved }: { api: CashierApi; sale
         </li>)}</ul>
         <BillTotals subtotal={draft.subtotal} draft={draft} />
       </article>
-      <FormField label="Catatan (wajib bila ditolak)">
+      <FormField label="Catatan (wajib bila ditolak)" hint="Misalnya: sudah dikonfirmasi Owner lewat telepon.">
         {(props) => <Input {...props} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />}
       </FormField>
     </fieldset>
@@ -258,6 +259,7 @@ function SalePayment({ api, sale, onSaved }: { api: CashierApi; sale: CounterSal
 }
 
 export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: CashierApi; id: string; onBack: () => void; onChanged: () => void }) {
+  const owner = useCurrentStaff()?.role === 'owner'
   const [revision, setRevision] = useState(0)
   const [dialog, setDialog] = useState<'decide' | 'cancel' | null>(null)
   const [notice, setNotice] = useState('')
@@ -306,11 +308,11 @@ export function CounterSaleDetail({ api, id, onBack, onChanged }: { api: Cashier
             {sale.cash_tendered && ` · diterima ${money(sale.cash_tendered)}`}{sale.change && ` · kembalian ${money(sale.change)}`}</dd></div>}
       </dl>
       {sale.status === 'pending' && !sale.can_decide && <p className="field-hint">Menunggu persetujuan Owner.</p>}
-      {sale.status === 'approved' && sale.can_decide && <Button variant="light" onClick={() => { setNotice(''); setDialog('cancel') }}>Batalkan Nota</Button>}
+      {sale.status === 'approved' && owner && <Button variant="light" onClick={() => { setNotice(''); setDialog('cancel') }}>Batalkan Nota</Button>}
       </Card>
       {sideNeeded && <aside className="checkout-side">
         {sale.status === 'approved' && <SalePayment api={api} sale={sale} onSaved={saved} />}
-        {sale.status === 'pending' && sale.can_decide && <section className="checkout-panel" aria-label="Keputusan Owner">
+        {sale.status === 'pending' && sale.can_decide && <section className="checkout-panel" aria-label="Keputusan nota">
           <div className="checkout-due"><span>Total sebelum diskon</span><strong>{money(sale.subtotal)}</strong></div>
           <p className="field-hint">Setujui untuk mengeluarkan stok dan memberi diskon, atau tolak nota ini.</p>
           <Button className="checkout-pay" onClick={() => { setNotice(''); setDialog('decide') }}>Setujui / Tolak</Button>

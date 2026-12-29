@@ -2,9 +2,20 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Selesaikan tagihan tanpa ACC Owner · 29 Desember 2026
+
+- **Status: migration 074 diterapkan ke produksi 29 Desember 2026 18.05 WIB, tombol masih mati; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Pengaturan.** Tombol khusus Owner di Pengaturan, nilai awal mati. Setiap perubahan diaudit. Admin tidak melihatnya dan ditolak server.
+- **Saat menyala.** Admin boleh menyetujui penawaran, tagihan aktual, dan nota langsung beserta diskonnya, termasuk yang sudah menunggu. Nama Admin dan catatannya tersimpan di dokumen. Owner diberi tahu setiap keputusan dan tidak menerima permintaan ACC.
+- **Saat dimatikan.** Yang belum diputuskan kembali menunggu Owner; yang sudah disetujui tetap berlaku.
+- **Tetap khusus Owner.** Membatalkan nota dan PKB, harga jual di Master, laporan, dan menyerahkan kendaraan saat pekerjaan belum selesai.
+- **Catatan telepon.** Isian catatan pada keputusan Admin dan uang muka memberi contoh "sudah dikonfirmasi Owner lewat telepon". Tidak wajib.
+- **RPC baru.** `djm_get_workshop_settings`, `djm_set_owner_approval_skip`.
+- **Pengujian.** Lint, typecheck, 59 unit test, 26 tahap uji SQL, dan suite Playwright penuh (220 lulus, 1 dilewati) lulus secara lokal. Belum dicoba dengan akun bengkel atau HP asli.
+
 ## Revisi hasil demo · Tambahan lisan dan pemasok HMID · 29 Desember 2026
 
-- **Status: migration 072 dan 073 diterapkan ke produksi 29 Desember 2026 16.34 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Status: migration 072 dan 073 diterapkan ke produksi 29 Desember 2026 16.34 WIB; frontend aktif 16.44 WIB (Worker `7e2a9380-7eeb-45ba-824e-df2a3938eec8`).**
 - **Tambahan lisan.** Di PKB yang sudah punya pekerjaan disetujui, tambahkan pekerjaan lalu Buat Penawaran. Centang "Pelanggan sudah setuju lisan", isi nama yang menyetujui dan lewat apa. Jasa, sparepart master, dan barang manual bisa sekaligus. Tambahan langsung disetujui dan bisa dikerjakan; item, jam, admin, kanal, dan nama tampil di lembar penawaran. Total dan tagihan aktual ikut berubah.
 - **Owner.** Diberi tahu tanpa perlu ACC. Tagihan aktual tetap di-ACC Owner. Tambahan lisan tidak bisa diberi diskon di form ini; diskon tetap di tagihan aktual.
 - **Batasan.** Hanya untuk pekerjaan baru. Merevisi penawaran yang sudah ada, dan pekerjaan pertama di PKB, tetap lewat alur biasa. RPC baru: `djm_issue_pkb_verbal_quote`; kolom baru `estimate_versions.verbal_approver`.

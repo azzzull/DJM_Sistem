@@ -182,6 +182,24 @@ test('Owner menyetujui tagihan aktual; tagihan basi menampilkan pesan', async ({
     p_line_discounts: [{ line_id: labor, amount: '10000.00' }] })
 })
 
+test('Mode tanpa ACC: Admin membuat dan menyetujui tagihan sendiri', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  let submitted = false
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote('approved', 'rejected')], review: { can_decide: true, reviews: [approvedReview] },
+    jobStatus: 'completed', calls,
+    bill: () => ({ pkb_id: pkbId, can_decide: true, ready: true, open_jobs: 0, preview, bills: submitted ? [pendingBill] : [] }) }) })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  await expect(page.getByRole('button', { name: 'Buat Tagihan' })).toBeVisible()
+  submitted = true
+  await page.getByRole('button', { name: 'Buat Tagihan' }).click()
+  const box = page.getByRole('region', { name: 'Persetujuan tagihan' })
+  await box.getByLabel(/^Catatan, misalnya/).fill('Owner OK lewat telepon')
+  await noOverflow(page)
+  await box.getByRole('button', { name: 'Setujui Tagihan' }).click()
+  await expect.poll(() => calls.length).toBe(2)
+  expect(calls[1]).toMatchObject({ rpc: 'djm_decide_pkb_final_bill', args: { p_outcome: 'approved', p_note: 'Owner OK lewat telepon' } })
+})
+
 const issue = { id: id(100), at, actor: 'Admin Uji', line_id: oil, sku: 'OLI-1L', label: 'Oli Mesin', unit: 'botol', qty: '2.000',
   stock_revision: '7', returnable: '1.000', whole_quantity: true, returns: [] as object[] }
 const approvedBill = { ...pendingBill, status: 'approved', decided_at: at, decided_by: 'Owner Uji' }

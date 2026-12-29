@@ -624,8 +624,8 @@ function hasUnquotedNonStock(job: EstimateJob) {
     !job.quotes[0]?.lines.some((line) => line.kind === 'non_stock' && line.reference_id === item.id))
 }
 
-export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, vehicleLabel, onClose, onSaved, onChanged }: OperationProps & {
-  api: EstimateApi; context: EstimateContext; job: EstimateJob; pkbNumber: string; vehicleLabel?: string; onChanged: () => void
+export function QuoteForm({ api, context: opened, job: openedJob, canDecide, pkbNumber, vehicleLabel, onClose, onSaved, onChanged }: OperationProps & {
+  api: EstimateApi; context: EstimateContext; job: EstimateJob; canDecide: boolean; pkbNumber: string; vehicleLabel?: string; onChanged: () => void
 }) {
   const [context, setContext] = useState(opened)
   const job = context.jobs.find(({ id }) => id === openedJob.id) ?? openedJob
@@ -673,8 +673,8 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
   const collectors = useRef(new Map<string, QuoteCollector>())
   const keys = useRef(new Map<string, string>())
   const saved = useRef(new Set<string>())
-  // Owner menyusun penawaran sendiri: diskon diisi di sini dan penawaran langsung disetujui tanpa tahap ACC Owner.
-  const ownerDirect = useCurrentStaff()?.role === 'owner'
+  // Owner (atau Admin saat ACC Owner dilewati) menyusun penawaran sendiri: diskon diisi di sini dan penawaran langsung disetujui tanpa tahap ACC Owner.
+  const ownerDirect = canDecide
   // Tambahan lisan hanya untuk pekerjaan baru di PKB yang sudah punya pekerjaan disetujui (aturan yang sama ditegakkan server).
   const verbalAllowed = context.jobs.some((entry) => entry.quotes[0]?.lines.some(({ decision }) => decision?.outcome === 'approved')) &&
     list.every((entry) => !included.has(entry.id) || entry.quotes.length === 0)
@@ -723,9 +723,9 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
         <p className="field-hint">Satu penawaran untuk seluruh pekerjaan di PKB ini. Pilih pekerjaan, lalu tambahkan jasa dan sparepart yang perlu.</p>
       </>,
       aside: <>
-        {catalogData && ownerDirect && !verbal && discountLines.length > 0 && <section className="qs-owner" aria-label="Diskon Owner">
+        {catalogData && ownerDirect && !verbal && discountLines.length > 0 && <section className="qs-owner" aria-label="Diskon penawaran">
           <h3>Diskon</h3>
-          <p className="field-hint -mt-4">Anda menyusun sebagai Owner: penawaran langsung disetujui dan siap dikirim ke pelanggan.</p>
+          <p className="field-hint -mt-4">Penawaran langsung disetujui dan siap dikirim ke pelanggan.</p>
           <DiscountFields draft={discount} lines={discountLines} name="quote-discount-kind" lineDiscounts />
         </section>}
         <h3 className="font-semibold">Penawaran untuk pelanggan</h3>

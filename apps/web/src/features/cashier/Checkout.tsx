@@ -79,7 +79,7 @@ export function CheckoutPanel({ due, requireFull = false, withNote = false, pend
         <FormField label="Referensi" hint="Nomor transaksi atau nama bank (opsional).">{(props) =>
           <Input {...props} value={reference} maxLength={80} onChange={(event) => edit(setReference)(event.target.value)} />}</FormField>
       </>}
-      {withNote && <FormField label="Catatan">{(props) =>
+      {withNote && <FormField label="Catatan" hint={due === null ? 'Misalnya: DP sudah dikonfirmasi Owner lewat telepon.' : undefined}>{(props) =>
         <Input {...props} value={note} maxLength={500} onChange={(event) => edit(setNote)(event.target.value)} />}</FormField>}
     </fieldset>
     <dl className="checkout-result" aria-live="polite">
