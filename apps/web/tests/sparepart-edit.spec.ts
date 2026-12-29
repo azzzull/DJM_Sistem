@@ -330,3 +330,38 @@ test('Owner dapat memakai kembali nominal lama tanpa menganggapnya sudah resmi',
   await expect(dialog.getByLabel(/^Alasan perubahan harga atau metode pengadaan/)).toBeVisible()
   await expect(dialog.getByText('20%', { exact: true })).toBeVisible()
 })
+
+test('Riwayat harga dimuat saat dibuka Owner dan tidak tampil untuk Admin', async ({ browser }) => {
+  const history = [
+    { id: '2', source: 'purchase', old_cost: 50000, new_cost: 65000, old_price: 200000, new_price: 200000, actor: 'Admin Satu', changed_at: '2026-12-29T03:00:00Z' },
+    { id: '1', source: 'initial', old_cost: null, new_cost: 50000, old_price: null, new_price: 200000, actor: null, changed_at: '2026-12-28T03:00:00Z' },
+  ]
+  for (const account of [accounts.owner, accounts.admin]) {
+    const context = await browser.newContext({ viewport: { width: 320, height: 720 } })
+    const page = await context.newPage()
+    let reads = 0
+    await stubSupabase(context, {
+      inventory(rpc, args) {
+        if (rpc === 'djm_get_inventory_sparepart') return { status: 200, json: account === accounts.owner
+          ? { ...part, unit_cost: 65000, price_version: 1, margin_amount: 135000 } : part }
+        expect(rpc).toBe('djm_list_sparepart_price_history')
+        expect(args).toEqual({ p_sparepart_id: id })
+        reads += 1
+        return { status: 200, json: history }
+      },
+    })
+    await login(page, account, path)
+    await expect(page.getByText('Harga jual resmi')).toBeVisible()
+    const summary = page.getByText('Riwayat harga', { exact: true })
+    if (account === accounts.admin) await expect(summary).toHaveCount(0)
+    else {
+      expect(reads).toBe(0)
+      await summary.click()
+      await expect(page.getByText('Modal: Rp. 50.000 → Rp. 65.000')).toBeVisible()
+      await expect(page.getByText(/Rata-rata belanja · Admin Satu/)).toBeVisible()
+      await expect(page.getByText('Modal: Rp. 50.000', { exact: true })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    }
+    await context.close()
+  }
+})
