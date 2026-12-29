@@ -217,7 +217,7 @@ test('Admin mengajukan satu SKU untuk konfigurasi lintas merek dengan verifikasi
 
 test('Edit Owner mempertahankan SKU dan menyediakan tinjauan catatan lama', async ({ page, context }) => {
   const legacy = { id: uuid(10), brand: 'Pabrikan A', name: 'Model A', active: true, verified: false,
-    year_from: 2016, year_to: 2020, engine_type: null, vehicle_variant: null, legacy_review: true }
+    year_from: 2016, year_to: 2020, engine_type: '1500 cc', vehicle_variant: null, legacy_review: true }
   let linked = part.vehicle_configurations
   await stubSupabase(context, {
     catalogManagement(rpc, args) {
@@ -244,8 +244,8 @@ test('Edit Owner mempertahankan SKU dan menyediakan tinjauan catatan lama', asyn
     },
   })
   await login(page, accounts.owner, master + '/sparepart/' + part.id)
-  await page.getByText('Catatan fitment lama').click()
-  await expect(page.getByText('Perlu ditinjau', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Model mobil', exact: true })).toBeVisible()
+  await expect(page.getByText(/Pabrikan A Model A .*Belum terverifikasi/)).toBeVisible()
   await page.getByRole('button', { name: 'Petakan jika cocok tunggal' }).click()
   await expect(page.getByRole('alert')).toContainText('satu konfigurasi aktif')
   await page.getByRole('button', { name: 'Edit Sparepart' }).click()

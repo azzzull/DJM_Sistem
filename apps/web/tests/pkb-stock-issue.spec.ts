@@ -70,6 +70,8 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, dan menyelesaikan pe
           unit: 'botol', available_stock: 0, specification: '5W-40 API SP 4 L', part_number: null,
           vehicle_configurations: [{ ...configuration, verified: true }] },
         { ...product, id: id(77), sku: 'SP-044-PENDING', name: 'Filter Belum Diperiksa', available_stock: 0 },
+        { ...product, id: id(78), sku: 'SP-069-MODEL', name: 'Filter Daftar Harga', vehicle_models: [{ id: modelId, name: 'Model Uji',
+          brand: 'Pabrikan Uji', active: true, verified: false }] },
         { ...product, id: id(28), sku: 'SP-042-LAIN', vehicle_configurations: [{ ...configuration, id: id(29), verified: true }] }])])
     },
     catalogManagement(rpc, args) {
@@ -178,6 +180,8 @@ test('Admin mengutip rekomendasi, mencatat keputusan nyata, dan menyelesaikan pe
   const search = offer.getByRole('searchbox', { name: 'Cari' })
   await expect(partList.getByRole('listitem').filter({ hasText: 'SP-044-OLI' })).toContainText('Kecocokan terverifikasi')
     await expect(partList.getByText(/SP-040-ALT|SP-044-PENDING/)).toHaveCount(0)
+    // Tercatat untuk model mobil ini dari daftar harga: muncul tanpa centang, tetapi belum dianggap terverifikasi.
+    await expect(partList.getByRole('listitem').filter({ hasText: 'SP-069-MODEL' })).toContainText('Tercatat untuk model mobil ini, periksa kecocokannya')
     await search.fill('SP-042-LAIN')
     await expect(partList.getByRole('button', { name: /^Tambah/ })).toHaveCount(0)
     await offer.getByRole('checkbox', { name: /Tampilkan juga SKU/ }).check()

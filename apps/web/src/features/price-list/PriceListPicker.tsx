@@ -44,6 +44,8 @@ export function AddToMaster({ item, onAdded, onClose }: { item: PriceListItem; o
         <FormField label="Harga jual" required hint={`Harga acuan ${formatRupiah(item.price)}`}>{(props) => <RupiahInput {...props} value={price} disabled={command.pending} onValueChange={setPrice} />}</FormField>
       </>}
     </div>
+    {item.models.length > 0 && <p className="field-hint wrap-anywhere">Langsung terhubung ke mobil: {item.models.join(', ')}</p>}
+    {item.supplier && <p className="field-hint wrap-anywhere">Pemasok: {item.supplier}</p>}
     <p className="field-hint">{isOwner ? 'Barang langsung aktif dengan stok 0.' : 'Barang diajukan dengan stok 0. Owner menetapkan harga jualnya.'}</p>
     {error && <p role="alert" className="field-error wrap-anywhere">{error}</p>}
     <div className="flex min-w-0 flex-wrap gap-2">

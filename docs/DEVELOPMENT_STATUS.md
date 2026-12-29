@@ -2,9 +2,18 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Mobil dan pemasok dari Daftar Harga · 29 Desember 2026
+
+- **Status: migration 069 diterapkan ke produksi 29 Desember 2026 14.16 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Tabel.** Jarak kiri dan kanan tabel Daftar Harga ditambah dan disejajarkan dengan pencarian dan nomor halaman.
+- **Master Data.** Model mobil Hyundai dari sheet "Code Unit" file HMID, serta Kia, Chevrolet, dan Hyundai dari file MANDO/HMI-QP. Pemasok PT Cakra Indonesia Autopart dari judul file MANDO/HMI-QP. File HMID tidak menyebut nama pemasok.
+- **Terhubung otomatis.** Barang yang dimasukkan ke Master langsung terhubung ke model mobil dan pemasoknya. Di penawaran PKB, barang itu muncul untuk mobil yang cocok, tetapi Admin tetap mencentang konfirmasi. Mobil lain tidak ditolak karena daftar pemasok tidak lengkap (HMID hanya menyebut Hyundai).
+- **Tidak dipasangkan.** Tulisan "ALL", kode di luar kamus, dan nama yang bisa berarti beberapa model, misalnya "NEW TUCSON" tanpa kode. Barang yang sudah ada di Master sebelum 069 tidak diubah.
+- **Pengujian.** Lint, typecheck, 58 unit test, 22 tahap uji SQL, dan suite Playwright penuh (211 lulus, 1 dilewati) lulus secara lokal.
+
 ## Revisi hasil demo · PKB ringkas (Tahap 4, bagian 1) · 29 Desember 2026
 
-- **Status: migration 068 diterapkan ke produksi 29 Desember 2026 13.56 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Status: migration 068 diterapkan ke produksi 29 Desember 2026 13.56 WIB; frontend aktif 14.11 WIB (Worker `338bc4dd-9a4c-4749-9efa-3c3af9d0cc41`).** Tes `/pengadaan` di CI PR #15 sempat gagal dua kali lalu lulus saat diulang; penyebabnya belum ditemukan dan tidak muncul di lokal.
 - **Mekanik sekali pilih.** Mekanik pemeriksa di Catat Pengecekan langsung menjadi mekanik pekerjaan, termasuk permintaan susulan di PKB yang sama. Mekanik nonaktif tidak ikut, dan mekanik tiap pekerjaan tetap bisa diganti. Pekerjaan yang dibuat sebelum 068 tidak diubah.
 - **Barang non-stok.** Admin yang mengisi modal dan harga jual minimal modal × 1,2 tidak perlu ACC Owner; di bawah batas ditolak. Tanpa modal atau harga jual, barang tetap menunggu Owner. Owner boleh di bawah batas dengan alasan. Bila modal aktual saat dibeli membuat harga jual di bawah batas, pembelian tetap tercatat dan Owner mendapat notifikasi.
 - **Pengujian.** Lint, typecheck, 58 unit test, 21 tahap uji SQL, dan suite Playwright penuh (211 lulus, 1 dilewati) lulus secara lokal.

@@ -41,14 +41,14 @@ export function SparepartCompatibility({ item, inventory, onMapped, onUniversal 
     </div>}
     {isUniversal ? <p className="font-semibold">Cocok untuk semua kendaraan.</p> : configurations.length ? <ul className="grid min-w-0 gap-2">
       {configurations.map((entry) => <li key={entry.id} className="wrap-anywhere">{configurationFitmentLabel(entry)}</li>)}
-    </ul> : <p className="field-hint">Kompatibilitas konfigurasi belum dicatat.</p>}
-    {item.vehicleModels.length > 0 && <details className="min-w-0">
-      <summary className="min-h-11 cursor-pointer py-2 font-semibold">Catatan fitment lama</summary>
+    </ul> : item.vehicleModels.length === 0 && <p className="field-hint">Mobil yang cocok belum dicatat.</p>}
+    {item.vehicleModels.length > 0 && <div className="grid min-w-0 gap-2">
+      <h3 className="font-semibold">Model mobil</h3>
       <ul className="grid min-w-0 gap-2">
         {item.vehicleModels.map((model) => <li key={model.id} className="grid min-w-0 gap-1 border-t border-line pt-2">
-          <span className="wrap-anywhere">{fitmentLabel(model)} (status asal)</span>
-          <span className="field-hint">{model.legacyReview === false ? 'Sudah dipetakan' : 'Perlu ditinjau'}</span>
-          {owner && api && model.legacyReview !== false && <Button variant="light" className="justify-self-start"
+          <span className="wrap-anywhere">{fitmentLabel(model)}</span>
+          {model.legacyReview === false && <span className="field-hint">Sudah dipetakan</span>}
+          {owner && api && model.legacyReview !== false && model.year_from !== null && model.year_to !== null && model.engine_type && <Button variant="light" className="justify-self-start"
             disabled={command.pending} onClick={() => {
               setError('')
               void command.execute((signal) => api.reviewLegacy(item.id, model.id, signal), onMapped,
@@ -57,7 +57,7 @@ export function SparepartCompatibility({ item, inventory, onMapped, onUniversal 
         </li>)}
       </ul>
       {error && <p className="field-error" role="alert">{error}</p>}
-    </details>}
+    </div>}
     {api && item.master_status === 'active' && configurations.some((entry) => entry.verified && entry.catalog_active) &&
       <Alternatives item={item} api={api} inventory={inventory} owner={owner} />}
   </div>
