@@ -40,6 +40,12 @@ export function formatRupiahCents(value: bigint) {
   return `${value < 0n ? '-' : ''}${rupiahPrefix} ${formatUnsignedCents(value < 0n ? -value : value)}`
 }
 
+/** Harga jual terendah barang non-stok dalam sen: modal x 1,2, dibulatkan ke atas. Null bila modal kosong atau bukan angka. */
+export function minimumSellingCents(cost: string | null | undefined) {
+  const cents = cost ? rupiahInputCents(cost) : null
+  return cents === null ? null : (cents * 6n + 4n) / 5n
+}
+
 export function formatRupiahInput(value: string) {
   const amount = rupiahInputCents(value)
   return amount === null ? value : formatUnsignedCents(amount)
