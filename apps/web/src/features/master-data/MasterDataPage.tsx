@@ -1,4 +1,4 @@
-import { CarFront, HardHat, Package, Tags, Truck, Users, Warehouse, Wrench } from 'lucide-react'
+import { CarFront, FileSpreadsheet, HardHat, Package, Tags, Truck, Users, Warehouse, Wrench } from 'lucide-react'
 import { masterPath, sparepartMasterPath as sparepartPath } from '../../app/navigation'
 import { Card } from '../../shared/ui/primitives'
 import { EmptyState } from '../../shared/ui/feedback'
@@ -15,6 +15,9 @@ import { VehicleDetailPage } from './VehicleDetailPage'
 import { SparepartDirectoryPage, SparepartDetailPage } from '../inventory-master/SparepartPages'
 import { SupplierDirectoryPage, SupplierDetailPage } from '../inventory-master/SupplierPages'
 import { RackDirectoryPage, RackDetailPage } from '../inventory-master/RackPages'
+import { PriceListPage } from '../price-list/PriceListPage'
+import { PriceListImportPage, PriceListPreviewPage } from '../price-list/PriceListImportPage'
+import { priceListImportPath, priceListPath } from '../price-list/priceListApi'
 import { ServiceCatalogPage, ServiceCatalogDetailPage, serviceCatalogPath } from '../service-pricelist/ServiceCatalogPages'
 
 const catalogPath = `${masterPath}/katalog-kendaraan`
@@ -31,6 +34,7 @@ const modules = [
     status: undefined },
   { title: 'Supplier', description: 'Kelola kontak pemasok dan mitra bengkel.', icon: Truck, to: supplierPath },
   { title: 'Sparepart', description: 'Kelola katalog suku cadang dan satuannya.', icon: Package, to: sparepartPath },
+  { title: 'Daftar Harga Pemasok', description: 'Cari harga acuan dari Excel pemasok dan perbarui lewat import.', icon: FileSpreadsheet, to: priceListPath },
   { title: 'Lokasi Rak', description: 'Kelola lokasi penyimpanan suku cadang.', icon: Warehouse,
     to: rackPath, status: undefined },
   ...([{ title: 'Jasa Servis', description: 'Lihat katalog dan tarif jasa per model kendaraan.',
@@ -48,6 +52,10 @@ function MasterDataContent({ path, api }: { path: string; api: ContextualApi }) 
   if (path === mechanicPath) return <MechanicDirectoryPage />
   if (path === sparepartPath) return <SparepartDirectoryPage path={sparepartPath} />
   if (path === supplierPath) return <SupplierDirectoryPage path={supplierPath} />
+  if (path === priceListPath) return <PriceListPage />
+  if (path === priceListImportPath) return <PriceListImportPage />
+  const importId = path.startsWith(`${priceListImportPath}/`) ? path.slice(priceListImportPath.length + 1) : ''
+  if (vehicleIdPattern.test(importId)) return <PriceListPreviewPage key={importId} id={importId.toLowerCase()} />
   if (path === rackPath) return <RackDirectoryPage path={rackPath} />
   const rackId = path.startsWith(`${rackPath}/`) ? path.slice(rackPath.length + 1) : ''
   if (vehicleIdPattern.test(rackId)) {

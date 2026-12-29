@@ -2,6 +2,15 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 065 · Katalog harga acuan dan import Excel
+
+- **Status: KANDIDAT, belum diterapkan ke produksi.** Penerapan memerlukan izin eksplisit.
+- **File.** `migrations/20261229006500_065_price_list_catalog_import.review.sql`, SHA-256 `9FD10D22C1AF8FED221B27644CA4B7602507D5450275CE24A9C097D113EB2744`.
+- **Isi.** Empat tabel baru (`price_list_profiles`, `price_list_imports`, `price_list_items`, `price_list_rows`), tiga profil kolom awal, dan sepuluh RPC. Tidak ada objek lama yang diubah, dan tidak ada fungsi yang menulis ke `spareparts` atau tabel stok.
+- **Uji lokal PostgreSQL 16 PASS.** `tests/run_local.sh`: `tests/90_price_list_import_local.sql` 15 OK dan enam penolakan sesuai harapan; tes 73 dan 75–89 tetap lulus.
+- **Uji dengan file asli PASS.** Kedua Excel diimport ke database lokal dengan batas waktu 8 detik: 53.369 baris, 53.367 masuk katalog, 2 ditahan (part number rusak di baris 6268 dan 46945 HMID). Permintaan terlama sekitar 0,07 detik. Pencarian paling lama 0,03 detik. Tabel baru memakai sekitar 38 MB.
+- **Rehearsal PASS.** 065 diterapkan ke salinan data produksi 29 Desember 2026: isi 96 tabel lama identik sebelum dan sesudah.
+
 ## Migration 064 · Modal terkunci saat barang keluar dan riwayat harga
 
 - **Diterapkan lewat SQL, belum tercatat di ledger.** Pengguna mengizinkan penerapan 064 pada 29 Desember 2026. Dijalankan utuh ke `ymxaebpmxtsecbdrsfrr` melalui Management API pada 2026-12-29 03:32:58Z (10.32 WIB). Tidak ada entri ledger untuk 20261229006400; ledger 050–064 perlu direkonsiliasi sebelum memakai `supabase db push`. Kepala file masih bertuliskan kandidat karena isi file dipertahankan sesuai SHA-256.
