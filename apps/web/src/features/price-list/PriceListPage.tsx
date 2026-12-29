@@ -43,13 +43,13 @@ function PriceListTable({ items, onAdded }: { items: PriceListItem[]; onAdded: (
   const columns: DataColumn<PriceListItem>[] = [
     { key: 'part', label: 'Part number', rowHeader: true, width: '12.5%', render: (row) => <button {...partProps(row)} className="price-list-part" aria-label={`Detail ${row.partNumber}`}>{row.partNumber}</button> },
     { key: 'name', label: 'Nama barang', width: '18%', render: (row) => <>{row.replaced && <span className="subheading">Sudah diganti · </span>}{row.name}</> },
-    { key: 'brand', label: 'Merek', width: '7%', render: (row) => row.brand },
-    { key: 'category', label: 'Kategori', width: '10%', render: (row) => row.category ?? '—' },
+    { key: 'brand', label: 'Merek', width: '6.5%', render: (row) => row.brand },
+    { key: 'category', label: 'Kategori', width: '9%', render: (row) => row.category ?? '—' },
     { key: 'references', label: 'No. referensi', width: '10%', render: (row) => row.references ?? '—' },
     { key: 'fitment', label: 'Cocok untuk', width: '10%', render: (row) => row.fitment ?? '—' },
     { key: 'price', label: 'Harga acuan', width: '9.5%', render: (row) => <strong>{formatRupiah(row.price)}</strong> },
-    { key: 'date', label: 'Harga berlaku', width: '8.5%', render: (row) => shortDate.format(new Date(`${row.priceDate}T00:00:00Z`)) },
-    { key: 'stock', label: 'Sparepart DJM', width: '14.5%', render: stock },
+    { key: 'date', label: 'Berlaku', width: '8.5%', render: (row) => shortDate.format(new Date(`${row.priceDate}T00:00:00Z`)) },
+    { key: 'stock', label: 'Sparepart DJM', width: '16%', render: stock },
   ]
   const panel = item && selected && <div className="price-list-panel">
     {selected.mode === 'add' ? <AddToMaster item={item} onAdded={onAdded} onClose={() => setSelected(null)} /> : <>

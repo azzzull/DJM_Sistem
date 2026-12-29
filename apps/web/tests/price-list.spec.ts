@@ -114,7 +114,7 @@ test('Admin mencari harga acuan, melihat stok master, dan tidak bisa membuka imp
   await page.getByLabel('Cari part number atau nama').fill('5172002000')
   await page.setViewportSize({ width: 1440, height: 800 })
   const table = page.getByRole('table', { name: 'Daftar harga pemasok' })
-  await expect(table.getByRole('columnheader')).toHaveText(['Part number', 'Nama barang', 'Merek', 'Kategori', 'No. referensi', 'Cocok untuk', 'Harga acuan', 'Harga berlaku', 'Sparepart DJM'])
+  await expect(table.getByRole('columnheader')).toHaveText(['Part number', 'Nama barang', 'Merek', 'Kategori', 'No. referensi', 'Cocok untuk', 'Harga acuan', 'Berlaku', 'Sparepart DJM'])
   const rows = table.locator('tbody > tr')
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText('Rp. 771.561')
