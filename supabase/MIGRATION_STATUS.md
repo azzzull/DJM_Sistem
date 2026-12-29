@@ -4,7 +4,8 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 080 · Pindah tangan dan riwayat servis
 
-- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- **Status: diterapkan ke produksi** `ymxaebpmxtsecbdrsfrr` pada 2026-12-29T15:36Z (HTTP 201) lewat Management API, dengan izin pengguna. Ledger `schema_migrations` belum dicatat.
+- Cadangan sebelum pemasangan: 101 tabel, SHA-256 `1f6ea6999a074b0a1c570385382f59515aa944180e5b2dc5d5cf3941c5cdea53` (di luar repo). Sidik isi tabel sama sebelum dan sesudah. Kedua RPC hanya untuk authenticated; anon ditolak.
 - Menambah RPC `djm_transfer_vehicle_ownership` (Owner dan Admin, diaudit, ditolak bila ada PKB atau titipan aktif) dan `djm_get_vehicle_service_record`. Tidak mengubah tabel atau data yang ada.
 - **Uji lokal PostgreSQL 16 PASS.** Semua 32 tahap `tests/run_local.sh`, termasuk `tests/104_vehicle_ownership_transfer_local.sql` (8 OK dan 5 penolakan yang diharapkan).
 - **File.** `migrations/20261229008000_080_vehicle_ownership_transfer.review.sql`, SHA-256 `fcd58e4beed2562cc7455d0e488d2e750e9c2720cf74c16bb7c3bc62ca9bc9ec`.

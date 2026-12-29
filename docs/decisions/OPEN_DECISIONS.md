@@ -6,7 +6,7 @@
 - Reminder oli memakai query on-open (disetujui pengguna 25 Des 2026, P5-01); admin tetap follow-up WhatsApp manual. Notifikasi/push harian masih terbuka karena memerlukan `pg_cron`.
 - Format PDF resmi PKB, kwitansi servis, nota tunai, dan tanda terima kendaraan.
 - Role pengguna **hanya Owner/Admin**. Mekanik adalah master data, tidak login; **sudah final**.
-- Kebutuhan customer search API + vehicle dedup, transfer kepemilikan + plate update. Pencarian, dedup, dan ubah plat sudah ada; transfer di kandidat migration 080.
+- Kebutuhan customer search API + vehicle dedup, transfer kepemilikan + plate update. Pencarian, dedup, dan ubah plat sudah ada; transfer di migration 080.
 - Ketersediaan katalog lengkap Hyundai/Kia: v1.1 seed awal hanya Trajet/Avega/Rio/Carnival; Santa Fe/Sportage atau lainnya harus ditambahkan melalui **migration seed baru** jika diperlukan; jangan asumsi sudah ada.
 - PRD v0.3 masih membuka customer tracking no-login sebagai bonus; jangan dibangun pada Phase 1.
 - Import data lama dalam jumlah besar dan modul lainnya dari daftar sistem lama **hanya referensi**, bukan otomatis wajib.
@@ -41,7 +41,7 @@
   - Mode tanpa ACC Owner memakai migration 074: nilai awal mati, berlaku untuk penawaran, tagihan aktual, dan nota langsung. Diskon yang disetujui Admin tidak boleh membuat harga di bawah modal (diputuskan pengguna: "Diskon admin gaboleh lebih kurang dari harga modal"; migration 075). Catatan konfirmasi telepon tidak wajib; Owner diberi tahu setiap keputusan Admin.
   - Laporan margin dikerjakan sebelum cetak, dan margin menjadi informasi utama Laporan Bengkel (keputusan pengguna 29 Desember 2026; migration 078). Penjualan tanpa catatan modal ditampilkan terpisah, tidak dihitung bermodal Rp. 0.
   - Cetak dokumen mendukung printer A4 dan struk/dot matrix. Satu lembar hitam-putih mengikuti lebar kertas printer; rangkap 3 dihasilkan kertas karbon atau jumlah salinan di printer.
-  - Pindah tangan (kandidat migration 080) memakai usulan rencana: Owner dan Admin boleh, wajib mencocokkan identitas dan mengisi alasan, ditolak selama ada PKB atau titipan aktif, dan nomor rangka kosong boleh dengan peringatan. Riwayat servis menyembunyikan nama, telepon, dan biaya pemilik lama. **Menunggu konfirmasi pengguna:** Admin boleh memindahkan tanpa ACC Owner.
+  - Pindah tangan (migration 080, diterapkan) memakai usulan rencana: Owner dan Admin boleh, wajib mencocokkan identitas dan mengisi alasan, ditolak selama ada PKB atau titipan aktif, dan nomor rangka kosong boleh dengan peringatan. Riwayat servis menyembunyikan nama, telepon, dan biaya pemilik lama. Aturan Admin boleh memindahkan tanpa ACC Owner disampaikan ke pengguna sebelum rilis, dan pengguna menyetujui rilisnya.
   - Pertanyaan lain di rencana memakai usulan yang tertulis di sana.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.

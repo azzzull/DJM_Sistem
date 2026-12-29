@@ -59,9 +59,9 @@ Pengisian stok muncul saat pekerjaan diselesaikan, bukan saat barang dipilih.
 
 ## Kendaraan dan riwayat (Tahap 6)
 
-- [ ] Cari plat atau nomor rangka lalu pindah tangan. Siap, menunggu rilis
-- [ ] Riwayat servis mengikuti nomor rangka. Siap, menunggu rilis
-- [ ] Halaman service record, termasuk riwayat dari pemilik lama. Siap, menunggu rilis (di Detail Kendaraan)
+- [x] Cari plat atau nomor rangka lalu pindah tangan
+- [x] Riwayat servis mengikuti nomor rangka
+- [x] Halaman service record, termasuk riwayat dari pemilik lama (di Detail Kendaraan)
 
 ## Pengingat (Tahap 7)
 

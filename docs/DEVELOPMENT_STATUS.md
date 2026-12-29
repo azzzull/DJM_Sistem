@@ -4,7 +4,7 @@
 
 ## Revisi hasil demo · Pindah tangan dan riwayat servis · 29 Desember 2026
 
-**Status: kandidat di branch, belum dirilis. Migration 080 belum diterapkan dan harus dipasang sebelum frontend.**
+**Status: aktif di produksi sejak 29 Desember 2026 22.51 WIB.** Migration 080 diterapkan 15:36Z, [PR 25](https://github.com/azzzull/DJM_Sistem/pull/25), Worker `4d8dc920-68bb-4d6b-86cf-025e8a4de1e1`. Uji lokal: 32 tahap SQL, 61 unit, Playwright 226 lulus dan 1 dilewati; CI `sql` dan `web` lulus.
 
 - Pindah tangan dari Detail Kendaraan, atau dari Tambah Kendaraan di PKB saat plat/rangka ternyata milik pelanggan lain. Setelah dipindahkan dari PKB, kendaraan langsung terpilih.
 - Pemilik lama ditutup dengan tanggal. PKB, kwitansi, dan pembayaran lama tetap atas nama pelanggan asal; pengingat oli berikutnya ke pemilik baru.
