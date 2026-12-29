@@ -2,6 +2,8 @@
 -- Urutan: migration 001–054 pada database lokal sekali pakai, lalu file ini. Bukan untuk produksi.
 -- Baris "OK" lulus; ERROR yang diharapkan ditandai "(harus ...)".
 \set ON_ERROR_STOP 0
+-- Aturan tanggal memakai WIB; tanpa ini current_date (UTC) tertinggal sehari antara 00.00 dan 07.00 WIB.
+set timezone='Asia/Jakarta';
 \set owner '54000000-0000-4000-8000-0000000000a1'
 \set admin '54000000-0000-4000-8000-0000000000a2'
 \set admin2 '54000000-0000-4000-8000-0000000000a3'
