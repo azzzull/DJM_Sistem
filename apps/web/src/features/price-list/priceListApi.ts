@@ -17,7 +17,7 @@ export type ImportStatus = keyof typeof importStatuses
 export type RowGroup = keyof typeof rowGroups
 export type PriceListItem = {
   id: string; brand: string; partNumber: string; name: string; category: string | null; references: string | null; fitment: string | null
-  price: number; priceDate: string; replaced: boolean; master: { id: string; sku: string; unit: string; stock: number } | null
+  models: string[]; supplier: string | null; price: number; priceDate: string; replaced: boolean; master: { id: string; sku: string; unit: string; stock: number } | null
 }
 export type AddedPart = { id: string; sku: string; active: boolean }
 export type PriceListHistory = { id: string; price: number; oldPrice: number | null; priceDate: string; fileName: string }
@@ -40,7 +40,9 @@ function choice<T extends string>(value: unknown, options: Record<T, string>) { 
 function item(value: unknown): PriceListItem {
   const row = record(value)
   return { id: text(row.id), brand: text(row.brand), partNumber: text(row.part_number), name: text(row.name), category: optional(row.category, text),
-    references: optional(row.reference_numbers, text), fitment: optional(row.fitment, text), price: number(row.price), priceDate: text(row.price_date),
+    references: optional(row.reference_numbers, text), fitment: optional(row.fitment, text),
+    // Server sebelum migration 069 belum mengirim nama mobil dan pemasok.
+    models: list(row.models ?? [], text), supplier: optional(row.supplier ?? null, text), price: number(row.price), priceDate: text(row.price_date),
     replaced: boolean(row.replaced), master: optional(row.master, (entry) => {
       const part = record(entry)
       return { id: text(part.id), sku: text(part.sku), unit: text(part.unit), stock: number(part.stock) }

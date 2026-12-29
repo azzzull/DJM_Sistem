@@ -252,8 +252,8 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
   const unpriced = (service !== none && tariff === null && price.result.status !== 'loading') || lineTotals.some((value) => value === null)
   const fitments = new Map(activeParts.map((part) => [part.id, partFitment(part, scope)]))
   const matching = activeParts.filter(({ id }) => {
-    const status = fitments.get(id)?.status
-    return status === 'verified' || (showUnknown && status === 'unknown')
+    const fitment = fitments.get(id)
+    return fitment?.status === 'verified' || (fitment?.status === 'unknown' && (showUnknown || fitment.listed))
   })
 
   function patchPart(key: string, patch: Partial<PartRow>) {
@@ -454,7 +454,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
           Tampilkan juga SKU yang kecocokannya belum terverifikasi
         </label>
         <ul className="qb-catalog" aria-label="Katalog sparepart">
-          {shownParts.length === 0 && <li className="qb-cat-row"><p className="qb-hint">{!showUnknown ? 'Tidak ada SKU terverifikasi untuk konfigurasi ini.' : 'Tidak ada sparepart yang cocok.'}</p></li>}
+          {shownParts.length === 0 && <li className="qb-cat-row"><p className="qb-hint">{!showUnknown ? 'Tidak ada SKU yang tercatat cocok untuk kendaraan ini.' : 'Tidak ada sparepart yang cocok.'}</p></li>}
           {shownParts.slice(0, 50).map((item) => {
             const f = fitments.get(item.id)
             const unit = partPrices.get(item.id)

@@ -26,5 +26,7 @@ export function partFitment(part: Sparepart, { configurationId, modelId, year, u
   if (!pending && ((configurationId && verified.length > 0) || (modelId && !modelMatch && (verified.length > 0 || models.length > 0)))) {
     return { status: 'incompatible', rank: 2, label: 'Tidak cocok untuk kendaraan ini' } as const
   }
-  return { status: 'unknown', rank: 1, label: 'Kecocokan belum terverifikasi' } as const
+  // Model tercatat (misalnya dari daftar harga pemasok): ditampilkan lebih dulu, tetapi tetap perlu konfirmasi.
+  const listed = modelId && part.catalog?.models.some((row) => row.active && row.model_id === modelId)
+  return { status: 'unknown', rank: 1, label: listed ? 'Tercatat untuk model mobil ini, periksa kecocokannya' : 'Kecocokan belum terverifikasi', listed: Boolean(listed) } as const
 }

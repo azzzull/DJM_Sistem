@@ -171,8 +171,12 @@
   .vehicle-toolbar .select-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Daftar Harga Pemasok: satu barang satu baris tipis. Teks panjang dipotong; isi lengkapnya di detail part number. */
   .price-list { font-size: 0.8125rem; line-height: 1.35; }
-  .price-list .management-table :is(th, td):not([colspan]) { padding: 0.5625rem 0.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .price-list .management-table :is(th, td):not([colspan]) { padding: 0.5625rem 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .price-list .management-table thead th { padding-block: 0.75rem; }
+  /* Tepi tabel lebih lega daripada jarak antar kolom, sejajar dengan pencarian dan nomor halaman. */
+  @media (min-width: 701px) { .price-list-page :is(.data-toolbar, .management-pagination, .price-list-row) { padding-inline: 1.5rem; } }
+  .price-list .management-table :is(th, td):first-child:not([colspan]) { padding-inline-start: 1.5rem; }
+  .price-list .management-table :is(th, td):last-child:not([colspan]) { padding-inline-end: 1.5rem; }
   .price-list .subheading { font-size: inherit; }
   .price-list-part { min-block-size: 2.75rem; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
   .price-list-action { display: inline-flex; align-items: center; min-block-size: 2.75rem; color: var(--color-action); font-weight: 600; }
@@ -188,7 +192,7 @@
   .price-list li + li { border-block-start: 1px solid var(--color-line); }
   /* Kategori, referensi, dan tanggal baru muat di layar lebar; di bawahnya tetap ada di detail. */
   @container data (max-width: 60rem) { .price-list .management-table :is(th, td):not([colspan]):is(:nth-child(4), :nth-child(5), :nth-child(8)) { display: none; } }
-  .price-list-panel { display: grid; gap: 0.75rem; min-inline-size: 0; padding: 0.75rem 1rem; background: var(--color-canvas); }
+  .price-list-panel { display: grid; gap: 0.75rem; min-inline-size: 0; padding: 0.75rem clamp(1rem, 3cqi, 1.5rem); background: var(--color-canvas); }
   .management-pagination {
     display: flex;
     flex-wrap: wrap;
