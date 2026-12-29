@@ -14,7 +14,7 @@ Yang sudah aktif lulus tes otomatis, tetapi belum dicoba di HP asli dengan akun 
 - [x] Ganti sparepart di penawaran ke yang lebih murah *(permintaan tambahan)*
 - [x] Tambah jasa dan sparepart saat PKB berjalan dengan persetujuan lisan
 - [x] Tombol khusus Owner: selesaikan tagihan tanpa ACC
-- [ ] Halaman kendaraan menginap dan jam tutup dari pengaturan. Siap, menunggu rilis
+- [x] Halaman kendaraan menginap dan jam tutup dari pengaturan
 
 ## Sparepart dan harga
 

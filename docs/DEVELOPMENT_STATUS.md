@@ -4,7 +4,7 @@
 
 ## Revisi hasil demo · Kendaraan menginap · 29 Desember 2026
 
-**Status: kandidat di branch, belum dirilis. Migration 081 belum diterapkan dan harus dipasang sebelum frontend.**
+**Status: aktif di produksi sejak 30 Desember 2026 00.13 WIB.** Migration 081 diterapkan 29 Desember 16:57Z, [PR 26](https://github.com/azzzull/DJM_Sistem/pull/26), Worker `c56e5ef2-12f4-450a-8848-c7864e265d37`. Uji lokal: 33 tahap SQL, 61 unit, Playwright 230 lulus dan 1 dilewati; CI `sql` dan `web` lulus.
 
 - Halaman `/servis/menginap`, dibuka dari tombol Menginap di Servis. Isinya PKB aktif yang kendaraannya sudah ada di bengkel sebelum jam tutup terakhir dan belum dicatat dibawa pulang.
 - Status: Belum dikerjakan, Dalam pengerjaan, Siap diambil. Yang paling lama menginap tampil di atas, beserta jumlah malamnya. Kendaraan yang sempat dibawa pulang dihitung sejak diantar kembali.
