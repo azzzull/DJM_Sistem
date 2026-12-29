@@ -2,6 +2,15 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
+## Migration 066 · Barang Daftar Harga masuk master
+
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 11.19 WIB (04:19:23Z).** Disetujui pengguna: "Pasang 066 dan rilis". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–066 belum dicatat.
+- **Backup.** Diambil tepat sebelum penerapan, SHA-256 `63bede86e69d5b3aae5af1afc699d3daad76942f72ee07a5bfc8c9db60f17e43` (99 tabel; tanpa `push_config`, `push_subscriptions`, kata sandi, dan foto). Disimpan di luar repo.
+- **Postflight PASS.** Isi 101 tabel identik sebelum dan sesudah; fungsi 341 menjadi 342 dan cocok dengan file; `anon` tidak dapat menjalankannya. RPC belum dijalankan dengan akun nyata.
+- **File.** `migrations/20261229006600_066_price_list_to_master.review.sql`, SHA-256 `a55a6edcb13520fe95ed791d4cff24a093b2e64cb41045401d173074c3603ecf`.
+- **Isi.** Satu RPC baru, `djm_add_price_list_item_to_master`. Tidak ada tabel atau fungsi lama yang diubah. Barang dibuat lewat registrasi sparepart yang ada, dengan stok 0; harga acuan tidak disalin ke modal atau harga jual.
+- **Uji lokal PostgreSQL 16 PASS.** `tests/91_price_list_to_master_local.sql` 5 OK dan empat penolakan sesuai harapan; `tests/run_local.sh` lulus 19 tahap.
+
 ## Migration 065 · Katalog harga acuan dan import Excel
 
 - **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 11.04 WIB (04:04:01Z).** Disetujui pengguna: "Pasang migration 065 dan rilis halaman import". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–065 belum dicatat dan perlu rekonsiliasi sebelum memakai jalur CLI.

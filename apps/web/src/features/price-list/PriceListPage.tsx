@@ -9,6 +9,7 @@ import { ButtonLink, Card, FormField, Input, StatusBadge } from '../../shared/ui
 import { InventoryRead } from '../inventory-master/InventoryUi'
 import { useRead } from '../pkb/useRead'
 import { priceListImportPath, usePriceList } from './priceListApi'
+import { AddToMaster } from './PriceListPicker'
 import type { PriceListItem } from './priceListApi'
 
 const quantity = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 3 })
@@ -29,7 +30,7 @@ function History({ id }: { id: string }) {
   </details>
 }
 
-function Item({ item }: { item: PriceListItem }) {
+function Item({ item, onAdded }: { item: PriceListItem; onAdded: () => void }) {
   return <li className="grid min-w-0 gap-1 border-t border-line p-4 wrap-anywhere">
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
       <strong className="text-lg">{item.partNumber}</strong>
@@ -43,6 +44,7 @@ function Item({ item }: { item: PriceListItem }) {
         : <span className="subheading">Stok 0 · belum ada di master</span>}
       {item.replaced && <StatusBadge>Nomor sudah diganti</StatusBadge>}
     </div>
+    {!item.master && <AddToMaster item={item} onAdded={onAdded} />}
     <History id={item.id} />
   </li>
 }
@@ -67,7 +69,7 @@ export function PriceListPage() {
           ? <EmptyState title={query.trim() ? 'Barang tidak ditemukan' : 'Belum ada daftar harga'}
             description={query.trim() ? 'Periksa part number atau coba sebagian namanya.' : 'Owner dapat mengimport Excel dari pemasok.'} />
           : <>
-            <ul aria-label="Daftar harga pemasok">{items.map((item) => <Item key={item.id} item={item} />)}</ul>
+            <ul aria-label="Daftar harga pemasok">{items.map((item) => <Item key={item.id} item={item} onAdded={read.retry} />)}</ul>
             {total > 20 && <Pagination count={items.length} limit={20} offset={offset} total={total} maxOffset={total - 1}
               onChange={(next) => { setOffset(next); results.current?.focus() }} />}
           </>}</InventoryRead>

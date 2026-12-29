@@ -15,6 +15,11 @@ import { inventoryWriteError } from './inventoryApi'
 
 type Read<T> = ReturnType<typeof useRead<T>>
 
+/** Part number ditonjolkan, SKU internal menyusul. */
+export function PartCodes({ item }: { item: { part_number?: string | null; sku: string } }) {
+  return <>{item.part_number && <><strong>{item.part_number}</strong>{' · '}</>}{item.sku}</>
+}
+
 export function InventoryRead<T>({ read, label, children }: {
   read: Read<T>; label: string; children: (data: T) => ReactNode
 }) {

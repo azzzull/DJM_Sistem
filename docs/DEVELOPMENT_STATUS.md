@@ -2,9 +2,19 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Barang Daftar Harga dipakai di PKB dan belanja · 29 Desember 2026
+
+- **Status: migration 066 diterapkan ke produksi 29 Desember 2026 11.19 WIB; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Masukkan ke Master.** Tersedia di Daftar Harga Pemasok, penawaran PKB (tab Sparepart), dan Catat Belanja. Barang masuk dengan stok 0. Owner mengisi harga jual dan barang langsung aktif; usulan Admin menunggu harga dari Owner.
+- **Penawaran.** Barang baru dari Owner langsung masuk pratinjau tanpa menghapus draf dan tetap meminta konfirmasi kecocokan kendaraan.
+- **Part number.** Ditampilkan tebal sebelum SKU di master, stok, penawaran, belanja, dan nota langsung.
+- **Tidak termasuk.** Catat Pengecekan (komponen di luar master masih diketik), dan part number di dokumen pelanggan.
+- **Uji.** Lokal 29 Desember 2026: lint, typecheck, 57 unit test, dan 19 tahap uji SQL lulus. Suite Playwright penuh: 207 lulus, 1 dilewati, 2 gagal. Satu karena urutan teks spesifikasi, sudah diperbaiki. Satu lagi, `inventory-stock.spec.ts:41`, gagal sekali; tidak terulang dalam 33 kali percobaan dan penyebabnya belum ditemukan. Belum diuji di HP nyata atau terhadap server produksi.
+- **Berikutnya.** Tahap 3 (isi stok fisik dari PKB).
+
 ## Revisi hasil demo · Import Excel dan Daftar Harga Pemasok · 29 Desember 2026
 
-- **Status: migration 065 diterapkan ke produksi 29 Desember 2026 11.04 WIB; frontend dirilis lewat merge ke master setelah CI lulus.** Import kedua Excel belum dilakukan.
+- **Status: migration 065 diterapkan ke produksi 29 Desember 2026 11.04 WIB; PR #11 di-merge dan versi Worker `aed9f992-b145-4372-a542-b6d9d5cf4008` aktif 100% sejak 11.12 WIB.** Halaman produksi belum dibuka dari sesi ini (**UNVERIFIED**) dan kedua Excel belum diimport.
 - **Daftar Harga Pemasok.** Halaman baru di Master Data. Owner dan Admin mencari part number (dengan atau tanpa tanda hubung), nama, atau nomor referensi. Harga di sini hanya acuan.
 - **Import (Owner).** Sheet dikenali dari nama dan judul kolom; tanggal di judul diabaikan. Sheet yang belum dikenal diatur sekali lalu disimpan. Hasil pemeriksaan dikelompokkan sebelum disimpan, dan import terakhir bisa dibatalkan.
 - **Tidak termasuk.** Memasukkan barang dari daftar harga ke master sparepart atau PKB, dan penanda part number yang mirip.

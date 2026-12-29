@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { accounts, login, stubSupabase } from './supabase-mock'
+import { accounts, login, logout, stubSupabase } from './supabase-mock'
 
 const id = (number: number) => '04100000-0000-4000-a000-' + String(number).padStart(12, '0')
 const pkbId = id(10)
@@ -159,4 +159,66 @@ test('Menambah barang non-stok tidak membuang draf penawaran dan PKB dimuat ulan
   await expect(offer).toBeHidden()
   await expect.poll(() => loads).toBeGreaterThan(before)
   await expect(page.getByText('Karet pintu').first()).toBeVisible()
+})
+
+test('Barang dari Daftar Harga masuk ke penawaran tanpa menghapus draf; usulan Admin menunggu Owner', async ({ page, context }) => {
+  const issued: Record<string, unknown>[] = []
+  let role = 'admin'
+  const bearing = { ...product, id: id(31), sku: 'SP-HARGA', name: 'BEARING', part_number: '51720-02000', selling_price: 900000, available_stock: 0, vehicle_configurations: [] }
+  const jobs = [{ id: jobA, description: 'Ganti filter oli' }]
+  await stubSupabase(context, {
+    inventory: (rpc) => rpc === 'djm_get_inventory_sparepart' ? ok({ ...bearing, suppliers: [], unit_cost: null, margin_amount: null, price_version: 1 }) : ok([product]),
+    priceList: (rpc) => rpc === 'djm_add_price_list_item_to_master' ? ok({ id: bearing.id, sku: bearing.sku, master_status: role === 'owner' ? 'active' : 'pending' })
+      : ok({ total: 1, items: [{ id: id(500), brand: 'HMID', part_number: '51720-02000', name: 'BEARING', category: null, reference_numbers: null, fitment: null,
+        price: 771561, price_date: '2026-03-04', replaced: false, master: null }] }), catalogManagement: () => ok([]),
+    servicePricelist(rpc) {
+      if (rpc === 'djm_list_service_catalog') return ok([{ id: serviceId, code: 'JAS-041', name: 'Pasang filter', category: null, active: true, general_tariff: '50000.00', model_count: 0 }])
+      return ok({ tariff: '50000.00', source: 'GENERAL' })
+    },
+    pkb(rpc, args) {
+      if (rpc === 'djm_get_service_order') return ok({ id: pkbId, order_number: 'PKB-QA-041', status: 'diagnosing', checked_in_at: sentAt,
+        customer: 'Pelanggan Uji', vehicle: 'Pabrikan Uji Model Uji', plate: 'B 041 QA', complaint: 'Servis', note: null,
+        handover_requested: false, odometer_km: 42000, entrusted_items: [], created_by_name: 'Admin Uji', mechanics: [] })
+      if (rpc === 'djm_get_workshop_context') return ok({ pkb_id: pkbId, mechanics: [], custody: null, custody_history: [], custody_has_more: false, legacy_handover: null, inspection: null })
+      if (rpc === 'djm_get_vehicle_overnight_custody') return ok({ pkb_id: pkbId, status: 'undecided', version: 0, custody: null, custody_version: 0, reconfirm: false, details: null, letter: null })
+      if (rpc === 'djm_list_workshop_records') return ok({ pkb_id: pkbId, can_write: true, has_more: false, linked_job_ids: [jobA, jobB], records_has_more: false,
+        records: [], items: jobs.map((job) => ({ ...job, status: 'planned', version: 1, description_editable: true, start_block: 'approval_required',
+          created_at: sentAt, started_at: null, completed_at: null, mechanics_ready: false, mechanics: [] })) })
+      if (rpc === 'djm_get_pkb_estimation') return ok({ pkb_id: pkbId, model_id: modelId, year: 2020, vehicle_id: id(26), brand_id: id(25), configuration, can_write: true,
+        jobs: jobs.map((job) => ({ ...job, status: 'planned', version: 1, work_approved: false, legacy_quote: false, mechanics: [], quotes: [], issues: [], non_stock_items: [] })) })
+      if (rpc === 'djm_issue_pkb_estimate') { issued.push(args); return ok({ id: id(50 + issued.length) }) }
+      return ok(null)
+    },
+  })
+  const open = async (account: typeof accounts.owner | typeof accounts.admin) => {
+    role = account.role
+    await login(page, account, `/servis/${pkbId}`)
+    await page.getByRole('button', { name: 'Buat Penawaran', exact: true }).first().click()
+    const offer = page.getByRole('form', { name: 'Buat Penawaran' })
+    await offer.getByRole('button', { name: /^Pilih Pasang filter/ }).click()
+    await offer.getByRole('tab', { name: 'Sparepart' }).click()
+    await offer.getByRole('searchbox', { name: 'Cari' }).fill('51720')
+    await offer.getByRole('button', { name: 'Masukkan 51720-02000 ke Master' }).click()
+    return offer
+  }
+  let offer = await open(accounts.admin)
+  await offer.getByRole('button', { name: 'Ajukan ke Owner' }).click()
+  await expect(offer.getByText('SP-HARGA diajukan ke Owner.', { exact: false })).toBeVisible()
+  await logout(page)
+
+  offer = await open(accounts.owner)
+  await offer.getByLabel(/^Harga jual/).fill('900000')
+  await offer.getByRole('button', { name: 'Simpan ke Master' }).click()
+  const paper = offer.getByRole('article', { name: 'Pratinjau penawaran' })
+  await expect(paper).toContainText('51720-02000 · SP-HARGA')
+  await expect(paper).toContainText('Pasang filter')
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  await paper.getByRole('checkbox', { name: /memeriksa kecocokan SKU/ }).check()
+  await choose(page, offer, 'Kanal penyampaian', 'WhatsApp')
+  await offer.getByRole('button', { name: 'Catat Penawaran Disampaikan' }).click()
+  await expect.poll(() => issued.length).toBe(1)
+  expect(issued[0]).toMatchObject({ p_lines: [{ kind: 'labor', ref: serviceId }, { kind: 'part', ref: bearing.id, qty: '1', expected_price: '900000' }] })
 })

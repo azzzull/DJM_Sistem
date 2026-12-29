@@ -19,6 +19,7 @@ import { useRead } from '../pkb/useRead'
 import { cashierError, cashierUnconfirmed, methodLabel } from './cashierApi'
 import type { CashierApi, CounterSale, SalePart, SaleStatus, SaleSummary } from './cashierApi'
 import { saleDocument } from './cashierDocument'
+import { PartCodes } from '../inventory-master/InventoryUi'
 import { money } from './money'
 import { PrintButton } from './PrintButton'
 import { CheckoutPanel } from './Checkout'
@@ -137,7 +138,7 @@ export function NewSaleDialog({ api, onDismiss, onSaved }: { api: CashierApi; on
           const qty = milli(line.qty)
           return <li key={line.part.id}>
             <div className="min-w-0"><strong className="wrap-anywhere">{(line.part.display_name ?? line.part.name)}</strong>
-              <p className="field-hint">{line.part.sku} · {money(line.part.price)} / {line.part.unit} · stok {quantityText(line.part.stock, line.part.unit)}</p></div>
+              <p className="field-hint"><PartCodes item={line.part} /> · {money(line.part.price)} / {line.part.unit} · stok {quantityText(line.part.stock, line.part.unit)}</p></div>
             <div className="cashier-line-controls">
               <FormField label={`Jumlah ${(line.part.display_name ?? line.part.name)}`} labelHidden>
                 {(props) => <StockQuantityInput {...props} label={`Jumlah ${(line.part.display_name ?? line.part.name)}`} value={line.qty} positive
