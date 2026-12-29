@@ -2,6 +2,16 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Tambahan lisan dan pemasok HMID · 29 Desember 2026
+
+- **Status: kandidat migration 072 dan 073 belum diterapkan; frontend belum dirilis.**
+- **Tambahan lisan.** Di PKB yang sudah punya pekerjaan disetujui, tambahkan pekerjaan lalu Buat Penawaran. Centang "Pelanggan sudah setuju lisan", isi nama yang menyetujui dan lewat apa. Jasa, sparepart master, dan barang manual bisa sekaligus. Tambahan langsung disetujui dan bisa dikerjakan; item, jam, admin, kanal, dan nama tampil di lembar penawaran. Total dan tagihan aktual ikut berubah.
+- **Owner.** Diberi tahu tanpa perlu ACC. Tagihan aktual tetap di-ACC Owner. Tambahan lisan tidak bisa diberi diskon di form ini; diskon tetap di tagihan aktual.
+- **Batasan.** Hanya untuk pekerjaan baru. Merevisi penawaran yang sudah ada, dan pekerjaan pertama di PKB, tetap lewat alur biasa. RPC baru: `djm_issue_pkb_verbal_quote`; kolom baru `estimate_versions.verbal_approver`.
+- **Pemasok HMID.** Hyundai Motor Indonesia dibuat di Master Pemasok dan dihubungkan ke daftar harga HMID, sehingga barang HMID yang dimasukkan ke Master langsung terhubung.
+- **Pengaturan produksi.** Saat dicek 29 Desember 2026, `pkb_quote_review_settings.required` bernilai `false`: keputusan pelanggan bisa dicatat tanpa ACC Owner atas penawaran.
+- **Berikutnya.** Mode tanpa ACC Owner di Pengaturan.
+
 ## Revisi hasil demo · Jasa diketik manual di PKB · 29 Desember 2026
 
 - **Status: migration 071 diterapkan ke produksi 29 Desember 2026 15.32 WIB; frontend aktif 15.41 WIB (Worker `17c23d6f-e968-4530-862c-8a24404f3544`).**

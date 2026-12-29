@@ -255,6 +255,16 @@ function createApi(token: AccessToken) {
       }, signal)
       return uuid(response.id)
     },
+    /** 072: tambahan saat PKB berjalan yang sudah disetujui lisan; terbit sekaligus disetujui tanpa antrean ACC Owner. */
+    async issueVerbal(pkbId: string, target: EstimateJob, requestKey: string, fields: {
+      channel: string; approver: string; configurationId: string | null; lines: QuoteLineInput[]
+    }, signal: AbortSignal) {
+      const response = await rpc('djm_issue_pkb_verbal_quote', {
+        p_pkb_id: pkbId, p_job_id: target.id, p_expected_job_version: target.version, p_request_key: requestKey,
+        p_approver: fields.approver, p_channel: fields.channel, p_configuration_id: fields.configurationId, p_lines: fields.lines,
+      }, signal)
+      return uuid(response.id)
+    },
     async loadReview(pkbId: string, signal: AbortSignal): Promise<QuoteReviewContext> {
       const row = await rpc('djm_get_pkb_quote_review', { p_pkb_id: pkbId }, signal)
       if (row.pkb_id !== pkbId) invalid()
@@ -392,6 +402,7 @@ export function estimationError(error: unknown) {
     case 'DJ087': return 'Periksa status, ACC pelanggan, pemasangan, atau retur barang non-stok.'
     case 'DJ088': return 'Spesifikasi fluida harus terverifikasi untuk konfigurasi kendaraan ini.'
     case 'DJ096': return 'Harga jual minimal modal × 1,2. Di bawah itu hanya Owner, dengan alasan.'
+    case 'DJ097': return 'Tambahan lisan hanya untuk pekerjaan baru di PKB yang sudah punya pekerjaan disetujui. Muat ulang PKB.'
     case '22023': return 'Periksa isian, waktu persetujuan, dan permintaan simpan sebelumnya.'
     default: return 'Penyimpanan belum terkonfirmasi. Ulangi dengan isian yang sama.'
   }

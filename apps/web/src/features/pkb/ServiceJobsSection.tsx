@@ -504,7 +504,8 @@ export function ServiceJobsSection({ pkb, api, cancelPkb, vehicleInfo, customerS
         description={canWrite ? 'Mulai dari Langkah Berikutnya di atas.' : undefined} />)}
       {data && <JobPages offset={offset} hasMore={data.hasMore} change={setOffset} />}
       {phase === 'work' && canWrite && <p className="field-hint">Ada sparepart mendesak yang perlu diganti? Tambahkan sebagai
-        pekerjaan tambahan. Penawarannya dibuat dan disetujui pelanggan tanpa menghentikan pekerjaan yang sedang berjalan.</p>}
+        pekerjaan tambahan lalu Buat Penawaran. Bila pelanggan sudah setuju lisan, centang di sana dan isi namanya; tambahan
+        langsung bisa dikerjakan.</p>}
     </DetailSection>
   const quoteBill = <QuoteBill pkb={pkb} flow={flow} jobs={estimateJobs}>
     {(estimate) => <EstimateJobDetails job={estimate} flow={flow} pkbNumber={pkb.number} actionsOnly locked={billLocked} />}

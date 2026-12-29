@@ -5,7 +5,7 @@ import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { Button, Input, StatusBadge } from '../../shared/ui/primitives'
 import { estimateMoney, quantityText } from './PkbEstimationForms'
 import type { EstimationFlow } from './PkbEstimationSection'
-import { estimationError } from './pkbEstimationApi'
+import { approvalChannels, estimationError } from './pkbEstimationApi'
 import type { EstimateJob, QuotedLine, QuoteReview, QuoteReviewContext } from './pkbEstimationApi'
 import type { PkbDetail } from './pkbApi'
 import { formatRupiahCents } from '../../shared/rupiah'
@@ -154,7 +154,9 @@ export function QuoteBill({ pkb, flow, jobs, children }: {
                 {line.kind !== 'labor' && <span className="field-hint"> × {line.qty.replace(/\.0+$/, '')} {line.unit}</span>}
                 {line.sku && <span className="field-hint block">{line.sku}</span>}
                 {line.stock && toCents(line.stock.issued) > 0n && <span className="field-hint block">Keluar bersih {quantityText(line.stock.issued, line.unit)}</span>}
-                {line.decision && <span className="field-hint block">{line.decision.outcome === 'approved' ? 'Disetujui pelanggan' : 'Ditolak pelanggan'}</span>}
+                {line.decision && <span className="field-hint block">{line.decision.outcome === 'approved' ? 'Disetujui pelanggan' : 'Ditolak pelanggan'}
+                  {line.decision.evidence_reference && ' · ' + [line.decision.evidence_reference, approvalChannels[line.decision.channel],
+                    formatWorkshopTimestamp(line.decision.confirmed_at), line.decision.actor && 'dicatat ' + line.decision.actor].filter(Boolean).join(' · ')}</span>}
                 {itemDiscount(line.id, draft) > 0n && <span className="field-hint qs-line-discount block">Diskon item − {formatRupiahCents(itemDiscount(line.id, draft))}</span>}
                 {(line.decision?.outcome === 'rejected') && (deferredByLine.has(line.id)
                   ? <DeferredBadge item={deferredByLine.get(line.id)!} />

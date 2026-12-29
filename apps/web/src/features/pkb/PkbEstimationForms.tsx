@@ -650,6 +650,8 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
   const list = eligible.some(({ id }) => id === job.id) ? eligible : [job, ...eligible]
   const [included, setIncluded] = useState(() => new Set(list.filter((entry) => entry.id === job.id || entry.quotes.length === 0).map(({ id }) => id)))
   const [channel, setChannel] = useState('')
+  const [verbalOn, setVerbalOn] = useState(false)
+  const [approver, setApprover] = useState('')
   const [activeId, setActiveId] = useState(job.id)
   const [tab, setTab] = useState<'service' | 'part' | 'nonstock'>('service')
   const [query, setQuery] = useState('')
@@ -673,6 +675,10 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
   const saved = useRef(new Set<string>())
   // Owner menyusun penawaran sendiri: diskon diisi di sini dan penawaran langsung disetujui tanpa tahap ACC Owner.
   const ownerDirect = useCurrentStaff()?.role === 'owner'
+  // Tambahan lisan hanya untuk pekerjaan baru di PKB yang sudah punya pekerjaan disetujui (aturan yang sama ditegakkan server).
+  const verbalAllowed = context.jobs.some((entry) => entry.quotes[0]?.lines.some(({ decision }) => decision?.outcome === 'approved')) &&
+    list.every((entry) => !included.has(entry.id) || entry.quotes.length === 0)
+  const verbal = verbalAllowed && verbalOn
   const discountLines = list.flatMap((entry) => included.has(entry.id) && !saved.current.has(entry.id) ? jobLines[entry.id] ?? [] : [])
   const estimateTotal = discountLines.reduce((sum, line) => sum + line.amount, 0n)
   const discount = useDiscountDraft(estimateTotal, discountLines)
@@ -709,7 +715,7 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
   }
   const revising = job.quotes.length > 0
 
-  return <OperationForm title={revising ? 'Revisi Penawaran' : 'Buat Penawaran'} submit="Catat Penawaran Disampaikan"
+  return <OperationForm title={revising ? 'Revisi Penawaran' : 'Buat Penawaran'} submit={verbal ? 'Simpan Tambahan' : 'Catat Penawaran Disampaikan'}
     notice={() => message.current || 'Versi penawaran tersimpan. Catat keputusan pelanggan per item.'}
     ready={catalog.result.status === 'ready'} onClose={onClose} onSaved={onSaved} page={{
       heading: <>
@@ -717,7 +723,7 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
         <p className="field-hint">Satu penawaran untuk seluruh pekerjaan di PKB ini. Pilih pekerjaan, lalu tambahkan jasa dan sparepart yang perlu.</p>
       </>,
       aside: <>
-        {catalogData && ownerDirect && discountLines.length > 0 && <section className="qs-owner" aria-label="Diskon Owner">
+        {catalogData && ownerDirect && !verbal && discountLines.length > 0 && <section className="qs-owner" aria-label="Diskon Owner">
           <h3>Diskon</h3>
           <p className="field-hint -mt-4">Anda menyusun sebagai Owner: penawaran langsung disetujui dan siap dikirim ke pelanggan.</p>
           <DiscountFields draft={discount} lines={discountLines} name="quote-discount-kind" lineDiscounts />
@@ -741,7 +747,7 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
               <div ref={slotRef(entry.id)} />
             </div>
           })}
-          {ownerDirect && discountLines.length > 0
+          {ownerDirect && !verbal && discountLines.length > 0
             ? <BillTotals subtotal={estimateTotal} total="Total estimasi" draft={discount} />
             : <p className="qb-quote-total" role="status">
               <strong>Total estimasi</strong>
@@ -749,15 +755,23 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
             </p>}
         </article>
         {catalogData && <>
-          <ChannelField value={channel} onChange={setChannel} label="Kanal penyampaian" />
+          {verbalAllowed && <label className="flex min-h-11 min-w-0 items-center gap-3">
+            <input type="checkbox" className="size-5 shrink-0 accent-action" checked={verbalOn} onChange={(event) => setVerbalOn(event.target.checked)} />
+            <span className="min-w-0 wrap-anywhere">Pelanggan sudah setuju lisan
+              <span className="block text-sm text-muted">Langsung bisa dikerjakan. Jam dan nama Anda ikut tercatat.</span></span>
+          </label>}
+          {verbal && <FormField label="Nama yang menyetujui" required>{(props) =>
+            <Input {...props} value={approver} onChange={(event) => setApprover(event.target.value)} maxLength={120} autoComplete="off" />}</FormField>}
+          <ChannelField value={channel} onChange={setChannel} label={verbal ? 'Disetujui lewat' : 'Kanal penyampaian'} />
         </>}
       </>,
     }} save={async (values, _key, signal) => {
       const picked = list.filter(({ id }) => included.has(id) && !saved.current.has(id))
       if (!picked.length) throw new Error('Pilih minimal satu pekerjaan untuk ditawarkan.')
       if (!channel) {
-        throw new Error('Pilih kanal dan catat saat penawaran sudah disampaikan.')
+        throw new Error(verbal ? 'Pilih lewat apa pelanggan menyetujui.' : 'Pilih kanal dan catat saat penawaran sudah disampaikan.')
       }
+      if (verbal && approver.trim().length < 2) throw new Error('Isi nama yang menyetujui.')
       const drafts = picked.map((entry) => {
         const collect = collectors.current.get(entry.id)
         if (!collect) throw new Error('Form pekerjaan belum siap. Coba lagi.')
@@ -765,13 +779,15 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
           throw multiple && failure instanceof Error ? new Error(`${entry.description}: ${failure.message}`) : failure
         }
       })
-      if (ownerDirect && discount.result.error) throw new Error(discount.result.error)
+      if (ownerDirect && !verbal && discount.result.error) throw new Error(discount.result.error)
       const done: string[] = []
       let failed = ''
       for (const { entry, draft } of drafts) {
         if (!keys.current.has(entry.id)) keys.current.set(entry.id, crypto.randomUUID())
         try {
-          issued.current.set(entry.id, await api.issueEstimate(context.pkb_id, entry, keys.current.get(entry.id)!, { channel, ...draft }, signal))
+          issued.current.set(entry.id, await (verbal
+            ? api.issueVerbal(context.pkb_id, entry, keys.current.get(entry.id)!, { channel, approver: approver.trim(), ...draft }, signal)
+            : api.issueEstimate(context.pkb_id, entry, keys.current.get(entry.id)!, { channel, ...draft }, signal)))
           saved.current.add(entry.id)
           done.push(entry.description)
         } catch (failure) {
@@ -779,6 +795,10 @@ export function QuoteForm({ api, context: opened, job: openedJob, pkbNumber, veh
           failed = `Gagal untuk ${entry.description}: ${estimationError(failure)} Buka Buat Penawaran lagi untuk sisanya.`
           break
         }
+      }
+      if (verbal) {
+        message.current = `Tambahan disetujui lisan oleh ${approver.trim()} dan bisa langsung dikerjakan.${failed ? ' ' + failed : ''}`
+        return ''
       }
       if (issued.current.size) {
         try {

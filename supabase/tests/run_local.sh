@@ -90,4 +90,5 @@ stage 058 t94; migrate "${prefix}_t94" 59 68; seed "${prefix}_t94" 94_price_list
 check "${prefix}_t94" 94_price_list_vehicles_local.sql
 stage 058 t95; migrate "${prefix}_t95" 59 70; check "${prefix}_t95" 95_brand_wide_spareparts_local.sql
 stage 058 t96; migrate "${prefix}_t96" 59 71; check "${prefix}_t96" 96_manual_pkb_services_local.sql
+stage 058 t97; migrate "${prefix}_t97" 59 73; check "${prefix}_t97" 97_pkb_verbal_additions_local.sql
 exit $status
