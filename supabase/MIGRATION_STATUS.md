@@ -4,8 +4,10 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 076 · Perbaikan simpan setelan Owner
 
-- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
-- **Masalah.** Tombol tanpa ACC (074) gagal disimpan dari aplikasi; dilaporkan pengguna 29 Desember 2026 18.41 WIB. Koneksi API produksi memuat `safeupdate` (terlihat di `pg_roles` untuk `authenticator`), yang menolak `UPDATE` tanpa `WHERE`; `djm_set_owner_approval_skip` dan `djm_set_pkb_quote_owner_review` menulisnya tanpa `WHERE`. Setelan produksi tetap mati dan tidak ada audit perubahan.
+- **Status: diterapkan ke produksi `ymxaebpmxtsecbdrsfrr`, 29 Desember 2026 18.45 WIB (11:45:47Z).** Disetujui pengguna: "Ya". Metode: Supabase Management API, satu transaksi, HTTP 201. Ledger `schema_migrations` 050–076 belum dicatat.
+- **Backup.** Diambil sebelum 076, SHA-256 `4d2097ed650de7734ef0a60bd1f17a16a999c4e41e37b5d3dee19811342e9f5f`, disimpan di luar repo.
+- **Sesudah penerapan.** Sidik isi 101 tabel yang dibandingkan sama persis; tidak ada lagi fungsi yang mengubah tabel tanpa `WHERE`. Owner menyimpan setelan dari aplikasi pukul 18.46 WIB (tercatat di `audit_logs`).
+- **Masalah.** Tombol tanpa ACC (074) gagal disimpan dari aplikasi; dilaporkan pengguna 29 Desember 2026 18.41 WIB. Koneksi API produksi memuat `safeupdate` (terlihat di `pg_roles` untuk `authenticator`), yang menolak `UPDATE` tanpa `WHERE`; `djm_set_owner_approval_skip` dan `djm_set_pkb_quote_owner_review` menulisnya tanpa `WHERE`. Saat itu setelan tetap mati dan tidak ada audit perubahan.
 - **Perbaikan.** Menambah `WHERE singleton` pada dua fungsi itu. Tidak mengubah data.
 - **Uji lokal PostgreSQL 16 PASS.** `tests/100_settings_update_where_local.sql`: 4 OK. Langkah 4 mencari `UPDATE`/`DELETE` tanpa `WHERE` di semua fungsi; tanpa 076 langkah itu gagal menyebut kedua fungsi. `safeupdate` sendiri tidak dipasang di database uji.
 - **File.** `migrations/20261229007600_076_settings_update_where.review.sql`, SHA-256 `dfe904daf57d1058b2cddf9fbefb289931293b19f7a9ac89e8ac4d8e869ce4f8`.
