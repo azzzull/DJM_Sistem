@@ -60,7 +60,8 @@ export function billTotals(bill: FinalBill) {
 }
 
 function OwnerBillDecision({ flow, pkb, bill, onSaved }: { flow: EstimationFlow; pkb: PkbDetail; bill: FinalBill; onSaved: (message: string) => void }) {
-  const lines: EditorLine[] = bill.lines.map((line) => ({ id: line.line_id, label: line.label, detail: kindLabels[line.kind], amount: toCents(line.amount) }))
+  const lines: EditorLine[] = bill.lines.map((line) => ({ id: line.line_id, label: line.label, detail: kindLabels[line.kind],
+    amount: toCents(line.amount), labor: line.kind === 'labor' }))
   const draft = useDiscountDraft(toCents(bill.subtotal), lines, {
     lines: Object.fromEntries(bill.lines.map((line) => [line.line_id, toCents(line.discount ?? line.suggested_discount)])),
     kind: toCents(bill.order_discount_amount) > 0n ? 'amount' : 'none',

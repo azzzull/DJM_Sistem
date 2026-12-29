@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { centsValue, computeDiscount, lineDiscountPayload, percentOf, toCents } from '../../src/features/pkb/discountMath.ts'
+import { centsValue, computeDiscount, lineDiscountPayload, percentOf, spreadLabor, toCents } from '../../src/features/pkb/discountMath.ts'
 
 test('konversi sen', () => {
   assert.equal(toCents('150000'), 15000000n)
@@ -32,4 +32,23 @@ test('diskon item atau total berlebih ditolak', () => {
   assert.match(computeDiscount(5000000n, lines, { a: '10000' }, 'amount', '40000.01').error ?? '', /melebihi sisa/)
   assert.equal(computeDiscount(5000000n, lines, { a: '10000' }, 'amount', '40000').grand, 0n)
   assert.match(computeDiscount(5000000n, lines, {}, 'percent', '').error ?? '', /persentase/)
+})
+
+test('borongan jasa dibagi ke baris, jumlahnya tepat dan tidak melebihi nilai baris', () => {
+  const lines = [{ id: 'a', amount: 10000000n }, { id: 'b', amount: 10000000n }, { id: 'c', amount: 10000000n }]
+  const sum = (values: Record<string, string>) => Object.values(values).reduce((total, value) => total + toCents(value), 0n)
+  const flat = spreadLabor(lines, 'flat', '200000')
+  assert.deepEqual(flat, { values: { a: '33333.00', b: '33333.00', c: '33334.00' }, error: null })
+  assert.equal(sum(spreadLabor(lines, 'percent', '12.5').values), 3750000n)
+  assert.equal(sum(spreadLabor(lines, 'amount', '0.01').values), 1n)
+  assert.deepEqual(spreadLabor(lines, 'flat', '0').values, { a: '100000.00', b: '100000.00', c: '100000.00' })
+  for (let cut = 0n; cut <= 10n; cut++) {
+    const small = [{ id: 'a', amount: 1n }, { id: 'b', amount: 7n }, { id: 'c', amount: 2n }]
+    const { values } = spreadLabor(small, 'amount', centsValue(cut))
+    assert.equal(sum(values), cut)
+    assert.ok(small.every((line) => toCents(values[line.id]!) <= line.amount))
+  }
+  assert.match(spreadLabor(lines, 'flat', '300000.01').error!, /melebihi total harga jasa/)
+  assert.match(spreadLabor(lines, 'flat', '').error!, /Isi harga borongan/)
+  assert.deepEqual(spreadLabor([], 'flat', ''), { values: {}, error: null })
 })

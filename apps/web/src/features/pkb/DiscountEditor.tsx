@@ -3,26 +3,36 @@ import { useState } from 'react'
 import { formatRupiahCents } from '../../shared/rupiah'
 import { FormField, Input } from '../../shared/ui/primitives'
 import { RupiahInput } from '../../shared/ui/RupiahInput'
-import { centsValue, computeDiscount, lineDiscountPayload, toCents } from './discountMath'
-import type { DiscountKind, DiscountLine } from './discountMath'
+import { centsValue, computeDiscount, lineDiscountPayload, spreadLabor, toCents } from './discountMath'
+import type { DiscountKind, DiscountLine, LaborKind } from './discountMath'
 
-export type EditorLine = DiscountLine & { label: string; detail?: string }
+export type EditorLine = DiscountLine & { label: string; detail?: string; labor?: boolean }
 
 /** State diskon Owner: diskon per item (opsional) dan diskon total. Dipakai ACC penawaran dan ACC tagihan aktual. */
 export function useDiscountDraft(subtotal: bigint, lines: readonly EditorLine[], initial?: {
   lines?: Readonly<Record<string, bigint>>; kind?: DiscountKind; value?: string
 }) {
-  const [lineValues, setLineValues] = useState<Record<string, string>>(() => Object.fromEntries(
+  const [typedValues, setLineValues] = useState<Record<string, string>>(() => Object.fromEntries(
     Object.entries(initial?.lines ?? {}).filter(([, cents]) => cents > 0n).map(([id, cents]) => [id, centsValue(cents)])))
   const [kind, setKind] = useState<DiscountKind>(initial?.kind ?? 'none')
   const [value, setValue] = useState(initial?.value ?? '')
-  const result = computeDiscount(subtotal, lines, lineValues, kind, kind === 'percent' ? value.replace(',', '.') : value)
+  const [laborKind, setLaborKind] = useState<LaborKind>('none')
+  const [laborValue, setLaborValue] = useState('')
+  const laborLines = lines.filter((line) => line.labor)
+  // Dihitung ulang setiap tampil, supaya pembagian ikut berubah saat jasa ditambah atau dihapus.
+  const labor = spreadLabor(laborLines, laborKind, laborKind === 'percent' ? laborValue.replace(',', '.') : laborValue)
+  const lineValues = laborKind === 'none' ? typedValues
+    : { ...typedValues, ...Object.fromEntries(laborLines.map(({ id }) => [id, labor.values[id] ?? ''])) }
+  const computed = computeDiscount(subtotal, lines, lineValues, kind, kind === 'percent' ? value.replace(',', '.') : value)
+  const result = laborLines.length && labor.error ? { ...computed, error: labor.error } : computed
   const lineCents = (id: string) => result.invalidLines.includes(id) ? 0n : toCents(lineValues[id] ?? '')
   return {
     lineCents, lineValues, kind, value, result, subtotal,
     setLine: (id: string, next: string) => setLineValues((current) => ({ ...current, [id]: next })),
     setKind: (next: DiscountKind) => { setKind(next); setValue('') },
     setValue,
+    laborKind, laborValue, setLaborValue,
+    setLaborKind: (next: LaborKind) => { setLaborKind(next); setLaborValue('') },
     payload: () => ({
       lineDiscounts: lineDiscountPayload(lines, lineValues),
       discountType: kind === 'none' ? null : kind,
@@ -51,15 +61,35 @@ export function DiscountFields({ draft, lines, name, lineDiscounts = true }: {
   draft: DiscountDraft; lines: readonly EditorLine[]; name: string; lineDiscounts?: boolean
 }) {
   const { result } = draft
-  const hasLineDiscount = result.lineTotal > 0n || result.invalidLines.length > 0
+  const laborLines = lines.filter((line) => line.labor)
+  const laborTotal = laborLines.reduce((sum, line) => sum + line.amount, 0n)
+  const laborNet = laborLines.reduce((sum, line) => sum - draft.lineCents(line.id), laborTotal)
+  const single = draft.laborKind === 'none' ? lines : lines.filter((line) => !line.labor)
+  const singleTotal = single.reduce((sum, line) => sum + draft.lineCents(line.id), 0n)
+  const hasLineDiscount = singleTotal > 0n || result.invalidLines.length > 0
   return <div className="grid min-w-0 gap-3">
-    {lineDiscounts && lines.length > 0 && <details className="discount-lines" open={hasLineDiscount || undefined}>
+    {lineDiscounts && laborTotal > 0n && <fieldset className="qs-discount">
+      <legend className="mb-2 text-sm font-semibold">Harga jasa · total {formatRupiahCents(laborTotal)}</legend>
+      <div role="radiogroup" aria-label="Harga jasa" className="flex flex-wrap gap-2">
+        {([['none', 'Sesuai rincian'], ['flat', 'Borongan'], ['percent', 'Potong %'], ['amount', 'Potong Rp']] as const).map(([id, label]) =>
+          <label key={id} className="qs-radio"><input type="radio" name={name + '-labor'} checked={draft.laborKind === id}
+            onChange={() => draft.setLaborKind(id)} />{label}</label>)}
+      </div>
+      {draft.laborKind === 'flat' && <FormField label="Harga borongan semua jasa">{(props) =>
+        <RupiahInput {...props} value={draft.laborValue} onValueChange={draft.setLaborValue} />}</FormField>}
+      {draft.laborKind === 'percent' && <FormField label="Potongan jasa (%)">{(props) =>
+        <Input {...props} inputMode="decimal" value={draft.laborValue} onChange={(event) => draft.setLaborValue(event.target.value)} />}</FormField>}
+      {draft.laborKind === 'amount' && <FormField label="Potongan jasa (Rp)">{(props) =>
+        <RupiahInput {...props} value={draft.laborValue} onValueChange={draft.setLaborValue} />}</FormField>}
+      {draft.laborKind !== 'none' && laborNet < laborTotal && <p className="field-hint" role="status">Jasa menjadi {formatRupiahCents(laborNet)}. Potongannya dibagi ke setiap jasa.</p>}
+    </fieldset>}
+    {lineDiscounts && single.length > 0 && <details className="discount-lines" open={hasLineDiscount || undefined}>
       <summary className="min-h-11 cursor-pointer text-sm font-semibold">
-        <span>Diskon per item{result.lineTotal > 0n ? ` · ${formatRupiahCents(result.lineTotal)}` : ''}</span>
+        <span>Diskon per item{singleTotal > 0n ? ` · ${formatRupiahCents(singleTotal)}` : ''}</span>
         <ChevronDown size={18} aria-hidden="true" />
       </summary>
       <ul className="grid min-w-0 gap-2" aria-label="Diskon per item">
-        {lines.map((line) => <li key={line.id} className="discount-line">
+        {single.map((line) => <li key={line.id} className="discount-line">
           <span className="min-w-0 wrap-anywhere text-sm">{line.label}
             <span className="field-hint block">{line.detail ? line.detail + ' · ' : ''}{formatRupiahCents(line.amount)}</span></span>
           <FormField labelHidden label={`Diskon ${line.label}`} error={result.invalidLines.includes(line.id) ? 'Melebihi nilai item.' : undefined}>

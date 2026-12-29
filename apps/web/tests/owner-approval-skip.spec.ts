@@ -45,9 +45,14 @@ test('Admin tidak melihat setelan persetujuan Owner', async ({ page, context }) 
 
 test('Mode menyala: Admin menyetujui nota dengan catatan telepon, tetapi tidak dapat membatalkannya', async ({ page, context }) => {
   let status = 'pending'
+  let belowCost = true
   const calls: { rpc: string; args: Record<string, unknown> }[] = []
   await stubSupabase(context, { cashier: (rpc, args) => {
     calls.push({ rpc, args })
+    if (rpc === 'djm_decide_counter_sale' && belowCost) {
+      belowCost = false
+      return { status: 400, json: { code: 'DJ098', details: 'below_cost', hint: null, message: 'Diskon Admin membuat harga di bawah modal.' } }
+    }
     if (rpc === 'djm_decide_counter_sale') { status = 'approved'; return { status: 200, json: { id: saleId, status, grand_total: '50000.00' } } }
     if (rpc === 'djm_get_counter_sale') return { status: 200, json: { id: saleId, status, sale_number: null, buyer_name: 'Budi', buyer_phone: null, note: null,
       subtotal: '50000.00', line_discount_amount: '0.00', discount_type: null, discount_value: null, order_discount_amount: '0.00', grand_total: '50000.00',
@@ -61,6 +66,8 @@ test('Mode menyala: Admin menyetujui nota dengan catatan telepon, tetapi tidak d
   await page.getByRole('button', { name: 'Setujui / Tolak' }).click()
   const dialog = page.getByRole('dialog', { name: 'Keputusan Nota' })
   await dialog.getByLabel(/^Catatan/).fill('Owner OK lewat telepon')
+  await dialog.getByRole('button', { name: 'Setujui' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('di bawah modal')
   await dialog.getByRole('button', { name: 'Setujui' }).click()
   await expect(page.getByRole('region', { name: 'Pembayaran' })).toBeVisible()
   expect(calls.find((call) => call.rpc === 'djm_decide_counter_sale')?.args).toMatchObject({ p_outcome: 'approved', p_note: 'Owner OK lewat telepon' })

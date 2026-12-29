@@ -91,6 +91,33 @@ test('Owner menyetujui penawaran dengan diskon per item dan diskon persen', asyn
     p_line_discounts: [{ line_id: oil, amount: '10000.00' }] })
 })
 
+test('Harga borongan jasa menjadi diskon baris jasa; sparepart tidak ikut', async ({ page, context }) => {
+  const calls: Options['calls'] = []
+  await stubSupabase(context, { pkb: pkbMock({ quotes: [quote()], review: { can_decide: true, reviews: [review] }, calls }) })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, accounts.owner, `/servis/${pkbId}`)
+  const box = page.getByRole('region', { name: 'Persetujuan Owner' })
+  await box.getByRole('radio', { name: 'Borongan' }).check()
+  await box.getByRole('button', { name: /^Setujui/ }).click()
+  await expect(box.getByRole('alert')).toContainText('Isi harga borongan jasa.')
+  await box.getByLabel('Harga borongan semua jasa').fill('150000')
+  await box.getByRole('button', { name: /^Setujui/ }).click()
+  await expect(box.getByRole('alert')).toContainText('tidak boleh melebihi total harga jasa')
+  await box.getByLabel('Harga borongan semua jasa').fill('75000')
+  await expect(box.getByText('Jasa menjadi Rp. 75.000.')).toBeVisible()
+  await box.getByText('Diskon per item').click()
+  await expect(box.getByLabel('Diskon Jasa ganti oli')).toHaveCount(0)
+  await noOverflow(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  if (process.env.DJM_SHOT_LABOR) {
+    await box.getByRole('radiogroup', { name: 'Harga jasa' }).evaluate((node) => node.scrollIntoView({ block: 'center' }))
+    await page.screenshot({ path: process.env.DJM_SHOT_LABOR })
+  }
+  await box.getByRole('button', { name: /^Setujui/ }).click()
+  await expect.poll(() => calls.length).toBe(1)
+  expect(calls[0]!.args).toMatchObject({ p_outcome: 'approved', p_line_discounts: [{ line_id: labor, amount: '25000.00' }], p_discount_type: null })
+})
+
 test('Diskon item melebihi nilai item ditolak sebelum dikirim', async ({ page, context }) => {
   const calls: Options['calls'] = []
   await stubSupabase(context, { pkb: pkbMock({ quotes: [quote()], review: { can_decide: true, reviews: [review] }, calls }) })
@@ -185,8 +212,11 @@ test('Owner menyetujui tagihan aktual; tagihan basi menampilkan pesan', async ({
 test('Mode tanpa ACC: Admin membuat dan menyetujui tagihan sendiri', async ({ page, context }) => {
   const calls: Options['calls'] = []
   let submitted = false
+  let belowCost = true
   await stubSupabase(context, { pkb: pkbMock({ quotes: [quote('approved', 'rejected')], review: { can_decide: true, reviews: [approvedReview] },
     jobStatus: 'completed', calls,
+    respond: (rpc) => rpc === 'djm_decide_pkb_final_bill' && belowCost
+      ? { status: 400, json: { code: 'DJ098', details: 'below_cost', hint: null, message: 'Diskon Admin membuat harga di bawah modal.' } } : undefined,
     bill: () => ({ pkb_id: pkbId, can_decide: true, ready: true, open_jobs: 0, preview, bills: submitted ? [pendingBill] : [] }) }) })
   await login(page, accounts.admin, `/servis/${pkbId}`)
   await expect(page.getByRole('button', { name: 'Buat Tagihan' })).toBeVisible()
@@ -196,8 +226,11 @@ test('Mode tanpa ACC: Admin membuat dan menyetujui tagihan sendiri', async ({ pa
   await box.getByLabel(/^Catatan, misalnya/).fill('Owner OK lewat telepon')
   await noOverflow(page)
   await box.getByRole('button', { name: 'Setujui Tagihan' }).click()
-  await expect.poll(() => calls.length).toBe(2)
-  expect(calls[1]).toMatchObject({ rpc: 'djm_decide_pkb_final_bill', args: { p_outcome: 'approved', p_note: 'Owner OK lewat telepon' } })
+  await expect(box.getByRole('alert')).toContainText('di bawah modal')
+  belowCost = false
+  await box.getByRole('button', { name: 'Setujui Tagihan' }).click()
+  await expect.poll(() => calls.length).toBe(3)
+  expect(calls[2]).toMatchObject({ rpc: 'djm_decide_pkb_final_bill', args: { p_outcome: 'approved', p_note: 'Owner OK lewat telepon' } })
 })
 
 const issue = { id: id(100), at, actor: 'Admin Uji', line_id: oil, sku: 'OLI-1L', label: 'Oli Mesin', unit: 'botol', qty: '2.000',

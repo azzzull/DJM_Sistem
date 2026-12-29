@@ -201,6 +201,7 @@ const details: Record<string, string> = {
   buyer_invalid: 'Nama atau catatan terlalu panjang.',
   decision_invalid: 'Isi alasan.',
   discount_invalid: 'Periksa diskon: diskon item maksimal nilai item, diskon total maksimal sisa setelah diskon item.',
+  below_cost: 'Diskon membuat harga di bawah modal, atau modal barang belum diisi. Kurangi diskon, atau minta Owner yang menyetujui.',
   sale_decided: 'Nota sudah diputuskan. Muat ulang.',
   sale_not_approved: 'Nota belum disetujui Owner.',
   sale_paid: 'Nota sudah lunas.',

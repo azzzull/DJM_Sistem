@@ -2,9 +2,25 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Harga borongan jasa · 29 Desember 2026
+
+- **Status: frontend dirilis lewat merge PR 21 setelah CI lulus. Tidak perlu migration.**
+- **Perilaku.** Di bagian Diskon (Buat Penawaran, persetujuan penawaran, dan tagihan aktual) ada "Harga jasa": Sesuai rincian, Borongan, Potong %, atau Potong Rp. Hasilnya dibagi ke setiap baris jasa menurut nilainya dan disimpan sebagai diskon item, jadi rincian jasa tetap ada dan harga Master tidak berubah. Sparepart tidak ikut.
+- **Siapa.** Sama dengan diskon lain: Owner, atau Admin saat mode tanpa ACC menyala.
+- **Batasan.** Borongan tidak bisa lebih tinggi dari total rincian. Jasa yang ditolak pelanggan membawa bagian potongannya. Di dokumen cetak, borongan tampil sebagai diskon per jasa, belum sebagai satu harga.
+- **Pengujian.** Lint, typecheck, 60 unit test, dan suite Playwright penuh (221 lulus, 1 dilewati) lulus secara lokal.
+
+## Revisi hasil demo · Batas diskon Admin · 29 Desember 2026
+
+- **Status: migration 075 diterapkan ke produksi 29 Desember 2026 18.41 WIB; frontend dirilis lewat merge PR 21 setelah CI lulus.**
+- **Aturan.** Saat Admin yang menyetujui, diskon tidak boleh membuat harga di bawah modal. Tiap barang dibatasi modalnya; diskon total dibatasi seluruh selisih jual dan modal, dan jasa dihitung tanpa modal. Berlaku di penawaran, tagihan aktual (jumlah terpakai), dan nota langsung.
+- **Modal** diambil dari Master Sparepart saat disetujui, atau modal barang non-stok. Barang tanpa modal tidak bisa didiskon Admin; persetujuan tanpa diskon tetap jalan.
+- **Owner** tidak dibatasi. Bila Owner sudah memberi diskon di bawah modal pada penawaran, tagihan aktualnya juga harus disetujui Owner.
+- **Pengujian.** Lint, typecheck, 27 tahap uji SQL, dan suite Playwright penuh (220 lulus, 1 dilewati) lulus secara lokal.
+
 ## Revisi hasil demo · Selesaikan tagihan tanpa ACC Owner · 29 Desember 2026
 
-- **Status: migration 074 diterapkan ke produksi 29 Desember 2026 18.05 WIB, tombol masih mati; frontend dirilis lewat merge ke master setelah CI lulus.**
+- **Status: migration 074 diterapkan ke produksi 29 Desember 2026 18.05 WIB dengan tombol mati; frontend aktif 18.19 WIB (Worker `7f5b65f1-620a-485c-941e-3a179bae698a`). Tombol belum bisa disimpan di produksi sampai migration 076 dipasang.**
 - **Pengaturan.** Tombol khusus Owner di Pengaturan, nilai awal mati. Setiap perubahan diaudit. Admin tidak melihatnya dan ditolak server.
 - **Saat menyala.** Admin boleh menyetujui penawaran, tagihan aktual, dan nota langsung beserta diskonnya, termasuk yang sudah menunggu. Nama Admin dan catatannya tersimpan di dokumen. Owner diberi tahu setiap keputusan dan tidak menerima permintaan ACC.
 - **Saat dimatikan.** Yang belum diputuskan kembali menunggu Owner; yang sudah disetujui tetap berlaku.
