@@ -8,11 +8,13 @@ import { addToMasterError, usePriceList } from './priceListApi'
 import type { AddedPart, PriceListItem } from './priceListApi'
 
 /** Form kecil di dalam halaman atau form lain, jadi tidak memakai elemen form sendiri. */
-export function AddToMaster({ item, onAdded }: { item: PriceListItem; onAdded: (part: AddedPart, signal: AbortSignal) => Promise<void> | void }) {
+export function AddToMaster({ item, onAdded, onClose }: { item: PriceListItem; onClose?: () => void; onAdded: (part: AddedPart, signal: AbortSignal) => Promise<void> | void }) {
   const { api, isOwner } = usePriceList()
   const command = useCommand()
   const request = useRef<{ key: string; body: string } | null>(null)
-  const [open, setOpen] = useState(false)
+  // Dengan onClose, tombol pembukanya ada di tabel dan form langsung terbuka.
+  const [open, setOpen] = useState(Boolean(onClose))
+  const close = onClose ?? (() => setOpen(false))
   const [unit, setUnit] = useState('pcs')
   const [cost, setCost] = useState('')
   const [price, setPrice] = useState('')
@@ -30,7 +32,7 @@ export function AddToMaster({ item, onAdded }: { item: PriceListItem; onAdded: (
     setError('')
     void command.execute(async (signal) => {
       await onAdded(await api.addToMaster(key, item.id, unit.trim(), costValue, priceValue, signal), signal)
-    }, () => setOpen(false), (failure) => setError(addToMasterError(failure)))
+    }, close, (failure) => setError(addToMasterError(failure)))
   }
   if (!open) return <Button variant="light" className="justify-self-start" aria-label={`Masukkan ${item.partNumber} ke Master`} onClick={() => setOpen(true)}>Masukkan ke Master</Button>
   return <div role="group" aria-label={`Masukkan ${item.partNumber} ke Master`} className="grid min-w-0 gap-3 rounded-lg border border-line p-3"
@@ -46,7 +48,7 @@ export function AddToMaster({ item, onAdded }: { item: PriceListItem; onAdded: (
     {error && <p role="alert" className="field-error wrap-anywhere">{error}</p>}
     <div className="flex min-w-0 flex-wrap gap-2">
       <Button disabled={command.pending} onClick={save}>{command.pending ? 'Menyimpan…' : isOwner ? 'Simpan ke Master' : 'Ajukan ke Owner'}</Button>
-      <Button variant="ghost" disabled={command.pending} onClick={() => setOpen(false)}>Batal</Button>
+      <Button variant="ghost" disabled={command.pending} onClick={close}>Batal</Button>
     </div>
   </div>
 }

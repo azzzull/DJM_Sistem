@@ -169,6 +169,26 @@
   .vehicle-toolbar { column-gap: 0.5rem; padding-inline: 0.625rem; }
   .vehicle-toolbar .select-trigger { gap: 0.375rem; padding-inline: 0.5rem; font-size: 0.875rem; }
   .vehicle-toolbar .select-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Daftar Harga Pemasok: satu barang satu baris tipis. Teks panjang dipotong; isi lengkapnya di detail part number. */
+  .price-list { font-size: 0.8125rem; line-height: 1.35; }
+  .price-list .management-table :is(th, td):not([colspan]) { padding: 0.5625rem 0.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .price-list .management-table thead th { padding-block: 0.75rem; }
+  .price-list .subheading { font-size: inherit; }
+  .price-list-part { min-block-size: 2.75rem; font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
+  .price-list-action { display: inline-flex; align-items: center; min-block-size: 2.75rem; color: var(--color-action); font-weight: 600; }
+  @media (pointer: fine) { :is(.price-list-part, .price-list-action) { min-block-size: 1.5rem; } }
+  :is(.price-list-part, .price-list-action, .price-list-main):focus-visible { outline: 2px solid var(--color-action); outline-offset: -2px; }
+  .price-list .management-table :is(.price-list-part, .price-list-action) { display: block; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; line-height: 2.75rem; }
+  @media (pointer: fine) { .price-list .management-table :is(.price-list-part, .price-list-action) { line-height: 1.5rem; } }
+  .price-list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.75rem; padding: 0.75rem 1rem; }
+  .price-list-main { min-inline-size: 0; text-align: start; }
+  .price-list-main > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .price-list-row > div { display: grid; justify-items: end; align-content: start; }
+  .price-list-row .price-list-action { min-block-size: 2rem; max-inline-size: 8.5rem; text-align: end; }
+  .price-list li + li { border-block-start: 1px solid var(--color-line); }
+  /* Kategori, referensi, dan tanggal baru muat di layar lebar; di bawahnya tetap ada di detail. */
+  @container data (max-width: 60rem) { .price-list .management-table :is(th, td):not([colspan]):is(:nth-child(4), :nth-child(5), :nth-child(8)) { display: none; } }
+  .price-list-panel { display: grid; gap: 0.75rem; min-inline-size: 0; padding: 0.75rem 1rem; background: var(--color-canvas); }
   .management-pagination {
     display: flex;
     flex-wrap: wrap;
