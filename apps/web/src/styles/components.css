@@ -1001,6 +1001,8 @@
 }
 /* Kertas lebar (dot matrix, A4): data pelanggan dua kolom supaya hemat baris. */
 @media print and (min-width: 160mm) {
+  .print-sheet { gap: 0.35em; line-height: 1.15; }
+  .print-sheet footer p { margin-block-start: 2.75em; }
   .print-sheet dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2em; }
 }
 @media print and (max-width: 95mm) {
