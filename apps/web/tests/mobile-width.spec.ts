@@ -40,11 +40,12 @@ for (const path of ['/', '/servis', '/servis/baru', '/servis/riwayat', '/stok', 
   test(`halaman tidak bergeser ke samping di HP: ${path}`, async ({ page }) => {
     const empty = () => ok([])
     await stubSupabase(page.context(), { inventory: empty, servicePricelist: empty, pkb: empty, customer: empty, vehicleRegistry: empty,
-      catalogManagement: empty, materialPurchase: empty, procurement: empty, mechanics: empty, cashier: () => ok({ total: 0, items: [] }) })
+      catalogManagement: empty, materialPurchase: empty, procurement: () => ok({ rows: [], has_more: false }), mechanics: empty, cashier: () => ok({ total: 0, items: [] }) })
     await page.setViewportSize({ width: 390, height: 780 })
     await login(page, accounts.admin, path)
     await expect(page.locator('main h1')).toBeVisible()
     await page.waitForLoadState('networkidle')
+    await expect(page.getByText('Halaman gagal dimuat')).toHaveCount(0)
     await expectFits(page)
   })
 }
