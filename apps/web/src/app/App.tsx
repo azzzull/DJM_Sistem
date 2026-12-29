@@ -13,6 +13,7 @@ import { ButtonLink, Card } from '../shared/ui/primitives'
 import { usePageHistory } from '../shared/pageHistory'
 import { AppShell } from './AppShell'
 import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections, settingsPath } from './navigation'
+import { priceListImportPath } from '../features/price-list/priceListApi'
 import { materialPurchasePath } from '../features/material-purchase/materialPurchaseApi'
 import { oilReminderPath } from '../features/oil-reminder/oilReminder'
 import type { Section } from './navigation'
@@ -82,7 +83,7 @@ function OperationalRoutes() {
   const section = creatingPkb || readingPkb || history ? 'service' : stock ? 'stock' : masterData || procurement || settings || belanja || oil ? 'more' : routes.find(([, route]) => route.path === path)?.[0]
   if (!staff) return <AuthStatus />
 
-  const ownerOnly = section === 'approvals' || section === 'reports'
+  const ownerOnly = section === 'approvals' || section === 'reports' || path === priceListImportPath || path.startsWith(`${priceListImportPath}/`)
   const activeSection = ownerOnly && staff.role !== 'owner' ? undefined : section
   const page = history ? <PkbHistoryPage />
     : creatingPkb ? <PkbPage />

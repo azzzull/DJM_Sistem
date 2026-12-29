@@ -38,6 +38,7 @@ type StubOptions = {
   pkb?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   cashier?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   materialPurchase?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
+  priceList?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   oil?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   notifications?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
 }
@@ -249,6 +250,14 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       const account = readAccount(request)
       if (!account?.active || !account.registered) throw new Error('Material purchase RPC called without authorized staff')
       await send(await options.materialPurchase(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
+      return
+    }
+
+    if (options.priceList && /^\/rest\/v1\/rpc\/djm_(search_price_list|get_price_list_(history|import)|list_price_list_(profiles|imports)|save_price_list_profile|(start|apply|revert)_price_list_import|upload_price_list_rows)$/.test(url.pathname)) {
+      expect(request.headers()['content-profile']).toBe('public')
+      const account = readAccount(request)
+      if (!account?.active || !account.registered) throw new Error('Price list RPC called without authorized staff')
+      await send(await options.priceList(url.pathname.split('/').at(-1)!, request.postDataJSON() as Record<string, unknown>, account))
       return
     }
 

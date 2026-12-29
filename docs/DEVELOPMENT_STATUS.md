@@ -2,13 +2,22 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Import Excel dan Daftar Harga Pemasok · 29 Desember 2026
+
+- **Status: migration 065 diterapkan ke produksi 29 Desember 2026 11.04 WIB; frontend dirilis lewat merge ke master setelah CI lulus.** Import kedua Excel belum dilakukan.
+- **Daftar Harga Pemasok.** Halaman baru di Master Data. Owner dan Admin mencari part number (dengan atau tanpa tanda hubung), nama, atau nomor referensi. Harga di sini hanya acuan.
+- **Import (Owner).** Sheet dikenali dari nama dan judul kolom; tanggal di judul diabaikan. Sheet yang belum dikenal diatur sekali lalu disimpan. Hasil pemeriksaan dikelompokkan sebelum disimpan, dan import terakhir bisa dibatalkan.
+- **Tidak termasuk.** Memasukkan barang dari daftar harga ke master sparepart atau PKB, dan penanda part number yang mirip.
+- **Dependensi baru.** `read-excel-file` (MIT), dimuat hanya saat Owner memilih file.
+- **Uji.** Lokal 29 Desember 2026: lint, typecheck, 57 unit test, dan 18 tahap uji SQL lulus. Playwright: 205 lulus, 1 dilewati (upgrade PWA), dan 1 gagal di `customer.spec.ts:272`. Penyebabnya tes memeriksa sebelum permintaan dan tata letak selesai berganti; celah permintaan itu juga terukur di master. Setelah tes diperbaiki, lulus 25 dari 25; suite penuh belum diulang sesudahnya. Import diuji dengan Excel asli. Belum diuji di HP nyata atau terhadap server produksi.
+- **Berikutnya.** Import kedua Excel oleh Owner, lalu pakai daftar harga saat menambah barang di PKB.
+
 ## Revisi hasil demo · Modal terkunci dan riwayat harga · 29 Desember 2026
 
-- **Status: migration 064 diterapkan ke produksi 29 Desember 2026 10.32 WIB; frontend belum dirilis.** Rencana: [RENCANA-REVISI](../plans/RENCANA-REVISI.md).
+- **Status: migration 064 diterapkan ke produksi 29 Desember 2026 10.32 WIB; PR #10 di-merge ke master dan versi Worker `875a3f67-9950-4702-b5fd-435a1ec7f90c` aktif 100% sejak 10.41 WIB.** Halaman produksi belum dibuka dari sesi ini; UI Owner **UNVERIFIED**. Rencana: [RENCANA-REVISI](../plans/RENCANA-REVISI.md).
 - **Modal per transaksi.** Barang keluar menyimpan modal saat itu, sebagai dasar laporan margin.
 - **Riwayat harga.** Owner melihat perubahan harga jual dan modal di Detail Sparepart. RPC baru `djm_list_sparepart_price_history`.
-- **Uji.** Lokal 29 Desember 2026: lint, typecheck, 55 unit test, 17 tahap uji SQL, dan 44 uji Playwright bagian sparepart, stok, rak, belanja, dan lebar layar lulus. Suite Playwright penuh belum dijalankan.
-- **Berikutnya.** Tonjolkan part number, lalu katalog harga acuan dan import (065).
+- **Uji.** Lokal 29 Desember 2026: lint, typecheck, 55 unit test, 17 tahap uji SQL, dan 44 uji Playwright bagian sparepart, stok, rak, belanja, dan lebar layar lulus. CI PR #10 lulus dengan suite Playwright penuh dan uji upgrade PWA.
 
 ## Perbaikan Tahap 3, bagian pertama · 28 Desember 2026
 
