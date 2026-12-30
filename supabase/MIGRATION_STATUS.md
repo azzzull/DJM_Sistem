@@ -2,9 +2,18 @@
 
 Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger terkini memuat 41 versi resmi, 001–004 dan 008–044. Rekam audit dan rekonsiliasi awal 21 November 2026 tersedia di bawah.
 
-## Migration 081 · Kendaraan menginap dan jam tutup
+## Migration 082 · Pengingat lima jenis servis
 
 - **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- Memperluas `maintenance_type` di katalog jasa, event, dan jadwal; menambah `djm_list_service_maintenance_types` dan `djm_set_service_maintenance_type` (Owner, diaudit). RPC daftar, riwayat, dan pencatatan luar mendapat `p_type` dengan bawaan ganti oli, sehingga aplikasi versi lama tetap berjalan.
+- **Perubahan data:** jasa Master bernama "Tune Up" ditandai sebagai tune up, dan pekerjaan yang sudah selesai dengan jasa itu mendapat event dan jadwal. Pada pemeriksaan 30 Desember 2026 jumlahnya 3 pekerjaan. Tidak ada data yang dihapus.
+- **Uji lokal PostgreSQL 16 PASS.** Semua 34 tahap `tests/run_local.sh`, termasuk `tests/106_service_reminder_types_local.sql` (10 OK dan 6 penolakan yang diharapkan). Uji 79 kini memakai tanggal WIB; sebelumnya gagal bila dijalankan antara 00.00 dan 07.00 WIB.
+- **File.** `migrations/20261229008200_082_service_reminder_types.review.sql`, SHA-256 `2859a20499b9de8c78308bfb5092b6969a0c22cb5997d86471960f3dfaf14e41`.
+
+## Migration 081 · Kendaraan menginap dan jam tutup
+
+- **Status: diterapkan ke produksi** `ymxaebpmxtsecbdrsfrr` pada 2026-12-29T16:57Z (HTTP 201) lewat Management API, dengan izin pengguna. Ledger `schema_migrations` belum dicatat.
+- Cadangan sebelum pemasangan SHA-256 `a09223b4e22f7c4625ad5d708b96d82f612965f85df7d237a77ee339e9f484f3` (di luar repo); sidik isi tabel yang dibandingkan sama sebelum dan sesudah. **Koreksi:** daftar 101 tabel untuk cadangan dan sidik dibuat sebelum ada `workshop_settings` dan `price_list_vehicle_aliases`, sehingga keduanya tidak tercakup, termasuk pada catatan migration sebelumnya yang memakai daftar itu. Isi `workshop_settings` setelah 081 cocok dengan audit terakhir. Cadangan yang memuat keduanya diambil setelah 081, SHA-256 `5afe49c50544d4b5e56ea11f5f62b8619c430476b3bb6d4ea7fb07de1b53921b`. `push_config` dan `push_subscriptions` tidak ikut cadangan.
 - Menambah kolom `djm.workshop_settings.closing_time` (awal 17.00), fungsi internal `djm.overnight_vehicles`, RPC `djm_list_overnight_vehicles` (Owner dan Admin) dan `djm_set_closing_time` (Owner, diaudit). `djm_get_workshop_settings` ditambah `closing_time`. Tidak mengubah data PKB atau penitipan.
 - **Uji lokal PostgreSQL 16 PASS.** Semua 33 tahap `tests/run_local.sh`, termasuk `tests/105_overnight_vehicles_local.sql` (10 OK dan 4 penolakan yang diharapkan).
 - **File.** `migrations/20261229008100_081_overnight_vehicles.review.sql`, SHA-256 `f7b19421a096e478a676a2592f749aac45608b8e63a7ba30f5546590a01b09f0`.

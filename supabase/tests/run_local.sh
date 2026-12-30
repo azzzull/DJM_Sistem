@@ -99,4 +99,6 @@ stage 058 t102; migrate "${prefix}_t102" 59 78; check "${prefix}_t102" 102_margi
 stage 058 t103; migrate "${prefix}_t103" 59 79; check "${prefix}_t103" 103_document_details_local.sql
 stage 058 t104; migrate "${prefix}_t104" 59 80; check "${prefix}_t104" 104_vehicle_ownership_transfer_local.sql
 stage 058 t105; migrate "${prefix}_t105" 59 81; check "${prefix}_t105" 105_overnight_vehicles_local.sql
+stage 058 t106; seed "${prefix}_t106" 84_oil_reminder_report_seed_local.sql; migrate "${prefix}_t106" 59 82
+check "${prefix}_t106" 106_service_reminder_types_local.sql
 exit $status

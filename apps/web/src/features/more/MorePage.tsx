@@ -39,7 +39,7 @@ export function MorePage({ role }: { role: Role }) {
           <li>
             <Link className="menu-row menu-link" to={oilReminderPath}>
               <span className="menu-icon"><Bell size={20} aria-hidden="true" /></span>
-              <div className="min-w-0"><strong>Pengingat Ganti Oli</strong><small>Tindak lanjut pelanggan</small></div>
+              <div className="min-w-0"><strong>Pengingat Servis</strong><small>Oli, tune up, rem, timing belt, power steering</small></div>
               <ChevronRight size={18} className="text-muted" aria-hidden="true" />
             </Link>
           </li>

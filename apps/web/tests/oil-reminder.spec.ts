@@ -5,10 +5,10 @@ import { accounts, login, stubSupabase } from './supabase-mock'
 
 const ok = (json: object | number | null) => ({ status: 200, json })
 const id = (number: number) => '05900000-0000-4000-a000-' + String(number).padStart(12, '0')
-const base = { version: 3, customer_id: id(90), phone: '0812-3456-7890', wa_number: '6281234567890', last_actual_date: '2026-05-20', source: 'djm',
+const base = { maintenance_type: 'engine_oil', version: 3, customer_id: id(90), phone: '0812-3456-7890', wa_number: '6281234567890', last_actual_date: '2026-05-20', source: 'djm',
   maintenance_due_at: '2026-11-20', next_followup_at: '2026-11-20', last_contacted_at: null, view: 'due', overdue: true }
 const due = { ...base, schedule_id: id(1), vehicle_id: id(11), plate: 'B 1234 OLI', vehicle: 'Hyundai Grand Avega GL', customer_name: 'Budi Santoso' }
-const noPhone = { ...base, schedule_id: id(2), vehicle_id: id(12), plate: null, vehicle: 'Kia Carnival ' + 'W'.repeat(60), customer_name: 'Sari ' + 'S'.repeat(60),
+const noPhone = { ...base, maintenance_type: 'timing_belt', schedule_id: id(2), vehicle_id: id(12), plate: null, vehicle: 'Kia Carnival ' + 'W'.repeat(60), customer_name: 'Sari ' + 'S'.repeat(60),
   phone: null, wa_number: null, source: 'external_self_reported' }
 const off = { ...due, schedule_id: id(3), view: 'inactive', next_followup_at: null, overdue: false }
 const history = { schedule: due, events: [
@@ -20,7 +20,7 @@ const totals = { sales: '1250000.00', cash: '900000.00', service_sales: '1000000
     parts: { sales: '350000.00', cost: '250000.00', unknown: '50000.00' }, counter: { sales: '250000.00', cost: '200000.00', unknown: '0' } } }
 const slot = { labor_margin: '60000.00', parts_margin: '-15000.00', unknown_cost: '5000.00' }
 const activity = { id: id(41), title: 'Tagihan menunggu ACC', subject: 'B 1234 OLI · PKB-OLI', link: `/servis/${id(31)}`, at: '2026-12-25T02:00:00Z' }
-const summary = { date: '2026-12-25', oil_due: 2, oil_items: [{ vehicle_id: id(11), plate: 'B 1234 OLI', vehicle: 'Avega', customer_name: 'Budi Santoso',
+const summary = { date: '2026-12-25', oil_due: 2, oil_items: [{ maintenance_type: 'brake', vehicle_id: id(11), plate: 'B 1234 OLI', vehicle: 'Avega', customer_name: 'Budi Santoso',
   maintenance_due_at: '2026-11-20', next_followup_at: '2026-11-20', view: 'due' }], activities: [activity] }
 
 function report(args: Record<string, unknown>): Record<string, unknown> {
@@ -62,14 +62,19 @@ test('Admin membuka pengingat dari Lainnya, WhatsApp berisi pesan, dan mencatat 
     return ok({ counts: { due: 2, upcoming: 0, snoozed: 0, inactive: 1 }, items: args.p_view === 'due' ? [due, noPhone] : args.p_view === 'inactive' ? [off] : [] })
   } })
   await login(page, accounts.admin, '/lainnya')
-  await page.getByRole('link', { name: /Pengingat Ganti Oli/ }).click()
+  await page.getByRole('link', { name: /Pengingat Servis/ }).click()
   await expect(page).toHaveURL('/pengingat-oli')
   const cards = page.getByRole('list', { name: 'Perlu dihubungi' }).getByRole('listitem')
   await expect(cards).toHaveCount(2)
-  const link = page.getByRole('link', { name: 'Hubungi pemilik B 1234 OLI via WhatsApp' })
+  const link = page.getByRole('link', { name: 'Hubungi pemilik B 1234 OLI, ganti oli via WhatsApp' })
   await expect(link).toHaveAttribute('href', /^https:\/\/wa\.me\/6281234567890\?text=.*Diant%20Jaya%20Motor/)
   await expect(cards.nth(1)).toContainText('Lengkapi kontak di Master Pelanggan')
   await expect(cards.nth(1).getByRole('link')).toHaveCount(0)
+  await expect(cards.nth(1)).toContainText('Ganti timing belt terakhir')
+  if (process.env.DJM_SHOT) for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.screenshot({ path: `${process.env.DJM_SHOT}/pengingat-${width}.png` })
+  }
   await sideways(page)
 
   const last = (rpc: string) => calls.filter(([name]) => name === rpc).at(-1)?.[1]
@@ -85,19 +90,22 @@ test('Admin membuka pengingat dari Lainnya, WhatsApp berisi pesan, dan mencatat 
 
   await page.getByRole('button', { name: 'Catat respons B 1234 OLI' }).click()
   await dialog.getByLabel('Respons pelanggan').click()
-  await page.getByRole('option', { name: 'Sudah ganti di bengkel lain' }).click()
+  await page.getByRole('option', { name: 'Sudah servis di bengkel lain' }).click()
   await dialog.getByRole('button', { name: 'Simpan' }).click()
   await expect(dialog.getByRole('alert')).toContainText('Pilih tanggal ganti oli.')
   await dialog.getByLabel('Tanggal ganti oli').click()
   await page.getByRole('button', { name: 'Hari ini', exact: true }).click()
   await dialog.getByRole('button', { name: 'Simpan' }).click()
   await expect(dialog).toHaveCount(0)
-  expect(last('djm_record_external_oil_change')).toMatchObject({ p_vehicle_id: id(11), p_contact_method: 'whatsapp' })
+  expect(last('djm_record_external_oil_change')).toMatchObject({ p_vehicle_id: id(11), p_contact_method: 'whatsapp', p_type: 'engine_oil' })
 
   await page.getByRole('button', { name: 'Riwayat B 1234 OLI' }).click()
-  await expect(page.getByRole('dialog', { name: 'Riwayat B 1234 OLI' })).toContainText('Masih jarang dipakai')
+  await expect(page.getByRole('dialog', { name: 'Riwayat B 1234 OLI, ganti oli' })).toContainText('Masih jarang dipakai')
   await sideways(page)
   await page.keyboard.press('Escape')
+  await page.getByRole('combobox', { name: 'Jenis servis' }).click()
+  await page.getByRole('option', { name: 'Servis rem' }).click()
+  await expect.poll(() => last('djm_list_oil_reminders')!.p_type).toBe('brake')
   await page.getByRole('button', { name: /^Nonaktif/ }).click()
   await page.getByRole('button', { name: 'Aktifkan pengingat B 1234 OLI' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Aktifkan', exact: true }).click()
@@ -124,14 +132,14 @@ for (const role of ['owner', 'admin'] as const) {
     await login(page, accounts[role])
     const card = (title: string) => page.locator('a.metric').filter({ hasText: title })
     const expected = role === 'owner'
-      ? [['Uang masuk hari ini', 'Rp. 12.500.000', '/laporan'], ['Menunggu persetujuan', '5', '/persetujuan'], ['Servis aktif', '3', '/servis'], ['Pengingat oli', '2', '/pengingat-oli']]
-      : [['Mobil masuk', '1', '/servis'], ['Sedang servis', '2', '/servis'], ['Perlu persetujuan', '0', '/servis'], ['Stok menipis', '4', '/stok?stok=menipis'], ['Pengingat oli', '2', '/pengingat-oli']]
+      ? [['Uang masuk hari ini', 'Rp. 12.500.000', '/laporan'], ['Menunggu persetujuan', '5', '/persetujuan'], ['Servis aktif', '3', '/servis'], ['Pengingat servis', '2', '/pengingat-oli']]
+      : [['Mobil masuk', '1', '/servis'], ['Sedang servis', '2', '/servis'], ['Perlu persetujuan', '0', '/servis'], ['Stok menipis', '4', '/stok?stok=menipis'], ['Pengingat servis', '2', '/pengingat-oli']]
     for (const [title, value, href] of expected) {
       await expect(card(title!).locator('.metric-value')).toHaveText(value!)
       await expect(card(title!)).toHaveAttribute('href', href!)
     }
     await expect(page.locator('.metric')).toHaveCount(expected.length)
-    await expect(page.getByRole('list', { name: 'Pengingat terdekat' })).toContainText('Budi Santoso')
+    await expect(page.getByRole('list', { name: 'Pengingat terdekat' })).toContainText('Servis rem · Budi Santoso')
     await expect(page.getByRole('link', { name: /Tagihan menunggu ACC/ })).toHaveAttribute('href', activity.link)
     await sideways(page)
   })
@@ -203,9 +211,9 @@ test('kartu Stok menipis membuka daftar yang tersaring', async ({ page, context 
   await expect(page).toHaveURL('/stok')
 })
 
-test('Owner menandai jasa ganti oli dan mengoreksi catatan di Detail Kendaraan', async ({ page, context }) => {
+test('Owner menandai jenis pengingat jasa dan mengoreksi catatan di Detail Kendaraan', async ({ page, context }) => {
   const calls: [string, Record<string, unknown>][] = []
-  let marked: string[] = []
+  let marked = {}
   const service = { id: id(51), code: 'JAS-000001', name: 'Ganti Oli', category: null, active: true, general_tariff: '50000.00', model_count: 0, notes: null,
     edit_version: null, model_tariffs: [], configuration_tariffs: [] }
   const vehicle = { vehicle_id: id(11), plate: 'B 1234 OLI', brand: 'Hyundai', model: 'Avega', year: 2012, color: null, is_active: true, owner_id: id(90), owner_name: 'Budi',
@@ -213,13 +221,17 @@ test('Owner menandai jasa ganti oli dan mengoreksi catatan di Detail Kendaraan',
     last_odometer_km: null, latest_oil_change: null, next_oil_reminder: null, plate_history: { items: [], total: 0 }, engine_history: { items: [], total: 0 } }
   await stubSupabase(context, { servicePricelist: () => ok(service), catalog: () => ok([]), vehicleRegistry: () => ok(vehicle), oil: (rpc, args) => {
     calls.push([rpc, args])
-    if (rpc === 'djm_set_oil_service') marked = [id(51)]
-    return ok(rpc === 'djm_list_oil_service_ids' ? marked : rpc === 'djm_get_oil_history' ? history : {})
+    if (rpc === 'djm_set_service_maintenance_type') marked = { [id(51)]: args.p_type }
+    return ok(rpc === 'djm_list_service_maintenance_types' ? marked : rpc === 'djm_get_oil_history' ? history : {})
   } })
   await login(page, accounts.owner, `/lainnya/master-data/jasa-servis/${id(51)}`)
-  await page.getByRole('button', { name: 'Tandai sebagai Ganti Oli' }).click()
-  await expect(page.getByText('Dihitung sebagai ganti oli mesin')).toBeVisible()
-  expect(calls).toContainEqual(['djm_set_oil_service', { p_service_id: id(51), p_enabled: true }])
+  const mark = page.getByRole('combobox', { name: 'Jenis pengingat' })
+  await expect(mark).toHaveText('Tanpa pengingat')
+  await mark.click()
+  await page.getByRole('option', { name: 'Ganti timing belt' }).click()
+  await expect(mark).toHaveText('Ganti timing belt')
+  await expect(page.getByText('membuat pengingat 4 tahun berikutnya')).toBeVisible()
+  expect(calls).toContainEqual(['djm_set_service_maintenance_type', { p_service_id: id(51), p_type: 'timing_belt' }])
 
   await page.goto(`/lainnya/master-data/kendaraan/${id(11)}`)
   await page.getByRole('button', { name: 'Koreksi ganti oli 20 Mei 2026' }).click()
@@ -231,8 +243,16 @@ test('Owner menandai jasa ganti oli dan mengoreksi catatan di Detail Kendaraan',
   await dialog.getByRole('button', { name: 'Batalkan Catatan' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Catatan ganti oli dibatalkan.' })).toBeVisible()
   expect(calls.findLast(([rpc]) => rpc === 'djm_correct_oil_event')![1]).toMatchObject({ p_event_id: id(21), p_actual_date: null, p_reason: 'Salah kendaraan' })
+  await page.getByRole('combobox', { name: 'Jenis servis' }).click()
+  await page.getByRole('option', { name: 'Servis rem' }).click()
+  await expect.poll(() => calls.findLast(([rpc]) => rpc === 'djm_get_oil_history')![1].p_type).toBe('brake')
+  if (process.env.DJM_SHOT) {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('heading', { name: 'Servis berkala' }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${process.env.DJM_SHOT}/berkala.png` })
+  }
   await page.getByRole('button', { name: 'Catat dari luar DJM' }).click()
-  await expect(page.getByRole('dialog', { name: 'Catat ganti oli di luar DJM' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Catat servis rem di luar DJM' })).toBeVisible()
   await sideways(page)
 })
 

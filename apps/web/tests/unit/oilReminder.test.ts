@@ -5,7 +5,7 @@ import { reportCsv } from '../../src/features/reports/reportExport.ts'
 import { changeText, niceMax, parseReport, reportRange, reportYears, signedCents } from '../../src/features/reports/reportMath.ts'
 
 const id = '05900000-0000-4000-a000-000000000001'
-const row = { schedule_id: id, version: 1, vehicle_id: id, plate: 'B 1 OLI', vehicle: 'Kia Rio', customer_id: id, customer_name: 'Budi & Ani', phone: '0812',
+const row = { schedule_id: id, maintenance_type: 'engine_oil', version: 1, vehicle_id: id, plate: 'B 1 OLI', vehicle: 'Kia Rio', customer_id: id, customer_name: 'Budi & Ani', phone: '0812',
   wa_number: '6281234567890', last_actual_date: '2026-06-01', source: 'djm', maintenance_due_at: '2026-12-01', next_followup_at: '2026-12-01',
   last_contacted_at: null, view: 'due', overdue: true }
 
@@ -23,6 +23,8 @@ test('pesan WhatsApp menyebut kendaraan dan tanggal, tautan hanya untuk nomor va
   assert.equal(url.origin + url.pathname, 'https://wa.me/6281234567890')
   assert.equal(url.searchParams.get('text'), reminderMessage(item))
   assert.match(reminderMessage(item), /Budi & Ani.*Diant Jaya Motor[\s\S]*Kia Rio \(B 1 OLI\) tercatat pada 1 Juni 2026/)
+  assert.match(reminderMessage({ ...item, type: 'timing_belt' }), /^Halo[\s\S]*Ganti timing belt terakhir[\s\S]*pengecekan dan ganti timing belt berikutnya[\s\S]*Jika sudah ganti timing belt,/)
+  assert.throws(() => parseReminders({ counts: { due: 1, upcoming: 0, snoozed: 0, inactive: 0 }, items: [{ ...row, maintenance_type: 'aki' }] }))
   assert.equal(whatsappLink({ ...item, waNumber: null }), null)
   assert.throws(() => parseReminders({ counts: { due: 1, upcoming: 0, snoozed: 0, inactive: 0 }, items: [{ ...row, wa_number: '1?x=' }] }))
 })

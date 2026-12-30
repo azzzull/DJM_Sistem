@@ -14,7 +14,7 @@ Yang sudah aktif lulus tes otomatis, tetapi belum dicoba di HP asli dengan akun 
 - [x] Ganti sparepart di penawaran ke yang lebih murah *(permintaan tambahan)*
 - [x] Tambah jasa dan sparepart saat PKB berjalan dengan persetujuan lisan
 - [x] Tombol khusus Owner: selesaikan tagihan tanpa ACC
-- [ ] Halaman kendaraan menginap dan jam tutup dari pengaturan. Siap, menunggu rilis
+- [x] Halaman kendaraan menginap dan jam tutup dari pengaturan
 
 ## Sparepart dan harga
 
@@ -66,5 +66,5 @@ Pengisian stok muncul saat pekerjaan diselesaikan, bukan saat barang dipilih.
 ## Pengingat (Tahap 7)
 
 - [x] Ganti oli 6 bulan, diulang dari servis terakhir, dengan tombol WhatsApp
-- [ ] Tune up, servis rem, timing belt, dan oli power steering
+- [ ] Tune up, servis rem, timing belt, dan oli power steering. Siap, menunggu rilis
 - [ ] WhatsApp otomatis lewat API berbayar. Tidak termasuk rencana sekarang
