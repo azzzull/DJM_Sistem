@@ -4,7 +4,8 @@ Project `ymxaebpmxtsecbdrsfrr`, branch `main`, berlabel produksi di CLI. Ledger 
 
 ## Migration 083 · Respons "Setuju datang" pada pengingat
 
-- **Status: kandidat, belum diterapkan ke database mana pun.** Menunggu izin pengguna.
+- **Status: diterapkan ke produksi** `ymxaebpmxtsecbdrsfrr` pada 2026-12-30T03:55Z (HTTP 201) lewat Management API, dengan izin pengguna. Ledger `schema_migrations` belum dicatat.
+- Cadangan 103 tabel sebelum pemasangan SHA-256 `bb17b75cafa685466b1ccf49c473cbbbf1c841d37bb671335a9c0571c7371fd8` (di luar repo); sidik isi semua tabel sama sebelum dan sesudah.
 - Menambah nilai `visit_agreed` pada `maintenance_schedules.followup_status` dan `maintenance_reminder_logs.outcome`, serta `visit_date` pada daftar dan riwayat pengingat. `djm_record_oil_followup` menerima respons itu dengan tanggal mulai hari ini. Tidak mengubah data; aplikasi versi lama tetap berjalan.
 - **Uji lokal PostgreSQL 16 PASS.** Semua 35 tahap `tests/run_local.sh`, termasuk `tests/107_reminder_visit_agreed_local.sql` (5 OK dan 3 penolakan yang diharapkan).
 - **File.** `migrations/20261230008300_083_reminder_visit_agreed.review.sql`, SHA-256 `5b164a50c7d6e98fd3f77a870122c3ced0d4c5123e87bdd41ae666c5ac1776ad`.
