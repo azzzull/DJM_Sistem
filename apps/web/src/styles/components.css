@@ -1,7 +1,7 @@
 @layer components {
   .anchored-popover {
     position: fixed;
-    inset: var(--popover-top) auto auto var(--popover-left);
+    inset: var(--popover-top) auto var(--popover-bottom) var(--popover-left);
     inline-size: var(--popover-width);
     max-block-size: var(--popover-max-height);
     margin: 0;

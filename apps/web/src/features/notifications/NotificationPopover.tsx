@@ -6,11 +6,11 @@ const gap = 8
 const margin = 8
 
 /**
- * Panel yang menempel di bawah tombol pemicunya (Popover API: lapisan atas, klik di luar dan Escape menutup).
+ * Panel yang menempel di bawah tombol pemicunya, atau di atasnya bila tombol di separuh bawah layar (Popover API: lapisan atas, klik di luar dan Escape menutup).
  * Bila tombol di separuh kanan layar, panel rata kanan dengan tombol; selain itu rata kiri.
  */
-export function AnchoredPopover({ anchor, label, onDismiss, children }: {
-  anchor: HTMLElement; label: string; onDismiss: () => void; children: ReactNode
+export function AnchoredPopover({ anchor, label, width: maxWidth = 384, onDismiss, children }: {
+  anchor: HTMLElement; label: string; width?: number; onDismiss: () => void; children: ReactNode
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const dismissRef = useRef(onDismiss)
@@ -25,14 +25,16 @@ export function AnchoredPopover({ anchor, label, onDismiss, children }: {
       const viewport = window.visualViewport
       const width = viewport?.width ?? window.innerWidth
       const height = viewport?.height ?? window.innerHeight
-      const size = Math.min(384, width - margin * 2)
+      const size = Math.min(maxWidth, width - margin * 2)
       const right = rect.left + rect.width / 2 > width / 2
       const left = right ? Math.max(margin, rect.right - size) : Math.min(rect.left, width - size - margin)
-      const top = rect.bottom + gap
+      const above = rect.top > height / 2
+      const space = (above ? rect.top : height - rect.bottom) - gap - margin
       node.style.setProperty('--popover-left', `${Math.max(margin, left)}px`)
-      node.style.setProperty('--popover-top', `${top}px`)
+      node.style.setProperty('--popover-top', above ? 'auto' : `${rect.bottom + gap}px`)
+      node.style.setProperty('--popover-bottom', above ? `${window.innerHeight - rect.top + gap}px` : 'auto')
       node.style.setProperty('--popover-width', `${size}px`)
-      node.style.setProperty('--popover-max-height', `${Math.max(200, height - top - margin)}px`)
+      node.style.setProperty('--popover-max-height', `${Math.max(200, space)}px`)
     }
     place()
     node.showPopover()
@@ -51,7 +53,7 @@ export function AnchoredPopover({ anchor, label, onDismiss, children }: {
       window.visualViewport?.removeEventListener('resize', place)
       if (node.matches(':popover-open')) node.hidePopover()
     }
-  }, [anchor])
+  }, [anchor, maxWidth])
 
   return <div ref={panel} popover="auto" role="dialog" aria-label={label} tabIndex={-1} className="anchored-popover">
     <header className="anchored-popover__header"><h2>{label}</h2>
