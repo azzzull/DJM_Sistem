@@ -1,4 +1,4 @@
-import { Bell, BellRing, CarFront, ChevronUp, Database, ShieldCheck, ShoppingCart, Truck } from 'lucide-react'
+import { Bell, BellRing, CarFront, ChevronUp, Database, LogOut, Settings, ShieldCheck, ShoppingCart, Truck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
@@ -10,12 +10,11 @@ import { useNotificationPolling, useUnreadNotifications } from '../features/noti
 import { oilReminderPath } from '../features/oil-reminder/oilReminder'
 import { NotificationsPanel } from '../features/notifications/NotificationsPanel'
 import { AnchoredPopover } from '../features/notifications/NotificationPopover'
-import { DialogShell } from '../shared/ui/DialogShell'
 import { OfflineNotice } from '../shared/ui/feedback'
 import { AppUpdateNotice } from './AppUpdateNotice'
 import { Button } from '../shared/ui/primitives'
 import { focusedTypingField, keyboardThreshold, revealField } from '../shared/ui/keyboard'
-import { masterPath, overnightPath, primaryNav, procurementPath, roleLabels, sections } from './navigation'
+import { masterPath, overnightPath, primaryNav, procurementPath, roleLabels, sections, settingsPath } from './navigation'
 import type { Role, Section } from './navigation'
 
 const logo = '/djm-logo-official-reference.jpg'
@@ -75,7 +74,7 @@ function subscribeDesktop(onChange: () => void) {
 function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
   desktop: boolean
   notify: (anchor: HTMLElement) => void
-  account: () => void
+  account: (anchor: HTMLElement) => void
   name: string
 }) {
   const overnight = useLocation().pathname.replace(/\/+$/, '') === overnightPath
@@ -105,7 +104,7 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
             <SideLinks links={[[materialPurchasePath, 'Belanja Material', ShoppingCart], [procurementPath, 'Pengadaan', Truck], [masterPath, 'Master Data', Database]]} /></div>
           </nav>
           <div className="sidebar-profile">
-            <Button variant="ghost" aria-label="Akun" aria-haspopup="dialog" className="sidebar-profile-trigger" onClick={account}>
+            <Button variant="ghost" aria-label="Akun" aria-haspopup="dialog" className="sidebar-profile-trigger" onClick={(event) => account(event.currentTarget)}>
               <span className="avatar" aria-hidden="true">{initials(name)}</span>
               <span className="sidebar-profile-name"><strong title={name}>{name}</strong><small>{roleLabels[role]}</small></span>
               <ChevronUp size={16} aria-hidden="true" />
@@ -144,7 +143,7 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase('id-ID')
 }
 
-function Topbar({ role, section, notify, account }: NavProps & { notify: (anchor: HTMLElement) => void; account: () => void }) {
+function Topbar({ role, section, notify, account }: NavProps & { notify: (anchor: HTMLElement) => void; account: (anchor: HTMLElement) => void }) {
   return (
     <header className="topbar">
       <div className="topbar-title">
@@ -156,7 +155,7 @@ function Topbar({ role, section, notify, account }: NavProps & { notify: (anchor
       <div className="topbar-actions">
         <span className="role-chip">{roleLabels[role]}</span>
         <NotificationButton onClick={notify} />
-        <Button className="avatar account-trigger" variant="ghost" aria-label="Akun" aria-haspopup="dialog" onClick={account}>
+        <Button className="avatar account-trigger" variant="ghost" aria-label="Akun" aria-haspopup="dialog" onClick={(event) => account(event.currentTarget)}>
           {role === 'owner' ? 'OW' : 'AD'}
         </Button>
       </div>
@@ -172,15 +171,17 @@ function ShellDialogs({ role, staffName, active, anchor, dismiss }: {
   dismiss: () => void
 }) {
   const { signOut } = useAuth()
+  if (!anchor) return null
   return active === 'notifications' ? (
-    anchor ? <AnchoredPopover anchor={anchor} label="Notifikasi" onDismiss={dismiss}>
+    <AnchoredPopover anchor={anchor} label="Notifikasi" onDismiss={dismiss}>
       <NotificationsPanel dismiss={dismiss} />
-    </AnchoredPopover> : null
+    </AnchoredPopover>
   ) : (
-    <DialogShell open onDismiss={dismiss} title="Akun" description={staffName} lightDismiss
-      footer={<Button onClick={() => void signOut()}>Keluar</Button>}>
-      <p className="subheading">{roleLabels[role]}</p>
-    </DialogShell>
+    <AnchoredPopover anchor={anchor} label="Akun" width={256} onDismiss={dismiss}>
+      <p className="wrap-anywhere px-1 pb-2"><strong className="block">{staffName}</strong><small className="text-muted">{roleLabels[role]}</small></p>
+      <Link to={settingsPath} className="button button--text w-full justify-start" onClick={dismiss}><Settings size={18} aria-hidden="true" />Pengaturan</Link>
+      <Button variant="text" className="w-full justify-start" onClick={() => void signOut()}><LogOut size={18} aria-hidden="true" />Keluar</Button>
+    </AnchoredPopover>
   )
 }
 
@@ -191,13 +192,14 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop)
   const staffName = useCurrentStaff()?.full_name || roleLabels[role]
   const [overlay, setOverlay] = useState<{ path: string; type: 'notifications' | 'account'; anchor?: HTMLElement } | null>(null)
-  // Klik lonceng saat panel terbuka: popover sudah tertutup oleh klik-di-luar, jadi jangan dibuka lagi.
+  // Klik tombol pemicu saat panel terbuka: popover sudah tertutup oleh klik-di-luar, jadi jangan dibuka lagi.
   const closedAt = useRef<{ anchor: HTMLElement; at: number } | null>(null)
-  const notify = (anchor: HTMLElement) => {
+  const open = (type: 'notifications' | 'account', anchor: HTMLElement) => {
     if (closedAt.current?.anchor === anchor && performance.now() - closedAt.current.at < 400) return
-    setOverlay({ path: pathname, type: 'notifications', anchor })
+    setOverlay({ path: pathname, type, anchor })
   }
-  const account = () => setOverlay({ path: pathname, type: 'account' })
+  const notify = (anchor: HTMLElement) => open('notifications', anchor)
+  const account = (anchor: HTMLElement) => open('account', anchor)
   const dismissOverlay = () => {
     if (overlay?.anchor) closedAt.current = { anchor: overlay.anchor, at: performance.now() }
     setOverlay(null)

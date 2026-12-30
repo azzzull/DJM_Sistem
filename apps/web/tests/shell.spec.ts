@@ -157,6 +157,22 @@ for (const width of viewports) {
   })
 }
 
+test('Pengaturan dibuka dari menu akun di ponsel dan desktop', async ({ page }) => {
+  await enterShell(page, 'owner')
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 700 })
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Akun', exact: true }).click()
+    const menu = page.getByRole('dialog', { name: 'Akun' })
+    await assertFits(menu, page)
+    await assertNoOverflow(page)
+    if (process.env.DJM_SHOT) await page.screenshot({ path: `${process.env.DJM_SHOT}/akun-${width}.png` })
+    await menu.getByRole('link', { name: 'Pengaturan' }).click()
+    await expect(page.getByRole('heading', { name: 'Pengaturan', level: 1 })).toBeVisible()
+    await expect(menu).toHaveCount(0)
+  }
+})
+
 test('dialog informatif memblokir scroll halaman, mendukung klik luar dan reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 520 })
   await enterShell(page)
@@ -238,7 +254,9 @@ test('kontrol desktop tetap terlihat saat sidebar digulir dan mengembalikan foku
   await page.keyboard.press('Escape')
   await expect(bell).toBeFocused()
   await profile.click()
-  await expect(page.getByRole('dialog', { name: 'Akun' }).getByRole('button', { name: 'Keluar' })).toBeVisible()
+  const menu = page.getByRole('dialog', { name: 'Akun' })
+  await expect(menu.getByRole('button', { name: 'Keluar' })).toBeInViewport({ ratio: 1 })
+  await expect(menu.getByRole('link', { name: 'Pengaturan' })).toBeInViewport({ ratio: 1 })
   await page.keyboard.press('Escape')
   await expect(profile).toBeFocused()
   await nav.getByRole('link', { name: 'Master Data' }).click()

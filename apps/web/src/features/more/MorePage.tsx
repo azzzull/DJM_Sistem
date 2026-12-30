@@ -1,6 +1,6 @@
-import { BellRing, CarFront, ChevronRight, Database, Settings, ShoppingCart, Truck } from 'lucide-react'
+import { BellRing, CarFront, ChevronRight, Database, ShoppingCart, Truck } from 'lucide-react'
 import { Link } from 'react-router'
-import { masterPath, overnightPath, procurementPath, sections, settingsPath } from '../../app/navigation'
+import { masterPath, overnightPath, procurementPath, sections } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card } from '../../shared/ui/primitives'
@@ -54,13 +54,6 @@ export function MorePage({ role }: { role: Role }) {
             <Link className="menu-row menu-link" to={procurementPath}>
               <span className="menu-icon"><Truck size={20} aria-hidden="true" /></span>
               <div className="min-w-0"><strong>Pengadaan</strong><small>Ajukan, beli, dan terima sparepart</small></div>
-              <ChevronRight size={18} className="text-muted" aria-hidden="true" />
-            </Link>
-          </li>
-          <li>
-            <Link className="menu-row menu-link" to={settingsPath}>
-              <span className="menu-icon"><Settings size={20} aria-hidden="true" /></span>
-              <div className="min-w-0"><strong>Pengaturan</strong><small>Akun dan push notification perangkat ini</small></div>
               <ChevronRight size={18} className="text-muted" aria-hidden="true" />
             </Link>
           </li>
