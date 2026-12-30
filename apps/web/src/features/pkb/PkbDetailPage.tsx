@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { DetailHeader } from '../../shared/ui/management'
@@ -19,8 +19,6 @@ export default function PkbDetailPage({ id }: { id: string }) {
     return api.detail(id, signal)
   }, [api, id])
   const { result, retry } = useRead(api ? read : null)
-  // Disimpan di sini karena bagian pekerjaan dipasang ulang setelah status PKB dimuat lagi.
-  const [quoteNext, setQuoteNext] = useState(false)
   const pkb = result.status === 'ready' ? result.data : null
   const customerId = pkb?.customerId ?? null
   const vehicleInfo = pkb && <dl className="management-details">
@@ -48,7 +46,7 @@ export default function PkbDetailPage({ id }: { id: string }) {
     {pkb && api && <div className="stack">
       <ServiceJobsSection key={pkb.id} pkb={pkb} api={api.jobs} cancelPkb={api.cancel}
         vehicleInfo={vehicleInfo} customerSection={customerSection} getCustomer={getCustomer}
-        loadMechanics={mechanicApi?.listActive} onRefreshPkb={retry} quoteNext={quoteNext} setQuoteNext={setQuoteNext} />
+        loadMechanics={mechanicApi?.listActive} onRefreshPkb={retry} />
     </div>}
   </>
 }

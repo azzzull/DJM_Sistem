@@ -8,9 +8,12 @@ import type { Letterhead } from '../settings/workshopSettings'
 import type { CashierDocument } from './cashierDocument'
 import { PrintSheet } from './PrintSheet'
 
-/** Isi lembar cetak; dialog printer terbuka begitu diisi dan lembarnya hilang setelah mencetak. */
-export function usePrintSheet<T>() {
-  const [sheet, setSheet] = useState<T | null>(null)
+/** PDF A4 berwarna, atau cetak langsung ke printer (dot matrix rangkap, struk, A4). jsPDF dimuat saat diperlukan agar halaman tetap ringan. */
+export function PrintButton({ name, build }: { name: string; build: (signal: AbortSignal) => CashierDocument | Promise<CashierDocument> }) {
+  const { pending, execute } = useCommand()
+  const letterhead = useLetterhead()
+  const [error, setError] = useState('')
+  const [sheet, setSheet] = useState<{ doc: CashierDocument; head: Letterhead } | null>(null)
   useEffect(() => {
     if (!sheet) return
     const close = () => setSheet(null)
@@ -18,15 +21,6 @@ export function usePrintSheet<T>() {
     window.print()
     return () => window.removeEventListener('afterprint', close)
   }, [sheet])
-  return [sheet, setSheet] as const
-}
-
-/** PDF A4 berwarna, atau cetak langsung ke printer (dot matrix rangkap, struk, A4). jsPDF dimuat saat diperlukan agar halaman tetap ringan. */
-export function PrintButton({ name, build }: { name: string; build: (signal: AbortSignal) => CashierDocument | Promise<CashierDocument> }) {
-  const { pending, execute } = useCommand()
-  const letterhead = useLetterhead()
-  const [error, setError] = useState('')
-  const [sheet, setSheet] = usePrintSheet<{ doc: CashierDocument; head: Letterhead }>()
   const make = (print: boolean) => {
     setError('')
     void execute(async (signal) => {

@@ -204,11 +204,6 @@ test('Barang dari Daftar Harga masuk ke penawaran tanpa menghapus draf; usulan A
   let offer = await open(accounts.admin)
   await offer.getByRole('button', { name: 'Ajukan ke Owner' }).click()
   await expect(offer.getByText('SP-HARGA diajukan ke Owner.', { exact: false })).toBeVisible()
-  // Tanpa menunggu Owner: dipakai sebagai stok bypass, Admin mengisi modal dan harga jual.
-  await offer.getByRole('button', { name: 'Pakai 51720-02000 sebagai stok bypass' }).click()
-  await expect(offer.getByLabel(/^Nama barang/)).toHaveValue('51720-02000 · BEARING')
-  await offer.getByLabel(/^Harga beli per satuan/).fill('700000')
-  await expect(offer.getByText('Minimal Rp. 840.000 (modal × 1,2).')).toBeVisible()
   await logout(page)
 
   offer = await open(accounts.owner)

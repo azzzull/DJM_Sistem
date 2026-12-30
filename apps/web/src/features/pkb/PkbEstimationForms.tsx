@@ -18,7 +18,6 @@ import { useInventory } from '../inventory-master/inventoryApi'
 import type { Sparepart } from '../inventory-master/inventoryApi'
 import { PartCodes } from '../inventory-master/InventoryUi'
 import { PriceListPicker } from '../price-list/PriceListPicker'
-import { bypassLabel } from '../price-list/priceListApi'
 import type { AddedPart } from '../price-list/priceListApi'
 import { useBrandWideParts, useUniversalParts } from '../inventory-master/universalApi'
 import { isPackagedOil, partFitment } from '../inventory-master/workshopParts'
@@ -411,7 +410,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
         <p className="font-semibold">Terisi dari hasil pengecekan: {plan.service.name}</p>
         {plan.finding && <p className="wrap-anywhere">{plan.finding}</p>}
         {planReminders.length > 0 && <>
-          <p>Stok bypass (belum di Master), tinggal isi modal dan harga jualnya:</p>
+          <p>Komponen di luar Master Sparepart, tinggal isi harganya:</p>
           <ul className="plan-summary-parts">{planReminders.map((part, index) => <li key={index} className="wrap-anywhere">
             {part.name} × {planQty(part.qty)}{part.unit ? ` ${part.unit}` : ''}{' '}
             <Button variant="text" aria-label={'Isi harga ' + part.name} onClick={() => openManual(part.name.trim(), part.unit || 'pcs', planQty(part.qty), null)}>Isi Harga</Button></li>)}</ul>
@@ -521,8 +520,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
           })}
         </ul>
         {catalogNotice && <p role="status" className="field-hint">{catalogNotice}</p>}
-        {active && <PriceListPicker query={query || (swapPart?.part_number ?? '').replace(/HMI$/i, '')} onAdded={addCatalogPart}
-          onBypass={(item) => openManual(bypassLabel(item), 'pcs', swapRow?.quantity ?? '1', swapRow?.key ?? null)} />}
+        {active && <PriceListPicker query={query || (swapPart?.part_number ?? '').replace(/HMI$/i, '')} onAdded={addCatalogPart} />}
       </>}
       {tab === 'nonstock' && <>
       <div className="grid min-w-0 gap-2">

@@ -994,8 +994,6 @@
   .print-sheet .print-row > :first-child { flex: 1 1 12em; }
   .print-sheet .print-row[data-strong] { font-weight: 700; border-block-start: 1px dashed #000; }
   .print-sheet .print-lines { white-space: pre-line; }
-  /* Ruang tulis tangan. */
-  .print-sheet .print-blank { min-block-size: 11em; break-inside: avoid; }
   .print-sheet footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2em; break-inside: avoid; }
   .print-sheet footer p { margin-block-start: 3.5em; padding-block-start: 0.25em; border-block-start: 1px solid #000; text-align: center; }
 }
