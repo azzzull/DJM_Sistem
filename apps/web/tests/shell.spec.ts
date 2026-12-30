@@ -61,9 +61,12 @@ test('Buat PKB sejajar dengan judul Admin dan fokus navigasi bebas bingkai halam
   const create = main.getByRole('link', { name: 'Buat PKB', exact: true })
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 780 })
-    const [titleBox, actionBox] = await Promise.all([greeting.boundingBox(), create.boundingBox()])
-    expect(titleBox && actionBox && titleBox.x < actionBox.x &&
-      Math.abs(titleBox.y + titleBox.height / 2 - actionBox.y - actionBox.height / 2) < 8).toBe(true)
+    // Dua pembacaan terpisah: tunggu tata letak selesai berganti setelah lebar layar berubah.
+    await expect.poll(async () => {
+      const [titleBox, actionBox] = await Promise.all([greeting.boundingBox(), create.boundingBox()])
+      return titleBox && actionBox && titleBox.x < actionBox.x &&
+        Math.abs(titleBox.y + titleBox.height / 2 - actionBox.y - actionBox.height / 2) < 8
+    }).toBe(true)
     await assertNoOverflow(page)
   }
 
@@ -119,7 +122,7 @@ for (const width of viewports) {
     const nav = page.getByRole('navigation', { name: 'Navigasi utama' })
     await expect(root).toBeVisible()
     await expect(page.locator(mobile ? '.sidebar' : '.bottom-nav')).toBeHidden()
-    await expect(nav.getByRole('link')).toHaveCount(width > 850 ? 7 : 5)
+    await expect(nav.getByRole('link')).toHaveCount(width > 850 ? 9 : 5)
     await expect(nav.getByRole('link', { name: 'Lainnya' })).toHaveCount(width > 850 ? 0 : 1)
     await expect(nav.getByRole('link', { name: 'Master Data' })).toHaveCount(width > 850 ? 1 : 0)
     await expect(nav.getByRole('link', { name: 'Stok' })).toHaveAttribute('aria-current', 'page')
@@ -141,7 +144,7 @@ for (const width of viewports) {
       expect(after?.y).toBe(0)
     }
 
-    await nav.getByRole('link', { name: 'Servis' }).click()
+    await nav.getByRole('link', { name: /^Servis/ }).click()
     await expect(page).toHaveURL(/\/servis$/)
     await expect(page.getByRole('main')).toBeFocused()
     const input = page.getByRole('searchbox')
@@ -186,7 +189,7 @@ test('navigasi dan shell khusus Owner tersedia pada ponsel dan desktop', async (
     await expect(page.getByRole('heading', { name: 'Ringkasan Bengkel' })).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'Navigasi utama' })
     await expect(nav.getByRole('link')).toHaveText(width > 850
-      ? ['Beranda', 'Servis / PKB', 'Stok', 'Kasir', 'Persetujuan', 'Laporan', 'Belanja Material', 'Pengadaan', 'Master Data']
+      ? ['Beranda', 'Servis / PKB', 'Stok', 'Kasir', 'Kendaraan Menginap', 'Pengingat Servis', 'Persetujuan', 'Laporan', 'Belanja Material', 'Pengadaan', 'Master Data']
       : ['Beranda', 'Persetujuan', 'Servis', 'Laporan', 'Lainnya'])
     await expect(page.getByRole('button', { name: 'Notifikasi', exact: true })).toHaveCount(1)
     await expect(page.getByRole('button', { name: 'Akun', exact: true })).toHaveCount(1)
@@ -250,7 +253,7 @@ test('Admin melihat halaman akses terbatas dan 404 yang dapat dinavigasi', async
   for (const path of ['/persetujuan', '/laporan']) {
     await page.goto(path)
     await expect(page.getByRole('heading', { name: 'Akses terbatas' })).toBeVisible()
-    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(7)
+    await expect(page.getByRole('navigation').getByRole('link')).toHaveCount(9)
   }
   await page.goto('/tidak-ada')
   await expect(page.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible()
@@ -461,7 +464,7 @@ test.describe('status saat memuat modul', () => {
       await route.abort()
     }, { times: 1 })
     await enterShell(page)
-    await page.getByRole('navigation').getByRole('link', { name: 'Servis' }).click()
+    await page.getByRole('navigation').getByRole('link', { name: /^Servis/ }).click()
     await expect(page.getByText('Memuat halaman…')).toBeVisible()
     for (const width of viewports) {
       await page.setViewportSize({ width, height: 780 })

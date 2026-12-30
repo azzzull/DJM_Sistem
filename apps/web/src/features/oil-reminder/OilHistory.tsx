@@ -35,7 +35,7 @@ export function OilHistoryView({ history, type, onCorrect }: { history: History;
     <dl className="cashier-meta">
       <div><dt>{label} terakhir</dt><dd>{schedule?.lastDate ? formatPlainDate(schedule.lastDate) : 'Belum tercatat'}</dd></div>
       <div><dt>Jatuh tempo berikutnya</dt><dd>{schedule?.dueDate ? formatPlainDate(schedule.dueDate) : '—'}</dd></div>
-      {schedule && <div><dt>Pengingat</dt><dd>{viewText[schedule.view]}{schedule.nextDate && ` · ${formatPlainDate(schedule.nextDate)}`}</dd></div>}
+      {schedule && <div><dt>Pengingat</dt><dd>{schedule.visitDate ? 'Janji datang' : viewText[schedule.view]}{schedule.nextDate && ` · ${formatPlainDate(schedule.nextDate)}`}</dd></div>}
     </dl>
     <section className="grid min-w-0 gap-2" aria-label={`Riwayat ${name}`}>
       <h3 className="belanja-title">Riwayat {name}</h3>

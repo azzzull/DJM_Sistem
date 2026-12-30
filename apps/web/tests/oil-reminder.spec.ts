@@ -9,7 +9,7 @@ const base = { maintenance_type: 'engine_oil', version: 3, customer_id: id(90), 
   maintenance_due_at: '2026-11-20', next_followup_at: '2026-11-20', last_contacted_at: null, view: 'due', overdue: true }
 const due = { ...base, schedule_id: id(1), vehicle_id: id(11), plate: 'B 1234 OLI', vehicle: 'Hyundai Grand Avega GL', customer_name: 'Budi Santoso' }
 const noPhone = { ...base, maintenance_type: 'timing_belt', schedule_id: id(2), vehicle_id: id(12), plate: null, vehicle: 'Kia Carnival ' + 'W'.repeat(60), customer_name: 'Sari ' + 'S'.repeat(60),
-  phone: null, wa_number: null, source: 'external_self_reported' }
+  phone: null, wa_number: null, source: 'external_self_reported', next_followup_at: '2026-12-01', visit_date: '2026-12-01' }
 const off = { ...due, schedule_id: id(3), view: 'inactive', next_followup_at: null, overdue: false }
 const history = { schedule: due, events: [
   { id: id(21), actual_date: '2026-05-20', source: 'djm', status: 'confirmed', notes: null, pkb_id: id(31), pkb_number: 'PKB-OLI', recorded_by: 'Admin Uji', created_at: '2026-05-20T03:00:00Z' },
@@ -62,17 +62,18 @@ test('Admin membuka pengingat dari Lainnya, WhatsApp berisi pesan, dan mencatat 
     return ok({ counts: { due: 2, upcoming: 0, snoozed: 0, inactive: 1 }, items: args.p_view === 'due' ? [due, noPhone] : args.p_view === 'inactive' ? [off] : [] })
   } })
   await login(page, accounts.admin, '/lainnya')
-  await page.getByRole('link', { name: /Pengingat Servis/ }).click()
+  await page.locator('#konten').getByRole('link', { name: /Pengingat Servis/ }).click()
   await expect(page).toHaveURL('/pengingat-oli')
-  const cards = page.getByRole('list', { name: 'Perlu dihubungi' }).getByRole('listitem')
-  await expect(cards).toHaveCount(2)
+  const rows = page.getByRole('table', { name: 'Perlu dihubungi' }).locator('tbody tr')
+  await expect(rows).toHaveCount(2)
   const link = page.getByRole('link', { name: 'Hubungi pemilik B 1234 OLI, ganti oli via WhatsApp' })
   await expect(link).toHaveAttribute('href', /^https:\/\/wa\.me\/6281234567890\?text=.*Diant%20Jaya%20Motor/)
-  await expect(cards.nth(1)).toContainText('Lengkapi kontak di Master Pelanggan')
-  await expect(cards.nth(1).getByRole('link')).toHaveCount(0)
-  await expect(cards.nth(1)).toContainText('Ganti timing belt terakhir')
-  await expect(cards.first()).toContainText(/20 Mei 2026 · DJM · .+ lalu/)
-  await expect(cards.first()).toContainText(/20 November 2026 · lewat .+/)
+  await expect(rows.first()).toContainText(/ lalu20 Mei 2026 · DJM/)
+  await expect(rows.first()).toContainText(/lewat .+20 Nov 2026/)
+  await expect(rows.nth(1)).toContainText('Ganti timing belt')
+  await expect(rows.nth(1)).toContainText('Janji datang 1 Des 2026')
+  await expect(rows.nth(1)).toContainText('Nomor WhatsApp belum valid')
+  await expect(rows.nth(1).getByRole('link')).toHaveCount(0)
   if (process.env.DJM_SHOT) for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await page.screenshot({ path: `${process.env.DJM_SHOT}/pengingat-${width}.png` })
@@ -83,11 +84,19 @@ test('Admin membuka pengingat dari Lainnya, WhatsApp berisi pesan, dan mencatat 
   await page.getByRole('button', { name: 'Catat respons B 1234 OLI' }).click()
   const dialog = page.getByRole('dialog', { name: 'Catat respons' })
   await sideways(page)
+  if (process.env.DJM_SHOT) {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.screenshot({ path: `${process.env.DJM_SHOT}/respons.png` })
+  }
+  await dialog.getByRole('button', { name: 'Simpan' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Pilih tanggal datang.')
+  await dialog.getByLabel('Tanggal datang').click()
+  await page.getByRole('button', { name: 'Hari ini', exact: true }).click()
   await dialog.getByRole('button', { name: 'Simpan' }).click()
   await expect(dialog.getByRole('alert')).toContainText('sudah diperbarui pengguna lain')
   await dialog.getByRole('button', { name: 'Simpan' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Respons B 1234 OLI tersimpan.' })).toBeVisible()
-  expect(last('djm_record_oil_followup')).toMatchObject({ p_schedule_id: id(1), p_expected_version: 3, p_outcome: 'no_response', p_contact_method: 'whatsapp' })
+  expect(last('djm_record_oil_followup')).toMatchObject({ p_schedule_id: id(1), p_expected_version: 3, p_outcome: 'visit_agreed', p_contact_method: 'whatsapp' })
   expect(last('djm_record_oil_followup')!.p_next_followup).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
   await page.getByRole('button', { name: 'Catat respons B 1234 OLI' }).click()

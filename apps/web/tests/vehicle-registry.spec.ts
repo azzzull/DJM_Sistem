@@ -87,7 +87,7 @@ test('daftar kendaraan memakai pagination, pencarian, filter dan urutan server; 
   } })
   await page.setViewportSize({ width: 1440, height: 900 })
   await login(page, accounts.owner, '/lainnya/master-data')
-  await page.getByRole('link', { name: /^Kendaraan\b/ }).click()
+  await page.locator('#konten').getByRole('link', { name: /^Kendaraan\b/ }).click()
   const table = page.getByRole('table', { name: 'Daftar kendaraan' })
   await expect(table.getByRole('row')).toHaveCount(21)
   for (const width of widths) {
