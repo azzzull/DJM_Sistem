@@ -231,6 +231,7 @@ test('kontrol desktop tetap terlihat saat sidebar digulir dan mengembalikan foku
   await nav.evaluate((element) => element.scrollTo(0, element.scrollHeight))
   expect(await nav.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
   await expect(profile).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.sidebar').getByRole('link', { name: 'Pengaturan' })).toBeInViewport({ ratio: 1 })
   await expect(bell).toBeInViewport({ ratio: 1 })
   await bell.focus()
   await page.keyboard.press('Enter')

@@ -116,6 +116,7 @@
 
   .sidebar-profile { border-block-start: 1px solid var(--color-line); padding-block-start: 0.625rem; }
   .sidebar-profile { flex: none; }
+  .sidebar-profile .nav-list { padding-inline: 0.25rem; }
 
   .sidebar-profile .sidebar-profile-trigger {
     inline-size: 100%;

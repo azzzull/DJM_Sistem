@@ -1,4 +1,4 @@
-import { Bell, BellRing, CarFront, ChevronUp, Database, ShieldCheck, ShoppingCart, Truck } from 'lucide-react'
+import { Bell, BellRing, CarFront, ChevronUp, Database, Settings, ShieldCheck, ShoppingCart, Truck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
@@ -15,7 +15,7 @@ import { OfflineNotice } from '../shared/ui/feedback'
 import { AppUpdateNotice } from './AppUpdateNotice'
 import { Button } from '../shared/ui/primitives'
 import { focusedTypingField, keyboardThreshold, revealField } from '../shared/ui/keyboard'
-import { masterPath, overnightPath, primaryNav, procurementPath, roleLabels, sections } from './navigation'
+import { masterPath, overnightPath, primaryNav, procurementPath, roleLabels, sections, settingsPath } from './navigation'
 import type { Role, Section } from './navigation'
 
 const logo = '/djm-logo-official-reference.jpg'
@@ -105,6 +105,7 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
             <SideLinks links={[[materialPurchasePath, 'Belanja Material', ShoppingCart], [procurementPath, 'Pengadaan', Truck], [masterPath, 'Master Data', Database]]} /></div>
           </nav>
           <div className="sidebar-profile">
+            <SideLinks links={[[settingsPath, 'Pengaturan', Settings]]} />
             <Button variant="ghost" aria-label="Akun" aria-haspopup="dialog" className="sidebar-profile-trigger" onClick={account}>
               <span className="avatar" aria-hidden="true">{initials(name)}</span>
               <span className="sidebar-profile-name"><strong title={name}>{name}</strong><small>{roleLabels[role]}</small></span>
