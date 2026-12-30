@@ -61,9 +61,12 @@ test('Buat PKB sejajar dengan judul Admin dan fokus navigasi bebas bingkai halam
   const create = main.getByRole('link', { name: 'Buat PKB', exact: true })
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 780 })
-    const [titleBox, actionBox] = await Promise.all([greeting.boundingBox(), create.boundingBox()])
-    expect(titleBox && actionBox && titleBox.x < actionBox.x &&
-      Math.abs(titleBox.y + titleBox.height / 2 - actionBox.y - actionBox.height / 2) < 8).toBe(true)
+    // Dua pembacaan terpisah: tunggu tata letak selesai berganti setelah lebar layar berubah.
+    await expect.poll(async () => {
+      const [titleBox, actionBox] = await Promise.all([greeting.boundingBox(), create.boundingBox()])
+      return titleBox && actionBox && titleBox.x < actionBox.x &&
+        Math.abs(titleBox.y + titleBox.height / 2 - actionBox.y - actionBox.height / 2) < 8
+    }).toBe(true)
     await assertNoOverflow(page)
   }
 

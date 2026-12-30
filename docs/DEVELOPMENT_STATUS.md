@@ -9,6 +9,7 @@
 - Respons pelanggan dimulai dari "Setuju datang" dengan tanggal datang (hari ini sampai 3 tahun). Sampai tanggal itu pengingat ada di "Janji & ditunda", lalu masuk "Perlu dihubungi" pada tanggal janji. Pesan WhatsApp-nya menanyakan rencana kedatangan.
 - Servis yang selesai mengakhiri janji dan mengulang jadwal.
 - Daftar pengingat berbentuk tabel di layar lebar dan baris ringkas di ponsel, 20 per halaman. Ketuk baris untuk riwayat.
+- Tab "Akan datang" menjadi "Belum jatuh tempo" agar tidak tertukar dengan janji datang.
 - Kendaraan Menginap dan Pengingat Servis ada di sidebar desktop dan menu Lainnya.
 
 ## Revisi hasil demo · Pengingat lima jenis servis · 30 Desember 2026

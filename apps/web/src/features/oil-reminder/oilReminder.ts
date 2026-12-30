@@ -4,7 +4,7 @@ export const oilReminderPath = '/pengingat-oli'
 export const reminderViews = ['due', 'upcoming', 'snoozed', 'inactive'] as const
 export type ReminderView = (typeof reminderViews)[number]
 export const viewText: Record<ReminderView, string> = {
-  due: 'Perlu dihubungi', upcoming: 'Akan datang', snoozed: 'Janji & ditunda', inactive: 'Nonaktif',
+  due: 'Perlu dihubungi', upcoming: 'Belum jatuh tempo', snoozed: 'Janji & ditunda', inactive: 'Nonaktif',
 }
 export const methodText = { whatsapp: 'WhatsApp', phone: 'Telepon', in_person: 'Datang langsung', other: 'Lainnya' }
 export const maintenanceTypes = {
