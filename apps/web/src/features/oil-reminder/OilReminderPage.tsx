@@ -21,11 +21,11 @@ import { oilReminderError, reminderPageSize, useOilReminder } from './oilReminde
 import type { OilReminderApi } from './oilReminderApi'
 
 const emptyText: Record<ReminderView, string> = {
-  due: 'Tidak ada pelanggan yang perlu dihubungi', upcoming: 'Belum ada jadwal berikutnya', snoozed: 'Tidak ada pengingat yang ditunda',
+  due: 'Tidak ada pelanggan yang perlu dihubungi', upcoming: 'Belum ada jadwal berikutnya', snoozed: 'Tidak ada janji datang atau pengingat yang ditunda',
   inactive: 'Tidak ada pengingat nonaktif',
 }
 const methods = Object.entries(methodText).map(([value, label]) => ({ value, label }))
-const activeOutcomes = ['no_response', 'not_ready', 'changed_elsewhere', 'outside_date_unknown', 'opt_out'].map((value) => ({ value, label: outcomeText[value]! }))
+const activeOutcomes = ['visit_agreed', 'not_ready', 'no_response', 'changed_elsewhere', 'outside_date_unknown', 'opt_out'].map((value) => ({ value, label: outcomeText[value]! }))
 
 export default function OilReminderPage() {
   const api = useOilReminder()
@@ -82,7 +82,7 @@ const vehicleLine = (item: Reminder) => [item.plate && item.vehicle, item.custom
 const due = (item: Reminder, today: string) => item.dueDate
   ? <span className={`font-bold ${item.overdue && item.view !== 'inactive' ? 'text-action' : 'text-ink'}`}>{dueText(item.dueDate, today)}</span> : '—'
 /** Jadwal kontak hanya disebut bila berbeda dari jatuh temponya, misalnya karena ditunda. */
-const contactLine = (item: Reminder) => item.nextDate && item.nextDate !== item.dueDate ? `Hubungi ${formatPlainDate(item.nextDate, 'short')}` : null
+const contactLine = (item: Reminder) => item.visitDate ? `Janji datang ${formatPlainDate(item.visitDate, 'short')}` : item.nextDate && item.nextDate !== item.dueDate ? `Hubungi ${formatPlainDate(item.nextDate, 'short')}` : null
 const invalidNumber = (item: Reminder) => item.view !== 'inactive' && !whatsappLink(item) && <p className="field-hint font-normal">Nomor WhatsApp belum valid</p>
 
 function RowActions({ item, onOpen, compact = false }: { item: Reminder; onOpen: OpenDialog; compact?: boolean }) {
@@ -129,17 +129,18 @@ function ResponseDialog({ api, item, onClose, onSaved }: { api: OilReminderApi; 
   const today = jakartaDate()
   const name = maintenanceName(item.type)
   const inactive = item.view === 'inactive'
-  const [outcome, setOutcome] = useState(inactive ? 'reactivated' : 'no_response')
+  const [outcome, setOutcome] = useState(inactive ? 'reactivated' : 'visit_agreed')
   const [method, setMethod] = useState<ContactMethod>('whatsapp')
-  const [date, setDate] = useState(inactive ? '' : addMonths(today, 6))
+  const [date, setDate] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const command = useCommand()
   const requestKey = useRequestKey()
   const elsewhere = outcome === 'changed_elsewhere'
+  const visit = outcome === 'visit_agreed'
   const dated = outcome !== 'opt_out' && outcome !== 'reactivated'
   const save = () => {
-    if (dated && !date) { setError(elsewhere ? `Pilih tanggal ${name}.` : 'Pilih tanggal kontak berikutnya.'); return }
+    if (dated && !date) { setError(elsewhere ? `Pilih tanggal ${name}.` : visit ? 'Pilih tanggal datang.' : 'Pilih tanggal kontak berikutnya.'); return }
     setError('')
     void command.execute((signal) => elsewhere
       ? api.recordExternal(requestKey(date, note.trim(), method), item.vehicleId, item.type, date, note.trim(), method, signal)
@@ -156,8 +157,8 @@ function ResponseDialog({ api, item, onClose, onSaved }: { api: OilReminderApi; 
         onValueChange={(value) => { setError(''); setOutcome(value); setDate(value === 'no_response' ? addMonths(today, 6) : '') }} />}</FormField>}
       {dated && (elsewhere ? <FormField key="actual" label={`Tanggal ${name}`} required hint={`Jadwal berikutnya ${maintenanceTypes[item.type].interval} dari tanggal ini.`}>
         {(props) => <DatePicker {...props} value={date} max={today} disabled={command.pending} onChange={(value) => { setError(''); setDate(value) }} />}</FormField>
-        : <FormField key="next" label="Hubungi lagi tanggal" required hint={outcome === 'no_response' ? 'Bawaan 6 bulan dari hari ini, dapat diubah.' : undefined}>
-          {(props) => <DatePicker {...props} value={date} min={addDays(today, 1)} max={addMonths(today, 36)} disabled={command.pending}
+        : <FormField key={visit ? 'visit' : 'next'} label={visit ? 'Tanggal datang' : 'Hubungi lagi tanggal'} required hint={visit ? 'Pengingat muncul lagi di Perlu dihubungi pada tanggal ini.' : outcome === 'no_response' ? 'Bawaan 6 bulan dari hari ini, dapat diubah.' : undefined}>
+          {(props) => <DatePicker {...props} value={date} min={visit ? today : addDays(today, 1)} max={addMonths(today, 36)} disabled={command.pending}
             onChange={(value) => { setError(''); setDate(value) }} />}</FormField>)}
       <FormField label="Dihubungi lewat">{(props) => <SelectField {...props} value={method} disabled={command.pending} options={methods}
         onValueChange={(value) => setMethod(value as ContactMethod)} />}</FormField>

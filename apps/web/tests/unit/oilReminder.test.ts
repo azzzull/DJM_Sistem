@@ -33,6 +33,7 @@ test('pesan WhatsApp menyebut kendaraan dan tanggal, tautan hanya untuk nomor va
   assert.match(reminderMessage(item), /Budi & Ani.*Diant Jaya Motor[\s\S]*Kia Rio \(B 1 OLI\) tercatat pada 1 Juni 2026/)
   assert.match(reminderMessage({ ...item, type: 'timing_belt' }), /^Halo[\s\S]*Ganti timing belt terakhir[\s\S]*pengecekan dan ganti timing belt berikutnya[\s\S]*Jika sudah ganti timing belt,/)
   assert.throws(() => parseReminders({ counts: { due: 1, upcoming: 0, snoozed: 0, inactive: 0 }, items: [{ ...row, maintenance_type: 'aki' }] }))
+  assert.match(reminderMessage({ ...item, visitDate: '2026-12-08' }), /rencana kedatangan untuk ganti oli kendaraan Kia Rio \(B 1 OLI\) pada 8 Desember 2026[\s\S]*jadi datang\?/)
   assert.equal(whatsappLink({ ...item, waNumber: null }), null)
   assert.throws(() => parseReminders({ counts: { due: 1, upcoming: 0, snoozed: 0, inactive: 0 }, items: [{ ...row, wa_number: '1?x=' }] }))
 })

@@ -4,7 +4,7 @@ export const oilReminderPath = '/pengingat-oli'
 export const reminderViews = ['due', 'upcoming', 'snoozed', 'inactive'] as const
 export type ReminderView = (typeof reminderViews)[number]
 export const viewText: Record<ReminderView, string> = {
-  due: 'Perlu dihubungi', upcoming: 'Akan datang', snoozed: 'Ditunda', inactive: 'Nonaktif',
+  due: 'Perlu dihubungi', upcoming: 'Akan datang', snoozed: 'Janji & ditunda', inactive: 'Nonaktif',
 }
 export const methodText = { whatsapp: 'WhatsApp', phone: 'Telepon', in_person: 'Datang langsung', other: 'Lainnya' }
 export const maintenanceTypes = {
@@ -18,7 +18,7 @@ export function maintenanceType(value: unknown) { return Object.hasOwn(maintenan
 export const maintenanceName = (type: MaintenanceType) => maintenanceTypes[type].label.toLowerCase()
 export type ContactMethod = keyof typeof methodText
 export const outcomeText: Record<string, string> = {
-  no_response: 'Tidak menjawab', not_ready: 'Belum mau servis', changed_elsewhere: 'Sudah servis di bengkel lain',
+  visit_agreed: 'Setuju datang', no_response: 'Tidak menjawab', not_ready: 'Belum mau servis', changed_elsewhere: 'Sudah servis di bengkel lain',
   outside_date_unknown: 'Sudah servis di luar, tanggal tidak tahu', opt_out: 'Jangan diingatkan lagi', reactivated: 'Aktifkan kembali',
   contacted_no_outcome: 'Menunggu jawaban', changed_at_djm: 'Sudah servis di DJM',
 }
@@ -26,7 +26,7 @@ export const outcomeText: Record<string, string> = {
 export type Reminder = {
   id: string; type: MaintenanceType; version: number; vehicleId: string; plate: string | null; vehicle: string; customer: string | null; phone: string | null
   waNumber: string | null; lastDate: string | null; source: 'djm' | 'external' | null; dueDate: string | null; nextDate: string | null
-  lastContactedAt: string | null; view: ReminderView; overdue: boolean
+  visitDate: string | null; lastContactedAt: string | null; view: ReminderView; overdue: boolean
 }
 export type ReminderList = { counts: Record<ReminderView, number>; items: Reminder[] }
 export type OilEvent = {
@@ -65,7 +65,7 @@ function reminder(value: unknown): Reminder {
     vehicle: text(row.vehicle), customer: optional(row.customer_name, text), phone: optional(row.phone, text),
     waNumber: optional(row.wa_number, (value) => /^62\d{8,13}$/.test(text(value)) ? value as string : fail()),
     lastDate: optional(row.last_actual_date, day), source: optional(row.source, source), dueDate: optional(row.maintenance_due_at, day),
-    nextDate: optional(row.next_followup_at, day), lastContactedAt: optional(row.last_contacted_at, time), view: view(row.view), overdue: flag(row.overdue) }
+    nextDate: optional(row.next_followup_at, day), visitDate: optional(row.visit_date, day), lastContactedAt: optional(row.last_contacted_at, time), view: view(row.view), overdue: flag(row.overdue) }
 }
 
 export function parseReminders(value: unknown): ReminderList {
@@ -137,14 +137,16 @@ export const sinceText = (date: string, today: string) => date === today ? 'hari
 export const dueText = (date: string, today: string) => date === today ? 'hari ini' : date > today ? `${durationText(today, date)} lagi` : `lewat ${durationText(date, today)}`
 
 /** Pesan siap kirim; dikirim manual oleh staf. Tidak memuat nomor rangka/mesin atau rincian servis lain. */
-export function reminderMessage({ type, customer, vehicle, plate, lastDate }: Pick<Reminder, 'type' | 'customer' | 'vehicle' | 'plate' | 'lastDate'>) {
+export function reminderMessage({ type, customer, vehicle, plate, lastDate, visitDate }: Pick<Reminder, 'type' | 'customer' | 'vehicle' | 'plate' | 'lastDate' | 'visitDate'>) {
   const car = [vehicle, plate && `(${plate})`].filter(Boolean).join(' ') || 'Bapak/Ibu'
-  return `Halo ${customer ? `Bapak/Ibu ${customer}` : 'Bapak/Ibu'}, kami dari Diant Jaya Motor.\n\n`
-    + `${lastDate ? `${maintenanceTypes[type].label} terakhir kendaraan ${car} tercatat pada ${formatPlainDate(lastDate)}. ` : `Kami ingin mengingatkan jadwal ${maintenanceName(type)} kendaraan ${car}. `}`
+  const greeting = `Halo ${customer ? `Bapak/Ibu ${customer}` : 'Bapak/Ibu'}, kami dari Diant Jaya Motor.\n\n`
+  if (visitDate) return `${greeting}Kami mengingatkan rencana kedatangan untuk ${maintenanceName(type)} kendaraan ${car} pada ${formatPlainDate(visitDate)}.\n\n`
+    + 'Apakah Bapak/Ibu jadi datang? Jika berhalangan, mohon infokan tanggal penggantinya. Terima kasih.'
+  return `${greeting}${lastDate ? `${maintenanceTypes[type].label} terakhir kendaraan ${car} tercatat pada ${formatPlainDate(lastDate)}. ` : `Kami ingin mengingatkan jadwal ${maintenanceName(type)} kendaraan ${car}. `}`
     + `Sekarang sudah waktunya pengecekan dan ${maintenanceName(type)} berikutnya.\n\n`
     + `Kapan Bapak/Ibu berkenan datang? Jika sudah ${maintenanceName(type)}, mohon infokan tanggalnya agar catatan kami sesuai. Terima kasih.`
 }
 
-export function whatsappLink(item: Pick<Reminder, 'type' | 'customer' | 'vehicle' | 'plate' | 'lastDate' | 'waNumber'>) {
+export function whatsappLink(item: Pick<Reminder, 'type' | 'customer' | 'vehicle' | 'plate' | 'lastDate' | 'visitDate' | 'waNumber'>) {
   return item.waNumber ? `https://wa.me/${item.waNumber}?text=${encodeURIComponent(reminderMessage(item))}` : null
 }
