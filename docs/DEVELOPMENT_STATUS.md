@@ -10,7 +10,7 @@
 - Servis yang selesai mengakhiri janji dan mengulang jadwal.
 - Daftar pengingat berbentuk tabel di layar lebar dan baris ringkas di ponsel, 20 per halaman. Ketuk baris untuk riwayat.
 - Tab "Akan datang" menjadi "Belum jatuh tempo" agar tidak tertukar dengan janji datang.
-- Kendaraan Menginap dan Pengingat Servis ada di sidebar desktop dan menu Lainnya. Pengaturan dibuka dari menu popup akun di ponsel dan desktop, dan tidak lagi ada di menu Lainnya (kandidat, belum dirilis).
+- Kendaraan Menginap dan Pengingat Servis ada di sidebar desktop dan menu Lainnya. Pengaturan dibuka dari menu popup akun di ponsel dan desktop, dan tidak lagi ada di menu Lainnya (aktif sejak 30 Desember 2026 12.12 WIB, [PR 30](https://github.com/azzzull/DJM_Sistem/pull/30), Worker `494c9306-cfc0-45d9-9ede-81d9160bc491`; CI `sql` dan `web` lulus).
 
 ## Revisi hasil demo · Pengingat lima jenis servis · 30 Desember 2026
 
