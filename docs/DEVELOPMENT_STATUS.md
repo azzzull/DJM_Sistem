@@ -9,7 +9,8 @@
 - Pengingat Servis (alamat tetap `/pengingat-oli`): ganti oli, tune up, dan servis rem 6 bulan; oli power steering 2 tahun; timing belt 4 tahun. Jadwal, tunda, dan berhenti diingatkan berlaku per jenis per kendaraan.
 - Owner memilih jenis pengingat di Detail Jasa. Pekerjaan PKB yang selesai dengan jasa itu membuat pengingat, termasuk pekerjaan yang selesai sebelum jasanya ditandai.
 - Servis di luar DJM, koreksi tanggal, dan riwayat kontak tersedia per jenis di Detail Kendaraan, bagian Servis berkala.
-- Kartu pengingat menampilkan jarak waktu sejak servis terakhir dan ke jatuh tempo, dibulatkan ke bulan terdekat. Pengingat yang lewat tanggal tetap tampil sampai ditindaklanjuti. Tampilan saja, tanpa migration.
+- Daftar pengingat berbentuk tabel di layar lebar dan baris ringkas di ponsel, 20 per halaman. Ketuk baris untuk riwayat. Kendaraan Menginap dan Pengingat Servis ada di sidebar desktop dan menu Lainnya.
+- Pengingat menampilkan jarak waktu sejak servis terakhir dan ke jatuh tempo, dibulatkan ke bulan terdekat. Pengingat yang lewat tanggal tetap tampil sampai ditindaklanjuti. Tampilan saja, tanpa migration.
 - Pesan WhatsApp menyebut jenis servisnya dan tetap dikirim manual oleh staf, satu pesan per jenis.
 - Jarak waktu ditetapkan di server dan belum dapat diubah dari Pengaturan.
 

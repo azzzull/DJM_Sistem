@@ -12,7 +12,7 @@ import { PageHeader } from '../shared/ui/PageHeader'
 import { ButtonLink, Card } from '../shared/ui/primitives'
 import { usePageHistory } from '../shared/pageHistory'
 import { AppShell } from './AppShell'
-import { masterPath, pkbIdPattern, pkbPath, procurementPath, sections, settingsPath } from './navigation'
+import { masterPath, overnightPath, pkbIdPattern, pkbPath, procurementPath, sections, settingsPath } from './navigation'
 import { priceListImportPath } from '../features/price-list/priceListApi'
 import { materialPurchasePath } from '../features/material-purchase/materialPurchaseApi'
 import { oilReminderPath } from '../features/oil-reminder/oilReminder'
@@ -69,7 +69,7 @@ function OperationalRoutes() {
   const serviceId = path.startsWith('/servis/') ? path.slice('/servis/'.length).toLowerCase() : ''
   const readingPkb = pkbIdPattern.test(serviceId)
   const history = path === '/servis/riwayat'
-  const overnight = path === '/servis/menginap'
+  const overnight = path === overnightPath
   const stockPath = sections.stock.path
   const stockId = path.startsWith(`${stockPath}/`) ? path.slice(stockPath.length + 1).toLowerCase() : ''
   const stock = (path === stockPath || pkbIdPattern.test(stockId))

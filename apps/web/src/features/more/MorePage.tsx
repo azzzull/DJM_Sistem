@@ -1,6 +1,6 @@
-import { Bell, ChevronRight, Database, Settings, ShoppingCart, Truck } from 'lucide-react'
+import { BellRing, CarFront, ChevronRight, Database, Settings, ShoppingCart, Truck } from 'lucide-react'
 import { Link } from 'react-router'
-import { masterPath, procurementPath, sections, settingsPath } from '../../app/navigation'
+import { masterPath, overnightPath, procurementPath, sections, settingsPath } from '../../app/navigation'
 import type { Role } from '../../app/navigation'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card } from '../../shared/ui/primitives'
@@ -37,8 +37,15 @@ export function MorePage({ role }: { role: Role }) {
             </Link>
           </li>
           <li>
+            <Link className="menu-row menu-link" to={overnightPath}>
+              <span className="menu-icon"><CarFront size={20} aria-hidden="true" /></span>
+              <div className="min-w-0"><strong>Kendaraan Menginap</strong><small>Mobil yang masih di bengkel setelah tutup</small></div>
+              <ChevronRight size={18} className="text-muted" aria-hidden="true" />
+            </Link>
+          </li>
+          <li>
             <Link className="menu-row menu-link" to={oilReminderPath}>
-              <span className="menu-icon"><Bell size={20} aria-hidden="true" /></span>
+              <span className="menu-icon"><BellRing size={20} aria-hidden="true" /></span>
               <div className="min-w-0"><strong>Pengingat Servis</strong><small>Oli, tune up, rem, timing belt, power steering</small></div>
               <ChevronRight size={18} className="text-muted" aria-hidden="true" />
             </Link>

@@ -874,12 +874,6 @@
   .oil-tabs button[aria-pressed="true"] { border-color: var(--color-action); background: var(--color-red-surface); color: var(--color-action); }
   .oil-tabs button:focus-visible { outline: 2px solid var(--color-action); outline-offset: 2px; }
   .oil-tabs span { font-variant-numeric: tabular-nums; }
-  .oil-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
-  .oil-card { display: grid; align-content: start; gap: 0.75rem; min-inline-size: 0; block-size: 100%; padding: 1rem; }
-  .oil-card-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.375rem 0.75rem; }
-  .oil-card-head > .min-w-0 { flex: 1 1 9rem; }
-  .oil-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-block-start: auto; }
-  .oil-actions > .button { flex: 1 1 auto; }
   .service-visits { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
   .service-visit { display: grid; gap: 0.5rem; min-inline-size: 0; overflow-wrap: anywhere; }
   .service-visit + .service-visit { padding-block-start: 1rem; border-block-start: 1px solid var(--color-line); }

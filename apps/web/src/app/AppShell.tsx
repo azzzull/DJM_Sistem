@@ -1,4 +1,5 @@
-import { Bell, ChevronUp, Database, ShieldCheck, ShoppingCart, Truck } from 'lucide-react'
+import { Bell, BellRing, CarFront, ChevronUp, Database, ShieldCheck, ShoppingCart, Truck } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -6,6 +7,7 @@ import { useAuth, useCurrentStaff } from '../features/auth/AuthProvider'
 import { useInboxBadge, useInboxPolling } from '../features/approvals/approvalsApi'
 import { materialPurchasePath } from '../features/material-purchase/materialPurchaseApi'
 import { useNotificationPolling, useUnreadNotifications } from '../features/notifications/notificationsApi'
+import { oilReminderPath } from '../features/oil-reminder/oilReminder'
 import { NotificationsPanel } from '../features/notifications/NotificationsPanel'
 import { AnchoredPopover } from '../features/notifications/NotificationPopover'
 import { DialogShell } from '../shared/ui/DialogShell'
@@ -13,7 +15,7 @@ import { OfflineNotice } from '../shared/ui/feedback'
 import { AppUpdateNotice } from './AppUpdateNotice'
 import { Button } from '../shared/ui/primitives'
 import { focusedTypingField, keyboardThreshold, revealField } from '../shared/ui/keyboard'
-import { masterPath, primaryNav, procurementPath, roleLabels, sections } from './navigation'
+import { masterPath, overnightPath, primaryNav, procurementPath, roleLabels, sections } from './navigation'
 import type { Role, Section } from './navigation'
 
 const logo = '/djm-logo-official-reference.jpg'
@@ -49,6 +51,17 @@ function NavItems({ role, section, items, desktop = false }: NavProps & {
   )
 }
 
+function SideLinks({ links }: { links: readonly (readonly [string, string, LucideIcon])[] }) {
+  const path = useLocation().pathname.replace(/\/+$/, '') || '/'
+  return <ul className="nav-list">
+    {links.map(([href, label, Icon]) => <li key={href}>
+      <Link to={href} className="nav-link" aria-current={path === href ? 'page' : path.startsWith(`${href}/`) ? 'location' : undefined}>
+        <Icon aria-hidden="true" /><span>{label}</span>
+      </Link>
+    </li>)}
+  </ul>
+}
+
 // Match the existing compact sidebar breakpoint in shell.css.
 const desktopQuery = '(width > 850px)'
 const isDesktop = () => window.matchMedia(desktopQuery).matches
@@ -65,10 +78,7 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
   account: () => void
   name: string
 }) {
-  const path = useLocation().pathname.replace(/\/+$/, '') || '/'
-  const masterActive = path === masterPath || path.startsWith(`${masterPath}/`)
-  const procurementActive = path === procurementPath || path.startsWith(procurementPath + '/')
-  const belanjaActive = path === materialPurchasePath || path.startsWith(materialPurchasePath + '/')
+  const overnight = useLocation().pathname.replace(/\/+$/, '') === overnightPath
 
   return (
     <aside className={`sidebar${desktop ? ' sidebar--desktop' : ''}`}>
@@ -84,26 +94,15 @@ function Sidebar({ role, section, desktop, notify, account, name }: NavProps & {
           <nav className="sidebar-scroll" aria-label="Navigasi utama">
             <div>
               <p className="nav-title">Operasional</p>
-              <NavItems role={role} section={section} desktop items={['home', 'service', 'stock', 'cashier']} />
+              <NavItems role={role} section={overnight ? undefined : section} desktop items={['home', 'service', 'stock', 'cashier']} />
+              <SideLinks links={[[overnightPath, 'Kendaraan Menginap', CarFront], [oilReminderPath, 'Pengingat Servis', BellRing]]} />
             </div>
             {role === 'owner' && <div>
               <p className="nav-title">Pengawasan</p>
               <NavItems role={role} section={section} desktop items={['approvals', 'reports']} />
             </div>}
             <div><p className="nav-title">Pembelian dan data</p>
-            <ul className="nav-list">
-              <li><Link to={materialPurchasePath} className="nav-link"
-                aria-current={belanjaActive ? (path === materialPurchasePath ? 'page' : 'location') : undefined}>
-                <ShoppingCart aria-hidden="true" /><span>Belanja Material</span>
-              </Link></li>
-              <li><Link to={procurementPath} className="nav-link"
-                aria-current={procurementActive ? (path === procurementPath ? 'page' : 'location') : undefined}>
-                <Truck aria-hidden="true" /><span>Pengadaan</span>
-              </Link></li>
-              <li><Link to={masterPath} className="nav-link" aria-current={masterActive ? (path === masterPath ? 'page' : 'location') : undefined}>
-                <Database aria-hidden="true" /><span>Master Data</span>
-              </Link></li>
-            </ul></div>
+            <SideLinks links={[[materialPurchasePath, 'Belanja Material', ShoppingCart], [procurementPath, 'Pengadaan', Truck], [masterPath, 'Master Data', Database]]} /></div>
           </nav>
           <div className="sidebar-profile">
             <Button variant="ghost" aria-label="Akun" aria-haspopup="dialog" className="sidebar-profile-trigger" onClick={account}>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { pkbPath } from '../../app/navigation'
+import { overnightPath, pkbPath } from '../../app/navigation'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { ButtonLink, Card, FormField, Input } from '../../shared/ui/primitives'
 import { SelectField } from '../../shared/ui/SelectField'
@@ -29,7 +29,7 @@ export default function ServicePage() {
     <>
       <PageHeader title="Pekerjaan Servis" description="Pantau progres kendaraan, estimasi, dan Perintah Kerja Bengkel." action={
         <div className="flex flex-wrap gap-2">
-          <ButtonLink to="/servis/menginap" variant="light">Menginap</ButtonLink>
+          <ButtonLink to={overnightPath} variant="light">Menginap</ButtonLink>
           <ButtonLink to="/servis/riwayat" variant="light">Riwayat Servis</ButtonLink>
           <ButtonLink to={pkbPath}><Plus size={16} aria-hidden="true" /> Buat PKB</ButtonLink>
         </div>
