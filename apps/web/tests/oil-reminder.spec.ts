@@ -71,6 +71,8 @@ test('Admin membuka pengingat dari Lainnya, WhatsApp berisi pesan, dan mencatat 
   await expect(cards.nth(1)).toContainText('Lengkapi kontak di Master Pelanggan')
   await expect(cards.nth(1).getByRole('link')).toHaveCount(0)
   await expect(cards.nth(1)).toContainText('Ganti timing belt terakhir')
+  await expect(cards.first()).toContainText(/20 Mei 2026 · DJM · .+ lalu/)
+  await expect(cards.first()).toContainText(/20 November 2026 · lewat .+/)
   if (process.env.DJM_SHOT) for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 844 })
     await page.screenshot({ path: `${process.env.DJM_SHOT}/pengingat-${width}.png` })

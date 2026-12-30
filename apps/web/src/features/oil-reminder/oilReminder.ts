@@ -122,6 +122,20 @@ export function addDays(value: string, days: number) {
   return new Date(Date.parse(`${value}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
+/** Jarak dua tanggal: hari bila belum sebulan, selebihnya dibulatkan ke bulan terdekat. */
+export function durationText(from: string, to: string) {
+  if (from > to) [from, to] = [to, from]
+  const days = (start: string) => (Date.parse(to) - Date.parse(start)) / 86_400_000
+  let months = 0
+  while (addMonths(from, months + 1) <= to) months++
+  if (!months) return `${days(from)} hari`
+  if (days(addMonths(from, months)) >= 15) months++
+  return [months >= 12 && `${Math.floor(months / 12)} tahun`, months % 12 && `${months % 12} bulan`].filter(Boolean).join(' ')
+}
+
+export const sinceText = (date: string, today: string) => date === today ? 'hari ini' : `${durationText(date, today)} lalu`
+export const dueText = (date: string, today: string) => date === today ? 'hari ini' : date > today ? `${durationText(today, date)} lagi` : `lewat ${durationText(date, today)}`
+
 /** Pesan siap kirim; dikirim manual oleh staf. Tidak memuat nomor rangka/mesin atau rincian servis lain. */
 export function reminderMessage({ type, customer, vehicle, plate, lastDate }: Pick<Reminder, 'type' | 'customer' | 'vehicle' | 'plate' | 'lastDate'>) {
   const car = [vehicle, plate && `(${plate})`].filter(Boolean).join(' ') || 'Bapak/Ibu'

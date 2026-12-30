@@ -15,7 +15,7 @@ import { vehiclePath } from '../master-data/VehicleDirectoryPage'
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { OilHistoryView, useRequestKey } from './OilHistory'
-import { addDays, addMonths, maintenanceName, maintenanceOptions, maintenanceTypes, methodText, outcomeText, reminderViews, viewText, whatsappLink } from './oilReminder'
+import { addDays, addMonths, dueText, maintenanceName, maintenanceOptions, maintenanceTypes, methodText, outcomeText, reminderViews, sinceText, viewText, whatsappLink } from './oilReminder'
 import type { ContactMethod, MaintenanceType, Reminder, ReminderView } from './oilReminder'
 import { oilReminderError, reminderPageSize, useOilReminder } from './oilReminderApi'
 import type { OilReminderApi } from './oilReminderApi'
@@ -80,6 +80,7 @@ const carName = (item: Reminder) => item.plate || item.vehicle || 'Tanpa plat'
 const reminderName = (item: Reminder) => `${carName(item)}, ${maintenanceName(item.type)}`
 
 function ReminderCard({ item, onOpen }: { item: Reminder; onOpen: (kind: 'respond' | 'history', item: Reminder) => void }) {
+  const today = jakartaDate()
   const link = item.view === 'inactive' ? null : whatsappLink(item)
   const name = reminderName(item)
   return <Card className="oil-card">
@@ -89,8 +90,8 @@ function ReminderCard({ item, onOpen }: { item: Reminder; onOpen: (kind: 'respon
         : item.view === 'due' && <StatusBadge tone="amber">Jatuh tempo</StatusBadge>}
     </div>
     <dl className="cashier-meta">
-      <div><dt>{maintenanceTypes[item.type].label} terakhir</dt><dd>{item.lastDate ? `${formatPlainDate(item.lastDate)} · ${item.source === 'djm' ? 'DJM' : 'Luar DJM'}` : '—'}</dd></div>
-      <div><dt>Jatuh tempo</dt><dd>{item.dueDate ? formatPlainDate(item.dueDate) : '—'}</dd></div>
+      <div><dt>{maintenanceTypes[item.type].label} terakhir</dt><dd>{item.lastDate ? <>{formatPlainDate(item.lastDate)} · {item.source === 'djm' ? 'DJM' : 'Luar DJM'} · <strong className="whitespace-nowrap">{sinceText(item.lastDate, today)}</strong></> : '—'}</dd></div>
+      <div><dt>Jatuh tempo</dt><dd>{item.dueDate ? <>{formatPlainDate(item.dueDate)} · <strong className="whitespace-nowrap">{dueText(item.dueDate, today)}</strong></> : '—'}</dd></div>
       {item.nextDate && item.nextDate !== item.dueDate && <div><dt>Kontak berikutnya</dt><dd>{formatPlainDate(item.nextDate)}</dd></div>}
       {item.lastContactedAt && <div><dt>Terakhir dihubungi</dt><dd>{formatWorkshopTimestamp(item.lastContactedAt)}</dd></div>}
     </dl>
