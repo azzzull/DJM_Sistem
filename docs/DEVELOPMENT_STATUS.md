@@ -2,6 +2,18 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Ringkas alur PKB, tahap 1: penerimaan sampai harga · 30 Desember 2026
+
+**Status: belum dirilis, tanpa migration.** Tahapan dan informasi PKB tidak berubah. Uji lokal: typecheck, lint, 62 unit; Playwright lengkap 230 lulus, 1 dilewati, 2 gagal karena variabel tangkapan layar salah isi dan lulus saat diulang tanpa variabel itu.
+
+- Tombol Cetak untuk Mekanik di bagian Keluhan pelanggan: data kendaraan dan keluhan tercetak, temuan dan sparepart ditulis tangan.
+- Pencarian komponen di Catat Pengecekan mencakup Master Sparepart, Daftar Harga Pemasok, dan nama bebas. Barang di luar Master bertanda stok bypass, tidak masuk Master, dan tidak mengubah stok.
+- Setelah pengecekan atau permintaan disimpan, form Buat Penawaran langsung terbuka dan terisi. Barang bypass tinggal diisi modal dan harga jual (minimal modal × 1,2).
+- Di form penawaran, barang Daftar Harga dapat dipakai langsung sebagai stok bypass tanpa menunggu Owner.
+- Popup akun dan notifikasi menutup saat tablet diputar ke tata letak lain.
+
+Berikutnya: daftar ambil barang per rak dan mulai/selesai beberapa pekerjaan sekaligus, lalu pertanyaan menginap beserta surat inap, lalu tagihan dan kirim invoice.
+
 ## Revisi hasil demo · Respons "Setuju datang" dan tabel pengingat · 30 Desember 2026
 
 **Status: aktif di produksi sejak 30 Desember 2026 11.24 WIB.** Migration 083 diterapkan 30 Desember 03:55Z, [PR 29](https://github.com/azzzull/DJM_Sistem/pull/29), Worker `8f3bc84d-dc14-4df7-96a0-c28f566c6afa`. Uji lokal: 35 tahap SQL dan 62 unit; CI `sql` dan `web` (Playwright lengkap) lulus.

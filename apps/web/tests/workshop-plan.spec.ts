@@ -34,6 +34,8 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
     mechanics: () => ok({ total: 1, items: mechanics.map(({ id: mechanicId, name }) => ({ mechanic_id: mechanicId, name, phone: null,
       specialization: null, is_active: true, row_version: 1 })) }),
     inventory: () => ok([tieRod]), catalogManagement: () => ok([]),
+    priceList: () => ok({ total: 1, items: [{ id: id(500), brand: 'HMID', part_number: '51720-02000', name: 'BEARING', category: null,
+      reference_numbers: null, fitment: null, price: 771561, price_date: '2026-03-04', replaced: false, master: null }] }),
     servicePricelist: (rpc) => rpc === 'djm_list_service_catalog' ? ok(services.filter(({ id: serviceId }) => serviceId !== id(21))) : ok({ tariff: '350000.00', source: 'GENERAL' }),
     pkb(rpc, args) {
       const base = { pkb_id: pkbId }
@@ -49,7 +51,8 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
           start_block: 'approval_required', created_at: timestamp, started_at: null, completed_at: null, mechanics: [], mechanics_ready: false }))
         return ok({ ...base, can_write: true, has_more: false, items: jobs, records, linked_job_ids: jobs.map((job) => job.id), records_has_more: false })
       }
-      if (rpc === 'djm_list_workshop_plans') return ok(plans)
+      // Sengaja lambat: form harga harus menunggu rencana supaya tetap terisi.
+      if (rpc === 'djm_list_workshop_plans') return new Promise((done) => setTimeout(() => done(ok(plans)), 800))
       if (rpc === 'djm_list_service_job_states') return ok([])
       if (rpc === 'djm_get_workshop_photo') { photoReads.push(String(args.p_photo_id)); return ok({ ...base, photo_id: args.p_photo_id, jpeg }) }
       if (rpc === 'djm_get_pkb_estimation') return ok({ ...base, model_id: null, year: null, vehicle_id: id(26), brand_id: null,
@@ -81,6 +84,23 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
   })
   await page.setViewportSize({ width: 375, height: 800 })
   await login(page, accounts.admin, `/servis/${pkbId}`)
+  // Lembar keluhan untuk mekanik: hanya ada saat mencetak.
+  await page.evaluate(() => { window.print = () => {} })
+  await page.getByRole('button', { name: 'Cetak untuk Mekanik' }).click()
+  const sheet = page.locator('.print-sheet')
+  await expect(sheet).toHaveCount(1)
+  await page.emulateMedia({ media: 'print' })
+  await expect(sheet).toContainText('Limbung saat belok')
+  await expect(sheet).toContainText('42.000 km')
+  await expect(sheet.getByRole('heading', { name: 'Temuan mekanik' })).toBeVisible()
+  for (const width of [280, 794]) {
+    await page.setViewportSize({ width, height: 1000 })
+    expect(await sheet.evaluate((node) => node.scrollWidth - node.clientWidth), `kertas ${width}`).toBeLessThanOrEqual(1)
+  }
+  await page.emulateMedia({ media: null })
+  await page.setViewportSize({ width: 375, height: 800 })
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
+  await expect(sheet).toHaveCount(0)
   await page.getByRole('button', { name: 'Catat Pengecekan', exact: true }).first().click()
   const form = page.getByRole('dialog', { name: 'Catat Pengecekan' })
   await expect(form.getByLabel('Temuan pengecekan')).toHaveCount(0)
@@ -112,6 +132,10 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
   await second.getByLabel('Deskripsi kerusakan').fill('Oli bocor di head mesin.')
   await second.getByRole('combobox', { name: 'Cari komponen rekomendasi 2' }).fill('Packing head')
   await page.getByRole('option', { name: /Tambahkan “Packing head”/ }).click()
+  // Barang yang baru ada di Daftar Harga Pemasok langsung bisa dipakai sebagai stok bypass.
+  await second.getByRole('combobox', { name: 'Cari komponen rekomendasi 2' }).fill('51720')
+  await page.getByRole('option', { name: /51720-02000 · BEARING · HMID · acuan Rp\. 771\.561 · stok bypass/ }).click()
+  await expect(second.getByRole('list', { name: 'Komponen rekomendasi 2' })).toContainText('belum di Master dan belum diopname')
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 800 })
     expect(await form.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
@@ -127,11 +151,17 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
     p_mechanic_ids: [id(51)], p_photos: [], p_groups: [
       { service_id: id(20), finding: 'Tie rod oblak, bushing arm sobek.',
         parts: [{ sparepart_id: tieRod.id, qty: '1' }, { label: 'Bushing arm', qty: '2' }] },
-      { service_id: id(21), finding: 'Oli bocor di head mesin.', parts: [{ label: 'Packing head', qty: '1' }] }] })
+      { service_id: id(21), finding: 'Oli bocor di head mesin.', parts: [{ label: 'Packing head', qty: '1' }, { label: '51720-02000 · BEARING', qty: '1' }] }] })
+
+  // Penawaran langsung terbuka dengan jasa dan komponen dari pengecekan.
+  const offer = page.getByRole('form', { name: 'Buat Penawaran' })
+  await expect(offer.getByRole('note').first()).toContainText('Terisi dari hasil pengecekan')
+  await offer.getByRole('button', { name: 'Batal', exact: true }).last().click()
+  await expect(offer).toBeHidden()
 
   const jobs = page.getByRole('list', { name: 'Daftar pekerjaan' })
   await expect(jobs.getByRole('listitem').filter({ hasText: 'Perbaikan kaki-kaki' }).first()).toContainText('Tie rod - 555 × 1 pcs')
-  await expect(jobs).toContainText('Bushing arm × 2 · di luar Master Sparepart')
+  await expect(jobs).toContainText('Bushing arm × 2 · stok bypass')
   await expect(jobs).toContainText('Packing head × 1')
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'PDF Hasil Pemeriksaan' }).click()

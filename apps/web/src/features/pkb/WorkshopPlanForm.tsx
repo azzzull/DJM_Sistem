@@ -7,6 +7,9 @@ import { sparepartTitle } from '../inventory-master/sparepartProducts'
 import { ManualServiceForm } from '../service-pricelist/ManualServiceForm'
 import { useServicePricelist } from '../service-pricelist/servicePricelistApi'
 import type { ServiceSummary } from '../service-pricelist/servicePricelistApi'
+import { bypassLabel, usePriceList } from '../price-list/priceListApi'
+import type { PriceListItem } from '../price-list/priceListApi'
+import { formatRupiah } from '../../shared/rupiah'
 import { DialogShell } from '../../shared/ui/DialogShell'
 import { CatalogPicker, SearchableCombobox } from '../../shared/ui/Combobox'
 import { ErrorState, LoadingState } from '../../shared/ui/feedback'
@@ -26,10 +29,11 @@ type PartRow = { key: string; sparepartId: string | null; label: string; detail:
 type Group = { key: string; serviceId: string; finding: string; parts: PartRow[]; query: string }
 
 const freePrefix = 'free:'
+const listPrefix = 'list:'
 const qtyPattern = /^\d{1,6}([.,]\d{1,3})?$/
 const emptyGroup = (): Group => ({ key: crypto.randomUUID(), serviceId: '', finding: '', parts: [], query: '' })
 
-function partOptions(parts: readonly Sparepart[], group: Group) {
+function partOptions(parts: readonly Sparepart[], group: Group, listed: readonly PriceListItem[]) {
   const term = group.query.trim().toLocaleLowerCase('id-ID')
   if (!term) return []
   const taken = new Set(group.parts.map(({ sparepartId }) => sparepartId))
@@ -38,8 +42,38 @@ function partOptions(parts: readonly Sparepart[], group: Group) {
   return [
     ...matches.slice(0, 8).map((part) => ({ id: part.id,
       label: [sparepartTitle(part), part.sku].filter(Boolean).join(' · ') })),
+    ...listed.slice(0, 8).map((item) => ({ id: listPrefix + item.id,
+      label: `${bypassLabel(item)} · ${item.brand} · acuan ${formatRupiah(item.price)} · stok bypass` })),
     { id: freePrefix + group.query.trim(), label: `Tambahkan “${group.query.trim()}” (di luar Master Sparepart)` },
   ]
+}
+
+/** Satu kolom cari untuk Master Sparepart, Daftar Harga Pemasok, dan barang dari luar. */
+function PartSearch({ id, label, group, parts, disabled, onQuery, onAdd }: {
+  id: string; label: string; group: Group; parts: readonly Sparepart[]; disabled: boolean
+  onQuery: (query: string) => void; onAdd: (part: Omit<PartRow, 'key' | 'qty'>) => void
+}) {
+  const { api } = usePriceList()
+  const term = group.query.trim().slice(0, 100)
+  const enough = term.length >= 3
+  const reader = useCallback((signal: AbortSignal) => api.search(term, 0, signal), [api, term])
+  const { result } = useRead(enough ? reader : null, 300)
+  const listed = result.status === 'ready' ? result.data.items.filter((item) => !item.master &&
+    !group.parts.some((part) => part.label === bypassLabel(item))) : []
+  return <div className="grid min-w-0 gap-1">
+    <SearchableCombobox id={id} aria-label={label} placeholder="Cari nama atau part number" query={group.query} disabled={disabled}
+      openOnFocus={false} options={partOptions(parts, group, listed)} onQuery={onQuery} onSelect={(choice) => {
+        const part = parts.find(({ id: partId }) => partId === choice)
+        const item = listed.find(({ id: itemId }) => listPrefix + itemId === choice)
+        if (part) onAdd({ sparepartId: part.id, label: sparepartTitle(part), detail: [part.sku, part.unit].join(' · ') })
+        else if (item) onAdd({ sparepartId: null, label: bypassLabel(item),
+          detail: `Stok bypass · belum di Master dan belum diopname · acuan ${formatRupiah(item.price)}` })
+        else if (choice.startsWith(freePrefix)) onAdd({ sparepartId: null, label: choice.slice(freePrefix.length).slice(0, workshopPlanLimits.label),
+          detail: 'Stok bypass dari luar · isi modal dan harga jual di penawaran' })
+      }} />
+    {enough && result.status === 'loading' && <p role="status" className="field-hint">Mencari di Daftar Harga Pemasok…</p>}
+    {enough && result.status === 'error' && <p role="alert" className="field-error">Daftar Harga Pemasok gagal dimuat. Master dan ketik manual tetap bisa dipakai.</p>}
+  </div>
 }
 
 /** Catat Pengecekan: setiap rekomendasi = deskripsi kerusakan + jenis pekerjaan Master Jasa + komponen yang diduga rusak. */
@@ -78,17 +112,13 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
     setGroups((current) => current.map((group) => group.key === key
       ? { ...group, ...(typeof change === 'function' ? change(group) : change) } : group))
 
-  function addPart(group: Group, choice: string) {
-    const part = choice.startsWith(freePrefix) ? null : activeParts.find(({ id: partId }) => partId === choice)
-    const label = choice.startsWith(freePrefix) ? choice.slice(freePrefix.length).slice(0, workshopPlanLimits.label) : ''
-    if (!part && !label) return
+  function addPart(group: Group, part: Omit<PartRow, 'key' | 'qty'>) {
     if (group.parts.length >= workshopPlanLimits.parts) {
       setFailure({ next: 'edit', message: `Maksimal ${workshopPlanLimits.parts} komponen per rekomendasi.` })
       return
     }
     patch(group.key, ({ parts }) => ({ query: '', parts: [...parts, {
-      key: crypto.randomUUID(), sparepartId: part?.id ?? null, label: part ? sparepartTitle(part) : label,
-      detail: part ? [part.sku, part.unit].join(' · ') : 'Di luar Master Sparepart · pengingat saat penawaran', qty: '1',
+      ...part, key: crypto.randomUUID(), qty: '1',
     }] }))
   }
 
@@ -243,10 +273,9 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
                       </Button>
                     </li>)}
                   </ul>}
-                  <SearchableCombobox id={`${id}-part-${group.key}`} aria-label={`Cari komponen rekomendasi ${index + 1}`}
-                    placeholder="Cari sparepart atau ketik nama" query={group.query} disabled={locked}
-                    openOnFocus={false} options={partOptions(activeParts, group)}
-                    onQuery={(query) => patch(group.key, { query })} onSelect={(choice) => addPart(group, choice)} />
+                  <PartSearch id={`${id}-part-${group.key}`} label={`Cari komponen rekomendasi ${index + 1}`} group={group}
+                    parts={activeParts} disabled={locked} onQuery={(query) => patch(group.key, { query })}
+                    onAdd={(part) => addPart(group, part)} />
                 </div>
                 {groups.length > 1 && <Button variant="text" className="justify-self-start"
                   onClick={() => setGroups(groups.filter(({ key }) => key !== group.key))}>Hapus rekomendasi {index + 1}</Button>}

@@ -4,11 +4,15 @@ import { letterAddress, letterWorkshop } from '../pkb/overnightLetter'
 import type { CashierDocument } from './cashierDocument'
 import { terbilang } from './terbilang'
 
+export function PrintHeader({ head }: { head: Letterhead }) {
+  return <header><strong>{letterWorkshop}</strong><p>{letterAddress}</p>{head.contact && <p>{head.contact}</p>}</header>
+}
+
 /** Lembar hitam-putih tanpa ukuran kertas tetap: lebarnya mengikuti kertas yang dipilih di printer (dot matrix rangkap, struk, atau A4). */
 export function PrintSheet({ doc, head }: { doc: CashierDocument; head: Letterhead }) {
   const row = (label: string, value: string, key: string = label, strong = false) => <p key={key} className="print-row" data-strong={strong || undefined}><span>{label}</span><span>{value}</span></p>
   return <article className="print-sheet">
-    <header><strong>{letterWorkshop}</strong><p>{letterAddress}</p>{head.contact && <p>{head.contact}</p>}</header>
+    <PrintHeader head={head} />
     <h1>{doc.title}</h1>
     <dl>{doc.info.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>: {value}</dd></div>)}</dl>
     {doc.groups.map((group) => <section key={group.title}>

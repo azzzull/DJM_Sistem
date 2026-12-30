@@ -56,7 +56,7 @@ export function AddToMaster({ item, onAdded, onClose }: { item: PriceListItem; o
 }
 
 /** Hasil Daftar Harga Pemasok di bawah pencarian master, untuk barang yang belum ada di master. */
-export function PriceListPicker({ query, onAdded }: { query: string; onAdded: (part: AddedPart, signal: AbortSignal) => Promise<void> | void }) {
+export function PriceListPicker({ query, onAdded, onBypass }: { query: string; /** Pakai tanpa masuk Master. */ onBypass?: (item: PriceListItem) => void; onAdded: (part: AddedPart, signal: AbortSignal) => Promise<void> | void }) {
   const { api } = usePriceList()
   const term = query.trim()
   const enough = term.length >= 3
@@ -73,6 +73,7 @@ export function PriceListPicker({ query, onAdded }: { query: string; onAdded: (p
     {items.length > 0 && <ul className="grid min-w-0 gap-3" aria-label="Barang di Daftar Harga">{items.map((item) => <li key={item.id} className="grid min-w-0 gap-1 wrap-anywhere">
       <div className="flex min-w-0 flex-wrap items-center gap-2"><strong>{item.partNumber}</strong>{item.replaced && <StatusBadge>Nomor sudah diganti</StatusBadge>}</div>
       <p className="field-hint">{[item.name, item.brand, `acuan ${formatRupiah(item.price)}`].join(' · ')}</p>
+      {onBypass && <Button className="justify-self-start" aria-label={`Pakai ${item.partNumber} sebagai stok bypass`} onClick={() => onBypass(item)}>Pakai (Stok Bypass)</Button>}
       <AddToMaster item={item} onAdded={async (part, signal) => { await onAdded(part, signal); retry() }} />
     </li>)}</ul>}
     {result.status === 'ready' && result.data.total > 20 && <p className="field-hint">Menampilkan 20 hasil pertama. Ketik part number lebih lengkap.</p>}

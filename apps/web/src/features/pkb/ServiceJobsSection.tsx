@@ -16,6 +16,7 @@ import { DeferredCard } from './PkbDeferred'
 import { FinalBillSection } from './PkbFinalBill'
 import { JobWorkStateForm } from './JobWorkStateForm'
 import { autoWorkState, effectiveWorkState, workStateLabels, workStateTones } from './jobWorkState'
+import { ComplaintPrintButton } from './ComplaintPrintButton'
 import { hasOpenQuote, hasUndecidedLine, jobStage, jobStep, pkbPhase, pkbPhases, stageHints, stageLabels, stageTones, stepLabels } from './jobFlow'
 import type { JobStep, PkbPhase } from './jobFlow'
 import { Accordion } from '../../shared/ui/Accordion'
@@ -256,7 +257,7 @@ function PlanSummary({ plan }: { plan: WorkshopPlan }) {
     {!!plan.parts.length && <ul className="plan-summary-parts" aria-label="Komponen yang perlu diganti">
       {plan.parts.map((part, index) => <li key={index} className="wrap-anywhere">
         {part.name} <span className="text-muted">× {planQuantity(part.qty)}{part.unit ? ` ${part.unit}` : ''}
-        {part.sparepartId ? '' : ' · di luar Master Sparepart'}</span>
+        {part.sparepartId ? '' : ' · stok bypass'}</span>
       </li>)}
     </ul>}
   </div>
@@ -280,9 +281,11 @@ const phaseTitles: Record<PkbPhase, string> = {
   approved: 'Tahap Persiapan Kerja', work: 'Tahap Pengerjaan', done: 'Tahap Selesai',
 }
 
-export function ServiceJobsSection({ pkb, api, cancelPkb, vehicleInfo, customerSection, getCustomer, loadMechanics, onRefreshPkb }: {
+export function ServiceJobsSection({ pkb, api, cancelPkb, vehicleInfo, customerSection, getCustomer, loadMechanics, onRefreshPkb, quoteNext, setQuoteNext }: {
   pkb: PkbDetail; api: ServiceJobsApi; cancelPkb: PkbApi['cancel']; vehicleInfo: ReactNode; customerSection?: ReactNode
   getCustomer?: ContextualApi['getCustomer']; loadMechanics?: LoadActiveMechanics; onRefreshPkb: () => void
+  /** Setelah pekerjaan dicatat, form harga langsung dibuka. */
+  quoteNext: boolean; setQuoteNext: (next: boolean) => void
 }) {
   const { id: pkbId, status } = pkb
   const [offset, setOffset] = useState(0)
@@ -378,6 +381,15 @@ export function ServiceJobsSection({ pkb, api, cancelPkb, vehicleInfo, customerS
   const kept = planned.filter(({ stage }) => stage !== 'rejected')
   const allRejected = planned.length > 0 && kept.length === 0
   const firstStep = planned.find(({ step }) => step && !jobSteps.includes(step) && (step !== 'revise' || allRejected))
+  const quoteJob = planned.find(({ step }) => step === 'quote')?.job
+  const openQuoteNext = useRef(() => {})
+  openQuoteNext.current = () => {
+    setQuoteNext(false)
+    if (quoteJob) runStep(quoteJob, 'quote')
+  }
+  // Rencana pengecekan ikut ditunggu karena form harga mengambil isian awalnya sekali saat dibuka.
+  const quoteLoaded = Boolean(data) && flow.result.status !== 'loading' && plansResult.status !== 'loading'
+  useEffect(() => { if (quoteNext && quoteLoaded) openQuoteNext.current() }, [quoteNext, quoteLoaded])
   const cardSteps = planned.filter(({ step }) => step && jobSteps.includes(step))
   const doneCount = planned.filter(({ job }) => job.status === 'completed').length
   function workState(job: ServiceJob) {
@@ -471,7 +483,10 @@ export function ServiceJobsSection({ pkb, api, cancelPkb, vehicleInfo, customerS
   const hasHistory = recordCount > 0 || !!inspection || !!context?.mechanics.length
 
   const complaint = <section aria-label="Keluhan pelanggan" className="card grid min-w-0 gap-2 p-4 min-[701px]:p-5">
-      <h2 className="text-base font-semibold">Keluhan pelanggan</h2>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">Keluhan pelanggan</h2>
+        {status !== 'cancelled' && phase !== 'done' && <ComplaintPrintButton pkb={pkb} />}
+      </div>
       <p className="complaint-text wrap-anywhere whitespace-pre-wrap">{pkb.complaint || 'Belum ada keluhan tercatat.'}</p>
       <p className="field-hint">Dasar dari daftar pekerjaan, baik permintaan pelanggan maupun rekomendasi mekanik.</p>
     </section>
@@ -604,6 +619,7 @@ export function ServiceJobsSection({ pkb, api, cancelPkb, vehicleInfo, customerS
       inspection={inspection ?? null} allowInspection={Boolean(context && (status === 'received' || inspecting))}
       load={loadMechanics} onDismiss={() => setDialog(null)} onRefresh={status === 'received' ? onRefreshPkb : refresh}
       onSaved={(source) => {
+        setQuoteNext(true)
         if (source === 'inspection' && status === 'received') onRefreshPkb()
         else {
           setNotice(source === 'inspection' ? 'Hasil pengecekan disimpan.' : 'Permintaan pelanggan disimpan.')

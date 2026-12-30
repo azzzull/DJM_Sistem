@@ -19,6 +19,8 @@ export type PriceListItem = {
   id: string; brand: string; partNumber: string; name: string; category: string | null; references: string | null; fitment: string | null
   models: string[]; supplier: string | null; price: number; priceDate: string; replaced: boolean; master: { id: string; sku: string; unit: string; stock: number } | null
 }
+/** Nama barang Daftar Harga yang dipakai di PKB tanpa masuk Master; dibatasi seperti nama barang non-stok. */
+export function bypassLabel(item: PriceListItem) { return `${item.partNumber} · ${item.name}`.slice(0, 160).trim() }
 export type AddedPart = { id: string; sku: string; active: boolean }
 export type PriceListHistory = { id: string; price: number; oldPrice: number | null; priceDate: string; fileName: string }
 export type PriceListImport = { id: string; fileName: string; priceDate: string; status: ImportStatus; expectedRows: number }
