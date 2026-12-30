@@ -4,7 +4,7 @@
 
 ## Revisi hasil demo · Respons "Setuju datang" dan tabel pengingat · 30 Desember 2026
 
-**Status: kandidat di branch, belum dirilis. Migration 083 belum diterapkan dan harus dipasang sebelum frontend.**
+**Status: aktif di produksi sejak 30 Desember 2026 11.24 WIB.** Migration 083 diterapkan 30 Desember 03:55Z, [PR 29](https://github.com/azzzull/DJM_Sistem/pull/29), Worker `8f3bc84d-dc14-4df7-96a0-c28f566c6afa`. Uji lokal: 35 tahap SQL dan 62 unit; CI `sql` dan `web` (Playwright lengkap) lulus.
 
 - Respons pelanggan dimulai dari "Setuju datang" dengan tanggal datang (hari ini sampai 3 tahun). Sampai tanggal itu pengingat ada di "Janji & ditunda", lalu masuk "Perlu dihubungi" pada tanggal janji. Pesan WhatsApp-nya menanyakan rencana kedatangan.
 - Servis yang selesai mengakhiri janji dan mengulang jadwal.
