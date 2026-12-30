@@ -4,11 +4,12 @@
 
 ## Revisi hasil demo · Pengingat lima jenis servis · 30 Desember 2026
 
-**Status: kandidat di branch, belum dirilis. Migration 082 belum diterapkan dan harus dipasang sebelum frontend.**
+**Status: aktif di produksi sejak 30 Desember 2026 09.45 WIB.** Migration 082 diterapkan 30 Desember 02:30Z, [PR 27](https://github.com/azzzull/DJM_Sistem/pull/27), Worker `5a95f390-c580-4d81-9b0f-b6541513d9c4`. Uji lokal: 34 tahap SQL, 61 unit, Playwright 230 lulus dan 1 dilewati; CI `sql` dan `web` lulus.
 
 - Pengingat Servis (alamat tetap `/pengingat-oli`): ganti oli, tune up, dan servis rem 6 bulan; oli power steering 2 tahun; timing belt 4 tahun. Jadwal, tunda, dan berhenti diingatkan berlaku per jenis per kendaraan.
 - Owner memilih jenis pengingat di Detail Jasa. Pekerjaan PKB yang selesai dengan jasa itu membuat pengingat, termasuk pekerjaan yang selesai sebelum jasanya ditandai.
 - Servis di luar DJM, koreksi tanggal, dan riwayat kontak tersedia per jenis di Detail Kendaraan, bagian Servis berkala.
+- Kartu pengingat menampilkan jarak waktu sejak servis terakhir dan ke jatuh tempo, dibulatkan ke bulan terdekat. Pengingat yang lewat tanggal tetap tampil sampai ditindaklanjuti. Tampilan saja, tanpa migration.
 - Pesan WhatsApp menyebut jenis servisnya dan tetap dikirim manual oleh staf, satu pesan per jenis.
 - Jarak waktu ditetapkan di server dan belum dapat diubah dari Pengaturan.
 

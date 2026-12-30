@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addDays, addMonths, parseReminders, parseSummary, reminderMessage, whatsappLink } from '../../src/features/oil-reminder/oilReminder.ts'
+import { addDays, addMonths, dueText, parseReminders, parseSummary, reminderMessage, sinceText, whatsappLink } from '../../src/features/oil-reminder/oilReminder.ts'
 import { reportCsv } from '../../src/features/reports/reportExport.ts'
 import { changeText, niceMax, parseReport, reportRange, reportYears, signedCents } from '../../src/features/reports/reportMath.ts'
 
@@ -15,6 +15,14 @@ test('jadwal 6 bulan kalender: akhir bulan dan kabisat sama dengan server', () =
   assert.equal(addMonths('2027-08-31', 6), '2028-02-29')
   assert.equal(addMonths('2026-12-31', 6), '2027-06-30')
   assert.equal(addDays('2026-12-31', 1), '2027-01-01')
+})
+
+test('durasi sejak servis terakhir dan ke jatuh tempo', () => {
+  const today = '2026-12-30'
+  assert.deepEqual(['2026-12-30', '2026-12-28', '2026-11-30', '2026-05-30', '2025-12-30', '2025-10-30', '2022-12-30'].map((date) => sinceText(date, today)),
+    ['hari ini', '2 hari lalu', '1 bulan lalu', '7 bulan lalu', '1 tahun lalu', '1 tahun 2 bulan lalu', '4 tahun lalu'])
+  assert.deepEqual(['2026-12-30', '2026-12-31', '2027-06-28', '2026-11-20', '2026-12-10', '2030-12-28'].map((date) => dueText(date, today)),
+    ['hari ini', '1 hari lagi', '6 bulan lagi', 'lewat 1 bulan', 'lewat 20 hari', '4 tahun lagi'])
 })
 
 test('pesan WhatsApp menyebut kendaraan dan tanggal, tautan hanya untuk nomor valid', () => {

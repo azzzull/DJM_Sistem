@@ -43,7 +43,7 @@
   - Cetak dokumen mendukung printer A4 dan struk/dot matrix. Satu lembar hitam-putih mengikuti lebar kertas printer; rangkap 3 dihasilkan kertas karbon atau jumlah salinan di printer.
   - Pindah tangan (migration 080, diterapkan) memakai usulan rencana: Owner dan Admin boleh, wajib mencocokkan identitas dan mengisi alasan, ditolak selama ada PKB atau titipan aktif, dan nomor rangka kosong boleh dengan peringatan. Riwayat servis menyembunyikan nama, telepon, dan biaya pemilik lama. Aturan Admin boleh memindahkan tanpa ACC Owner disampaikan ke pengguna sebelum rilis, dan pengguna menyetujui rilisnya.
   - Kendaraan menginap (migration 081, diterapkan): pengguna menyetujui satu jam tutup untuk setiap hari, awal 17.00 dan dapat diubah Owner. Mobil yang selesai tetapi belum diambil ikut tampil sebagai Siap diambil.
-  - Pengingat servis (kandidat migration 082) memakai jarak dari `plans/REVISI-DJM.md`: oli, tune up, dan rem 6 bulan; power steering 2 tahun; timing belt 4 tahun. Pesan WhatsApp tetap manual.
+  - Pengingat servis (migration 082) memakai jarak dari `plans/REVISI-DJM.md`: oli, tune up, dan rem 6 bulan; power steering 2 tahun; timing belt 4 tahun. Pesan WhatsApp tetap manual.
   - Pertanyaan lain di rencana memakai usulan yang tertulis di sana.
 
 Jika perlu menambah requirement, tulis keputusan baru di sini/ADR dengan sumber persetujuan, tanpa mengedit PRD v0.3.
