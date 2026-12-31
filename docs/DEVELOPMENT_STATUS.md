@@ -4,7 +4,7 @@
 
 ## Revisi hasil demo · Tampilan halaman PKB dan tombol sesuai alur · 30 Desember 2026
 
-**Status: di branch, belum dirilis.** Tanpa migration dan tanpa perubahan RPC, alur, atau isian formulir. Uji lokal: 64 unit, Playwright lengkap 234 lulus dan 1 dilewati. Printer asli belum dicoba.
+**Status: aktif di produksi sejak 31 Desember 2026 14.06 WIB.** [PR 31](https://github.com/azzzull/DJM_Sistem/pull/31), Worker `d17d42de-9f1a-4fea-bbf5-04ac6248be7b`; CI `sql` dan `web` lulus. Tanpa migration dan tanpa perubahan RPC, alur, atau isian formulir. Uji lokal: 64 unit, Playwright lengkap 234 lulus dan 1 dilewati. Printer asli belum dicoba.
 
 - Kepala halaman menampilkan plat, mobil, pelanggan, dan nomor PKB. Tahap ditulis "Tahap 3 dari 6: Penawaran" dengan bar enam ruas.
 - Satu kotak Langkah Berikutnya berisi satu tindakan utama. Urutannya: catat pengecekan, buat penawaran, ajukan ke Owner, tunggu atau setujui ACC, catat jawaban pelanggan, kerjakan, tagihan.
