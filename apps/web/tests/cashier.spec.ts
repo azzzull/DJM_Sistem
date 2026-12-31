@@ -83,13 +83,14 @@ test('Invoice borongan menulis nama jasa tanpa harga dan satu total jasa', async
   }
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
   await expect(sheet).toHaveCount(0)
-  if (process.env.DJM_PDF_DIR) for (const [name, width, height] of [['struk', '80mm', '260mm'], ['dotmatrix', '241mm', '140mm'], ['a4', '210mm', '297mm']] as const) {
+  for (const [name, width, height] of [['struk', '80mm', '260mm'], ['dotmatrix', '241mm', '140mm'], ['a4', '210mm', '297mm']] as const) {
     // page.pdf memicu afterprint, jadi lembar dibuka lagi untuk setiap ukuran kertas.
     await page.emulateMedia({ media: 'screen' })
     await page.getByRole('button', { name: 'Cetak Invoice' }).click()
     await expect(sheet).toHaveCount(1)
     await page.emulateMedia({ media: null })
-    await page.pdf({ path: `${process.env.DJM_PDF_DIR}/cetak-${name}.pdf`, width, height, margin: { top: '5mm', bottom: '5mm', left: '5mm', right: '5mm' } })
+    const pdf = await page.pdf({ path: process.env.DJM_PDF_DIR && `${process.env.DJM_PDF_DIR}/cetak-${name}.pdf`, width, height, margin: { top: '5mm', bottom: '5mm', left: '5mm', right: '5mm' } })
+    expect(pdf.toString('latin1').match(/\/Type \/Page\b/g), `lembar ${name}`).toHaveLength(1)
   }
 })
 

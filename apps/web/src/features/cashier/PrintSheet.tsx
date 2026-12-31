@@ -26,8 +26,10 @@ export function PrintSheet({ doc, head }: { doc: CashierDocument; head: Letterhe
       {doc.payments.map(([label, value], index) => row(label, formatRupiahCents(value), `bayar-${index}`))}
     </section>
     <p>Terbilang: {terbilang(doc.grand)}</p>
-    {doc.payTo && head.paymentInfo && <p className="print-lines">Pembayaran transfer ke:{'\n'}{head.paymentInfo}</p>}
-    <p>{doc.note}</p>
+    <div className="print-notes">
+      {doc.payTo && head.paymentInfo && <p className="print-lines">Pembayaran transfer ke:{'\n'}{head.paymentInfo}</p>}
+      <p>{doc.note}</p>
+    </div>
     <footer>{doc.signatures.map((label) => <p key={label}>{label}</p>)}</footer>
   </article>
 }

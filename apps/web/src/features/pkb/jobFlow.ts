@@ -25,7 +25,7 @@ export const stageLabels: Record<JobStage, string> = {
 }
 export const stageTones: Record<JobStage, 'neutral' | 'red' | 'green' | 'amber' | 'blue'> = {
   needs_quote: 'amber', awaiting_customer: 'amber', rejected: 'red', needs_mechanic: 'amber',
-  ready: 'blue', in_progress: 'blue', completed: 'green',
+  ready: 'amber', in_progress: 'blue', completed: 'green',
 }
 export const stageHints: Record<JobStage, string> = {
   needs_quote: 'Belum ada penawaran untuk pekerjaan ini.',
@@ -77,6 +77,21 @@ export function jobStep(stage: JobStage, flags: { canWrite: boolean; canQuote: b
     case 'in_progress': return flags.canWrite ? 'complete' : null
     case 'completed': return null
   }
+}
+
+export type ReviewGate = 'submit' | 'wait' | 'decide' | 'returned'
+/**
+ * Yang harus beres di sisi Owner sebelum jawaban pelanggan boleh dicatat; null berarti boleh dicatat.
+ * `can_decide` pada Admin berarti Owner menyalakan mode tanpa ACC, jadi penawaran tidak perlu diajukan.
+ */
+export function reviewGate(review: { required: boolean; can_decide: boolean; unsubmitted: readonly unknown[]
+  reviews: readonly { status: 'pending' | 'approved' | 'returned' }[] } | null): ReviewGate | null {
+  if (!review) return null
+  const latest = review.reviews[0]?.status
+  if ((review.required || !review.can_decide) && review.unsubmitted.length > 0) return 'submit'
+  if (latest === 'pending') return review.can_decide ? 'decide' : 'wait'
+  if (review.unsubmitted.length === 0 && latest === 'returned') return 'returned'
+  return review.required && latest !== 'approved' ? 'wait' : null
 }
 
 /**

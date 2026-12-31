@@ -36,7 +36,7 @@ export function BillPaper({ pkb, lines, totals, title, draft, laborFlat = false 
   const { labor, others, cut, net } = flatBill({ lines: [...lines], labor_flat: laborFlat })
   return <article className="qb-quote-paper qs-paper" aria-label={title}>
     <header>
-      <div><strong>Diant Jaya Motor</strong><p className="field-hint">PKB {pkb.number} · {title}</p></div>
+      <div><strong>Diant Jaya Motor</strong><p className="field-hint">{pkb.number} · {title}</p></div>
       <div className="text-end text-sm">{[pkb.plate, pkb.vehicle].filter(Boolean).join(' · ')}</div>
     </header>
     <ul className="qs-lines" aria-label="Item tagihan">
@@ -116,9 +116,11 @@ function BillActions({ pkbId }: { pkbId: string }) {
   </div>
 }
 
+export type BillState = { status: FinalBill['status'] | 'none'; ready: boolean; canDecide: boolean }
+
 /** Tagihan aktual (048): item disetujui × pemakaian nyata, diajukan ke Owner setelah semua pekerjaan selesai. */
-export function FinalBillSection({ pkb, flow, revision, onLocked }: {
-  pkb: PkbDetail; flow: EstimationFlow; revision: number; onLocked: (locked: boolean) => void
+export function FinalBillSection({ pkb, flow, revision, onBill }: {
+  pkb: PkbDetail; flow: EstimationFlow; revision: number; onBill: (bill: BillState) => void
 }) {
   const [localRevision, setLocalRevision] = useState(0)
   const reader = useCallback((signal: AbortSignal) => flow.api!.loadFinalBill(pkb.id, signal), [flow.api, pkb.id])
@@ -126,8 +128,10 @@ export function FinalBillSection({ pkb, flow, revision, onLocked }: {
   const [error, setError] = useState('')
   const [key, setKey] = useState(() => crypto.randomUUID())
   const command = useCommand()
-  const approved = result.status === 'ready' ? result.data.bills[0]?.status === 'approved' : null
-  useEffect(() => { if (approved !== null) onLocked(approved) }, [approved, onLocked])
+  const loaded = result.status === 'ready' ? result.data : null
+  useEffect(() => {
+    if (loaded) onBill({ status: loaded.bills[0]?.status ?? 'none', ready: loaded.ready, canDecide: loaded.can_decide })
+  }, [loaded, onBill])
   if (result.status === 'error') return <ErrorState title="Tagihan aktual gagal dimuat" description={result.description} onRetry={retry} />
   if (result.status !== 'ready') return <LoadingState label="Memuat tagihan aktual…" />
   const data: FinalBillContext = result.data

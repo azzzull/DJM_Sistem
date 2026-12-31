@@ -337,7 +337,7 @@ test('Satu pekerjaan selesai dan satu ditolak: tagihan aktual tetap terbuka', as
     bill: () => ({ pkb_id: pkbId, can_decide: true, ready: true, open_jobs: 0, preview, bills: [] }) })) })
   await login(page, accounts.owner, `/servis/${pkbId}`)
   await expect(page.getByRole('heading', { name: 'Tagihan Aktual' })).toBeVisible()
-  await expect(page.getByText('Semua pekerjaan yang disetujui sudah selesai.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Langkah Berikutnya' })).toContainText('Buat tagihan')
   await page.getByRole('region', { name: 'Langkah Berikutnya' }).getByText('Lainnya', { exact: true }).click()
   await expect(page.getByRole('button', { name: 'Revisi Penawaran PKB' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Batalkan PKB' })).toHaveCount(0)
@@ -357,7 +357,7 @@ test('PDF penawaran hanya tersedia setelah ACC Owner', async ({ page, context })
   const file = await download
   if (process.env.DJM_PDF_DIR) await file.saveAs(process.env.DJM_PDF_DIR + '/penawaran.pdf')
   // Keputusan pelanggan menampilkan total setelah diskon, sama dengan ACC Owner.
-  await page.getByRole('button', { name: 'Pelanggan Menyetujui Penawaran' }).click()
+  await page.getByRole('button', { name: 'Catat Keputusan' }).click()
   await expect(page.getByRole('dialog', { name: 'Catat Keputusan Pelanggan' })).toContainText('Total disetujui Rp. 171.000')
 })
 

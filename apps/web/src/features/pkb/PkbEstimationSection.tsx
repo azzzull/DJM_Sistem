@@ -10,6 +10,7 @@ import type { StockSelection } from './PkbEstimationForms'
 import { approvalChannels, priceSourceLabels, usePkbEstimation } from './pkbEstimationApi'
 import type { EstimateJob, NonStockAction, NonStockItem, Quote, QuotedLine } from './pkbEstimationApi'
 import type { PkbDetail } from './pkbApi'
+import { reviewGate } from './jobFlow'
 import { useRead } from './useRead'
 
 type NonStockSelection = { action: 'non-stock'; job: EstimateJob; operation: NonStockAction; item?: NonStockItem }
@@ -53,8 +54,10 @@ export function usePkbEstimationFlow(pkb: PkbDetail, revision: number, onSaved: 
   const { result: deferredResult, retry: retryDeferred } = useRead(api && vehicleId ? deferredReader : null, 0, revision)
   const deferred = deferredResult.status === 'ready' ? deferredResult.data : []
   // Keputusan pelanggan baru boleh dicatat setelah Owner menyetujui (bila ACC Owner aktif dan diwajibkan).
-  const awaitingOwner = Boolean(review?.required) && (review!.unsubmitted.length > 0 || review!.reviews[0]?.status !== 'approved')
-  return { api, refresh: onSaved, awaitingOwner, owner, result, retry, context, review, reviewResult, retryReview, selected, notice, open, close, saved,
+  // Selama status ACC masih dimuat, pencatatan keputusan ditahan supaya tombolnya tidak sempat muncul salah.
+  const gate = reviewGate(review)
+  const awaitingOwner = reviewResult.status === 'loading' || gate !== null
+  return { api, refresh: onSaved, gate, awaitingOwner, owner, result, retry, context, review, reviewResult, retryReview, selected, notice, open, close, saved,
     deferred, deferredResult, retryDeferred }
 }
 export type EstimationFlow = ReturnType<typeof usePkbEstimationFlow>
