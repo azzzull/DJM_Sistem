@@ -104,8 +104,10 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
   expect(saves).toHaveLength(0)
   const second = form.getByRole('group', { name: /Rekomendasi 2/ })
   // Jasa di luar Master diketik di sini dan langsung terpilih.
-  await second.getByRole('button', { name: 'Ketik jasa manual 2' }).click()
-  await second.getByLabel('Nama jasa').fill('Perbaikan mesin')
+  await second.getByRole('button', { name: 'Jenis pekerjaan' }).click()
+  await second.getByRole('combobox', { name: 'Cari jenis pekerjaan 2' }).fill('Perbaikan mesin')
+  await second.getByRole('option', { name: '+ Tambah “Perbaikan mesin”' }).click()
+  await expect(second.getByLabel('Nama jasa')).toHaveValue('Perbaikan mesin')
   await second.getByLabel('Harga jasa').fill('500000')
   await second.getByRole('button', { name: 'Simpan Jasa' }).click()
   await expect(second.getByRole('button', { name: 'Jenis pekerjaan' })).toContainText('Perbaikan mesin')

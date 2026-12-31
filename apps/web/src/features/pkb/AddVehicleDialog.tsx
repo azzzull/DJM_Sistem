@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { DialogShell } from "../../shared/ui/DialogShell";
 import { EmptyState, ErrorState, LoadingState } from "../../shared/ui/feedback";
 import {
@@ -15,7 +15,7 @@ import { CustomerPicker } from "./pickers";
 import type { Brand, Customer } from "./selection";
 import { useRead } from "./useRead";
 import { useCommand } from "./useCommand";
-import { VehicleCandidates } from "./VehicleCandidates";
+import { matchLabels, VehicleCandidates, vehicleSummary } from "./VehicleCandidates";
 import {
     candidatesAreClear,
     emptyVehicleDraft,
@@ -93,6 +93,23 @@ export function VehicleForm({
         ...draft, plate: withoutPlate ? "" : draft.plate, configurationId: configuration?.id ?? null,
     };
     const validation = validateVehicleDraft(registrationDraft, catalog);
+    const { plate, chassis, engine } = validation.identity;
+    const findCandidates = api.findVehicleCandidates;
+    const identityReady =
+        Boolean(plate || chassis || engine) &&
+        !identityFields.some((field) => validation.errors[field]);
+    const lookup = useCallback(
+        (signal: AbortSignal) =>
+            findCandidates!(customerId!, { plate, chassis, engine }, signal),
+        [findCandidates, customerId, plate, chassis, engine],
+    );
+    // Hanya pemberitahuan awal; kegagalannya diabaikan karena Simpan selalu memeriksa ulang.
+    const early = useRead(
+        findCandidates && customerId && identityReady ? lookup : null,
+        600,
+    ).result;
+    const earlyMatch =
+        early.status === "ready" && early.data.items.length ? early.data : null;
     const needsConfirmation = Boolean(
         validation.identity.chassis || validation.identity.engine,
     );
@@ -518,6 +535,31 @@ export function VehicleForm({
                                     nomor mesin.
                                 </p>
                             </fieldset>
+                            <div role="status" className="min-w-0">
+                                {earlyMatch && (
+                                    <div className="grid min-w-0 justify-items-start gap-2 rounded-lg border border-action p-3 wrap-anywhere">
+                                        <strong>Kendaraan sudah tercatat</strong>
+                                        {earlyMatch.items.slice(0, 3).map((item) => (
+                                            <p key={item.vehicleId}>
+                                                {vehicleSummary(item)} ·{" "}
+                                                {item.matchedBy
+                                                    .map((field) => matchLabels[field])
+                                                    .join(", ")}{" "}
+                                                sama
+                                                {item.ownership === "other_customer" &&
+                                                    " · Milik pelanggan lain"}
+                                            </p>
+                                        ))}
+                                        <Button
+                                            variant="light"
+                                            disabled={command.pending || catalogPending}
+                                            onClick={() => setCandidatePage(earlyMatch)}
+                                        >
+                                            Lihat Riwayat &amp; Kepemilikan
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
                             <div className="grid min-w-0 gap-3">
                                 {needsConfirmation && (
                                     <label className="flex min-h-11 items-start gap-2">

@@ -67,7 +67,7 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
   const catalog = useRead(readCatalog)
   const catalogData = catalog.result.status === 'ready' ? catalog.result.data : null
   const [manualServices, setManualServices] = useState<ServiceSummary[]>([])
-  const [manualFor, setManualFor] = useState<string | null>(null)
+  const [manualFor, setManualFor] = useState<{ key: string; name: string } | null>(null)
   const activeServices = catalogData ? [...catalogData[0].filter(({ active }) => active),
     ...catalogData[2].filter(({ id: old }) => !manualServices.some(({ id: next }) => next === old)), ...manualServices] : []
   const activeParts = catalogData?.[1].filter(({ master_status: status }) => status === 'active') ?? []
@@ -210,15 +210,16 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
                     searchLabel={`Cari jenis pekerjaan ${index + 1}`} emptyLabel="Jenis pekerjaan tidak ditemukan di Master Jasa."
                     options={activeServices.map((item) => ({ id: item.id, label: item.name,
                       search: [item.name, item.code, item.category] }))}
+                    onCreate={(name) => setManualFor({ key: group.key, name: name.slice(0, 120) })}
                     onChange={(serviceId) => patch(group.key, { serviceId })} />}
                 </FormField>
-                {manualFor === group.key ? <ManualServiceForm api={services} pkbId={pkbId} onClose={() => setManualFor(null)}
+                {manualFor?.key === group.key ? <ManualServiceForm key={manualFor.name} name={manualFor.name} api={services} pkbId={pkbId} onClose={() => setManualFor(null)}
                   onSaved={(saved) => {
                     setManualServices((current) => [...current.filter(({ id: old }) => old !== saved.id), saved])
                     patch(group.key, { serviceId: saved.id })
                     setManualFor(null)
                   }} /> : <Button variant="text" className="justify-self-start" aria-label={`Ketik jasa manual ${index + 1}`}
-                  onClick={() => setManualFor(group.key)}>Ketik Jasa Manual</Button>}
+                  onClick={() => setManualFor({ key: group.key, name: '' })}>Ketik Jasa Manual</Button>}
                 <FormField label={actual ? 'Deskripsi kerusakan' : 'Catatan permintaan'} required={actual}
                   hint={actual ? 'Jelaskan temuan mekanik, misalnya tie rod oblak dan bushing arm sobek.' : 'Opsional.'}>
                   {(props) => <textarea {...props} name="finding" className="field-control" rows={2} required={actual}

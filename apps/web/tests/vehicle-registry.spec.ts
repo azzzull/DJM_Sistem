@@ -315,7 +315,8 @@ test('PKB memakai request key yang sama saat retry dan memilih UUID setelah refr
 })
 
 test('hasil bermasalah gagal tertutup, konflik server mengunci simpan, dan UUID existing bisa dipilih', async ({ page, context }) => {
-  let checks = 0
+  // Ditentukan per tahap, bukan per panggilan, karena form juga memeriksa saat identitas diketik.
+  let phase = 1
   let writes = 0
   const foreign = { ...candidate, ownership: 'other_customer', is_active: false, engine_differs: true,
     matched_historical_engine: true, matched_by: ['engine'] }
@@ -330,13 +331,12 @@ test('hasil bermasalah gagal tertutup, konflik server mengunci simpan, dan UUID 
         } } }
       }
       expect(rpc).toBe('djm_find_vehicle_candidates')
-      checks += 1
-      if (checks === 1) return { status: 200, json: { ...clear, has_more: true } }
-      if (checks === 2) return { status: 200, json: {
+      if (phase === 1) return { status: 200, json: { ...clear, has_more: true } }
+      if (phase === 2) return { status: 200, json: {
         classification: 'multiple', total_matches: 21, has_more: true,
         items: Array.from({ length: 20 }, (_, index) => ({ ...foreign, vehicle_id: idAt(index + 3) })),
       } }
-      if (checks === 3) return { status: 200, json: clear }
+      if (phase === 3) return { status: 200, json: clear }
       return { status: 200, json: { classification: 'exact', total_matches: 1, has_more: false, items: [candidate] } }
     } })
   const dialog = await openPkb(page)
@@ -346,11 +346,13 @@ test('hasil bermasalah gagal tertutup, konflik server mengunci simpan, dan UUID 
   await save.click()
   await expect(dialog.getByRole('alert')).toContainText('Pemeriksaan kendaraan gagal')
   expect(writes).toBe(0)
+  phase = 2
   await save.click()
   await expect(dialog.getByText('Menampilkan 20 dari 21 kandidat.', { exact: false })).toBeVisible()
   await expect(save).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Kembali ke Form' }).click()
   await dialog.getByRole('textbox', { name: 'Plat Nomer' }).fill('B 1209 QA')
+  phase = 3
   await save.click()
   await expect(dialog.getByText('Identitas bertentangan')).toBeVisible()
   await expect(dialog.getByText('Kendaraan terdaftar dengan kepemilikan berbeda.')).toBeVisible()
@@ -359,6 +361,7 @@ test('hasil bermasalah gagal tertutup, konflik server mengunci simpan, dan UUID 
   await expect(save).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Kembali ke Form' }).click()
   await dialog.getByRole('textbox', { name: 'Plat Nomer' }).fill(row.plate)
+  phase = 4
   await save.click()
   await dialog.getByRole('button', { name: 'Gunakan kendaraan ini' }).click()
   await expect(page.getByRole('radio', { name: 'Hyundai Trajet · B 1200 QA' })).toBeChecked()
@@ -536,4 +539,58 @@ test('PKB: kendaraan milik pelanggan lain dipindahkan lalu langsung terpilih', a
   await dialog.getByRole('button', { name: 'Pindahkan Kendaraan' }).click()
   await expect(page.getByRole('radio', { name: 'Hyundai Trajet · B 1200 QA' })).toBeChecked()
   await expect(dialog).toHaveCount(0)
+})
+
+test('PKB: nomor rangka yang sudah tercatat langsung menampilkan riwayat dan opsi pindah tangan tanpa Simpan', async ({ page, context }, info) => {
+  let moved = false
+  const checked: unknown[] = []
+  await stubSupabase(context, { customer: customerResponse, catalog: () => ({ status: 200, json: catalog }),
+    vehicles: () => ({ status: 200, json: moved ? [row] : [] }),
+    vehicleRegistry(rpc, args) {
+      if (rpc === 'djm_get_vehicle_detail') return { status: 200, json: detail }
+      if (rpc === 'djm_find_vehicle_candidates') {
+        checked.push(args.p_chassis)
+        return { status: 200, json: args.p_chassis === 'QAVIN012' ? { classification: 'exact', total_matches: 1, has_more: false,
+          items: [{ ...candidate, ownership: 'other_customer' }] } : clear }
+      }
+      expect(rpc).toBe('djm_transfer_vehicle_ownership')
+      moved = true
+      return { status: 200, json: { vehicle_id: vehicleId, row_version: 2, is_active: true } }
+    } })
+  await context.route('**/rpc/djm_get_vehicle_service_record', (route) => route.fulfill({ json: { total: 1,
+    owners: [{ id: idAt(60), valid_from: '2026-06-01', valid_to: null }, { id: idAt(61), valid_from: '2026-01-02', valid_to: '2026-06-01' }],
+    visits: [{ id: idAt(72), number: 'PKB-2026-00010', status: 'completed', checked_in_at: '2026-03-01T03:00:00Z', odometer_km: 45200,
+      complaint: 'Rem bunyi', previous_owner: true, jobs: [{ id: idAt(73), description: 'Ganti kampas rem', done: true }], items: [] }] } }))
+  const dialog = await openPkb(page)
+  const chassis = dialog.getByRole('textbox', { name: 'Nomor rangka / VIN' })
+  await chassis.fill('QAVIN01')
+  await expect.poll(() => checked).toContain('QAVIN01')
+  await expect(dialog.getByText('Kendaraan sudah tercatat')).toHaveCount(0)
+  await chassis.fill('qavin012')
+  await expect(dialog.getByText('B 1200 QA · Hyundai Trajet · Nomor rangka sama · Milik pelanggan lain')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Lihat Riwayat & Kepemilikan' }).click()
+  const record = dialog.getByRole('region', { name: 'Riwayat kendaraan' })
+  await expect(record.getByText(/Pemilik sebelumnya · .*2026 – /)).toBeVisible()
+  await expect(record.getByText('Ganti kampas rem')).toBeVisible()
+  // Tautan ke PKB lama akan membuang isian yang belum disimpan.
+  await expect(record.getByRole('link')).toHaveCount(0)
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 })
+    await noOverflow(page)
+    expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+    if (width === 390) await page.screenshot({ path: info.outputPath('candidate-390.png') })
+  }
+  await dialog.getByRole('button', { name: 'Kembali ke Form' }).click()
+  await expect(chassis).toHaveValue('QAVIN012')
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
+    if (width === 390) await page.screenshot({ path: info.outputPath('notice-390.png') })
+  }
+  await dialog.getByRole('button', { name: 'Lihat Riwayat & Kepemilikan' }).click()
+  await dialog.getByRole('button', { name: 'Pindah Tangan' }).click()
+  await dialog.getByRole('textbox', { name: 'Alasan pindah tangan' }).fill('Dibeli dari pemilik lama')
+  await dialog.getByRole('checkbox', { name: /sudah saya cocokkan/ }).check()
+  await dialog.getByRole('button', { name: 'Pindahkan Kendaraan' }).click()
+  await expect(page.getByRole('radio', { name: 'Hyundai Trajet · B 1200 QA' })).toBeChecked()
 })

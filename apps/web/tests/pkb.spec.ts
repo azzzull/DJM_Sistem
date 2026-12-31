@@ -223,7 +223,7 @@ test('PKB, dialog, dan opsi panjang tidak overflow pada 320–1440 px', async ({
     const dialog = page.getByRole('dialog', { name: 'Tambah Kendaraan' })
     await dialog.getByRole('combobox', { name: 'Merek kendaraan' }).fill('Merek')
     const list = page.getByRole('listbox')
-    await expect(list.getByRole('option')).toBeVisible()
+    await expect(list.getByRole('option', { name: /^Merek W/ })).toBeVisible()
     for (const overlay of [dialog.locator('.dialog-panel'), list]) {
       const box = (await overlay.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(-1)
@@ -432,7 +432,7 @@ test('pelanggan dan kendaraan baru dipilih dari respons, katalog inline, serta d
   await page.goto('/tests/fixtures/pkb.html#contextual-fixture')
   await page.getByRole('combobox', { name: 'Cari pelanggan' }).fill(savedCustomer.name)
   await expect(page.getByText('Pelanggan tidak ditemukan')).toBeVisible()
-  await page.getByRole('button', { name: 'Tambah Pelanggan' }).click()
+  await page.getByRole('option', { name: `+ Tambah “${savedCustomer.name}” sebagai pelanggan baru` }).click()
   const customer = page.getByRole('dialog', { name: 'Tambah Pelanggan' })
   await expect(customer.getByRole('textbox', { name: 'Nama pelanggan' })).toHaveValue(savedCustomer.name)
   await customer.getByRole('textbox', { name: 'Nomor Telepon / WhatsApp' }).fill(savedCustomer.phone)
@@ -466,9 +466,7 @@ test('pelanggan dan kendaraan baru dipilih dari respons, katalog inline, serta d
   await expect(brand).toHaveValue('Merek Baru')
   const model = vehicle.getByRole('combobox', { name: 'Model kendaraan' })
   await model.fill('Model Baru')
-  await vehicle.getByRole('button', { name: '+ Tambah Model Baru', exact: true }).click()
-  await expect(vehicle.getByRole('textbox', { name: 'Nama model baru' })).toHaveValue('Model Baru')
-  await vehicle.getByRole('button', { name: 'Simpan', exact: true }).click()
+  await vehicle.getByRole('option', { name: '+ Tambah “Model Baru” ke database' }).click()
   await expect(model).toHaveValue('Model Baru')
   await expect(page.getByRole('dialog')).toHaveCount(1)
   await vehicle.getByRole('button', { name: 'Simpan kendaraan' }).click()

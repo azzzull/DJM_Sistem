@@ -2,6 +2,14 @@
 
 **Snapshot 20 Desember 2026.** Ledger produksi `ymxaebpmxtsecbdrsfrr` telah diverifikasi sampai Migration 044 dengan 41 versi.
 
+## Revisi hasil demo · Deteksi kendaraan bekas dan tambah data dari dropdown · 31 Desember 2026
+
+**Status: di branch, belum dirilis.** Tanpa migration dan tanpa RPC baru. Uji lokal: 64 unit dan Playwright (235 tes, 1 dilewati). Belum dicoba dengan data produksi.
+
+- Tambah Kendaraan memeriksa plat, nomor rangka, dan nomor mesin saat diketik, tanpa menunggu Simpan. Bila sama dengan kendaraan tercatat, muncul "Kendaraan sudah tercatat" dengan tombol ke riwayat dan kepemilikannya. Simpan tetap memeriksa ulang di server.
+- Kartu kendaraan yang ditemukan menampilkan periode kepemilikan dan riwayat servis, lalu Pindah Tangan ke pelanggan yang sedang dipilih. Nama, telepon, dan biaya pemilik lama tetap tidak ditampilkan (keputusan migration 080). Aturan pindah tangan tidak berubah.
+- Teks yang belum ada di database muncul sebagai pilihan "+ Tambah" di dropdown pelanggan, merek, model, dan jenis pekerjaan. Merek dan model langsung tersimpan; pelanggan membuka form berisi nama yang diketik; jasa meminta harga dan tetap menunggu keputusan Owner untuk masuk Master.
+
 ## Revisi hasil demo · Tampilan halaman PKB dan tombol sesuai alur · 30 Desember 2026
 
 **Status: di branch, belum dirilis.** Tanpa migration dan tanpa perubahan RPC, alur, atau isian formulir. Uji lokal: 64 unit, Playwright lengkap 234 lulus dan 1 dilewati. Printer asli belum dicoba.

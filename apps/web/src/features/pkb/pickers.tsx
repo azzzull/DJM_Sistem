@@ -9,6 +9,8 @@ import type { Customer, SearchCustomers, Vehicle } from './selection'
 import type { VehicleDetail } from '../vehicles/vehicleApi'
 import { RegisteredConfigurationSummary } from '../vehicle-catalog/RegisteredConfigurationField'
 
+const addCustomerId = 'add-customer'
+
 export function CustomerPicker({ searchCustomers, onChange, onAdd, input }: {
   searchCustomers?: SearchCustomers
   input: RefObject<HTMLInputElement | null>
@@ -31,6 +33,7 @@ export function CustomerPicker({ searchCustomers, onChange, onAdd, input }: {
     const identity = !phone || sharedContact ? `ID …${id.slice(-8)}` : ''
     return { id, label: [name, phone, identity].filter(Boolean).join(' · ') }
   })
+  if (onAdd && result.status === 'ready' && !items.some(({ name }) => name.toLocaleLowerCase('id-ID') === term.toLocaleLowerCase('id-ID'))) options.push({ id: addCustomerId, label: `+ Tambah “${term}” sebagai pelanggan baru` })
 
   return (
     <div className="grid min-w-0 gap-3">
@@ -41,6 +44,7 @@ export function CustomerPicker({ searchCustomers, onChange, onAdd, input }: {
           onQuery={(text) => setQuery(text.slice(0, 100))}
           options={options}
           onSelect={(id) => {
+            if (id === addCustomerId) return onAdd?.(term)
             const customer = items.find((item) => item.id === id)
             if (customer) onChange(customer)
           }} />}

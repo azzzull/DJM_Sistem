@@ -50,6 +50,7 @@ const vehicleColumns = { brand_id: null, model_id: null, year: null, configurati
 // Bacaan pendamping yang dipanggil hampir semua halaman. Spec yang tidak mengujinya menerima data kosong yang sah.
 const emptyReads: Record<string, (args: Record<string, unknown>) => object> = {
   djm_get_vehicle_service_record: () => ({ owners: [], total: 0, visits: [] }),
+  djm_find_vehicle_candidates: () => ({ classification: 'clear', items: [], total_matches: 0, has_more: false }),
   djm_list_sparepart_products: () => [], djm_list_universal_spareparts: () => [], djm_list_brand_wide_spareparts: () => [], djm_list_pkb_services: () => [], djm_list_inventory_spareparts: () => [],
   djm_list_vehicle_configurations: () => [], djm_list_recent_pkb: () => [], djm_list_service_job_states: () => [],
   djm_list_workshop_plans: () => [], djm_get_workshop_settings: () => ({ skip_owner_approval: false, closing_time: '17:00' }),
