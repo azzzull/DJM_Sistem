@@ -70,6 +70,6 @@ export function quoteSheet(pkb: PkbDetail, jobs: readonly EstimateJob[], reviews
   const subtotal = sum(lines) - laborCut
   const all = quoteDiscount(lines, reviews)
   const discount = { ...all, item: all.item - laborCut }
-  return { number: pkb.number, customer: pkb.customer, phone: pkb.customerPhone, odometerKm: pkb.odometerKm, plate: pkb.plate, vehicle: pkb.vehicle,
+  return { number: pkb.number, customer: pkb.customer, phone: pkb.customerPhone, odometerKm: pkb.odometerKm, complaint: pkb.complaint, plate: pkb.plate, vehicle: pkb.vehicle,
     sections, subtotal, discount, total: subtotal - discount.item - discount.order }
 }

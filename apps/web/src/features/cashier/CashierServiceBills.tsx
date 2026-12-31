@@ -11,7 +11,7 @@ import { RupiahInput } from '../../shared/ui/RupiahInput'
 import { SelectField } from '../../shared/ui/SelectField'
 import { centsValue } from '../pkb/discountMath'
 import { BillPaper, billTotals } from '../pkb/PkbFinalBill'
-import { pkbStatusLabels, pkbStatusTone } from '../pkb/pkbApi'
+import { pkbStatusLabels, pkbStatusTone, usePkbApi } from '../pkb/pkbApi'
 import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
 import { cashierError, cashierUnconfirmed, methodLabel, paymentMethods } from './cashierApi'
@@ -158,6 +158,7 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
   const [issueError, setIssueError] = useState('')
   const [issueKey] = useState(() => crypto.randomUUID())
   const issue = useCommand()
+  const orders = usePkbApi()
   const read = useCallback((signal: AbortSignal) => api.getPkb(id, signal), [api, id])
   const { result, retry } = useRead(read, 0, revision)
   const reload = () => setRevision((value) => value + 1)
@@ -185,8 +186,8 @@ export function ServiceBillDetail({ api, id, onBack }: { api: CashierApi; id: st
         <div><dt>Sisa</dt><dd>{balance === null ? 'Menunggu ACC tagihan' : formatRupiahCents(balance)}</dd></div>
       </dl>
       <div className="checkout-docs">
-        {invoiceReady && <PrintButton name="Invoice" build={() => invoiceDocument(pkb)} />}
-        {pkb.receipt && <PrintButton name="Kwitansi" build={() => receiptDocument(pkb)} />}
+        {invoiceReady && <PrintButton name="Invoice" build={async (signal) => invoiceDocument(pkb, (await orders!.detail(id, signal)).complaint)} />}
+        {pkb.receipt && <PrintButton name="Kwitansi" build={async (signal) => receiptDocument(pkb, (await orders!.detail(id, signal)).complaint)} />}
         <ButtonLink variant="ghost" to={`/servis/${pkb.pkb_id}`}>Buka PKB</ButtonLink>
       </div>
     </Card>

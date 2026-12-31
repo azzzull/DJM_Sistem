@@ -4,14 +4,16 @@
 
 ## Revisi hasil demo · Tampilan halaman PKB dan tombol sesuai alur · 30 Desember 2026
 
-**Status: di branch, belum dirilis.** Tanpa migration dan tanpa perubahan RPC, alur, atau isian formulir. Uji lokal: 63 unit, Playwright lengkap 233 lulus dan 1 dilewati; setelah perapian cetak, tes kasir dan PKB terkait diulang dan lulus.
+**Status: di branch, belum dirilis.** Tanpa migration dan tanpa perubahan RPC, alur, atau isian formulir. Uji lokal: 64 unit, Playwright lengkap 234 lulus dan 1 dilewati. Printer asli belum dicoba.
 
 - Kepala halaman menampilkan plat, mobil, pelanggan, dan nomor PKB. Tahap ditulis "Tahap 3 dari 6: Penawaran" dengan bar enam ruas.
 - Satu kotak Langkah Berikutnya berisi satu tindakan utama. Urutannya: catat pengecekan, buat penawaran, ajukan ke Owner, tunggu atau setujui ACC, catat jawaban pelanggan, kerjakan, tagihan.
 - "Catat Keputusan" muncul hanya setelah Owner menyetujui penawaran, atau saat "Selesaikan tagihan tanpa ACC Owner" menyala. Selama belum disetujui, Admin melihat "Ajukan ke Owner" atau "Tunggu ACC Owner". Penahanan ini juga berlaku saat `pkb_quote_review_settings.required` mati, tetapi dalam keadaan itu hanya di tampilan; server baru menolak bila `required` menyala.
 - Saat "Selesaikan tagihan tanpa ACC Owner" menyala, langkah ACC tidak ditampilkan. Pengajuan yang tadinya dipakai untuk memberi diskon sekarang bernama "Beri Diskon".
 - Tombol PDF, cetak, dan tambah berwarna netral di bawah isi. Informasi kendaraan masuk dilipat di ponsel dengan ringkasannya tetap terlihat.
-- Lembar cetak tetap memakai format lama dengan jasa dan sparepart terpisah; jarak garis dan baris lanjutan dirapikan, dan rekening berdampingan dengan catatan di kertas lebar. Contoh invoice dengan 3 baris muat satu lembar 241 × 140 mm.
+- "Cetak" untuk HVS A4 memakai desain berlogo yang sama dengan PDF. "Cetak Rangkap / Struk" mengikuti susunan kwitansi rangkap lama bengkel: uraian pekerjaan dan uraian biaya bersebelahan, lalu lampiran sparepart (nomor, nama, jumlah, harga satuan, total). Lampiran pindah ke lembar berikutnya bila tidak muat.
+- Bagian atas dokumen dua kolom: pelanggan, telepon, mobil, dan nomor polisi di kiri; nomor dokumen, tanggal, nomor PKB, dan kilometer di kanan; keluhan di bawahnya. Keluhan dibaca dari detail PKB. Alamat, nomor rangka, nomor mesin, dan nomor part belum dicetak.
+- Jasa dan sparepart terpisah di semua dokumen servis. Jasa bukan borongan dirinci dengan harga masing-masing; jasa borongan hanya nama jasa dan satu total.
 - Popup yang terbuka menutup sendiri saat tablet diputar.
 
 ## Revisi hasil demo · Respons "Setuju datang" dan tabel pengingat · 30 Desember 2026

@@ -107,12 +107,12 @@ function OwnerBillDecision({ flow, pkb, bill, onSaved }: { flow: EstimationFlow;
 }
 
 /** Tagihan sudah di-ACC: cetak invoice dan lanjut pelunasan di halaman Kasir. */
-function BillActions({ pkbId }: { pkbId: string }) {
+function BillActions({ pkb }: { pkb: PkbDetail }) {
   const cashier = useCashierApi()
   if (!cashier) return null
   return <div className="flex flex-wrap items-start gap-2">
-    <ButtonLink to={`/kasir?tab=servis&id=${pkbId}`}>Bayar / Pelunasan di Kasir</ButtonLink>
-    <PrintButton name="Invoice" build={async (signal) => invoiceDocument(await cashier.getPkb(pkbId, signal))} />
+    <ButtonLink to={`/kasir?tab=servis&id=${pkb.id}`}>Bayar / Pelunasan di Kasir</ButtonLink>
+    <PrintButton name="Invoice" build={async (signal) => invoiceDocument(await cashier.getPkb(pkb.id, signal), pkb.complaint)} />
   </div>
 }
 
@@ -169,7 +169,7 @@ export function FinalBillSection({ pkb, flow, revision, onBill }: {
     {latest?.status === 'approved' && <p className="field-hint">Disetujui {latest.decided_by ?? 'Owner'}
       {latest.decided_at ? ' · ' + formatWorkshopTimestamp(latest.decided_at) : ''}. Invoice {invoiceNumber(pkb.number, latest.version)} siap
       dikirim ke pelanggan.</p>}
-    {latest?.status === 'approved' && <BillActions pkbId={pkb.id} />}
+    {latest?.status === 'approved' && <BillActions pkb={pkb} />}
     {canSubmit && <div className="grid gap-2">
       <Button className="justify-self-start" disabled={command.pending} onClick={submit}>
         {command.pending ? 'Mengajukan…' : data.can_decide && !flow.owner ? 'Buat Tagihan' : latest ? `Ajukan Ulang ke Owner (v${latest.version + 1})` : 'Ajukan Tagihan ke Owner'}</Button>
