@@ -38,12 +38,16 @@ export function cashierPdf(doc: CashierDocument, { logo, contact, paymentInfo }:
 
   let y = 58
   pdf.setFontSize(9.5)
-  for (const [label, value] of doc.info) {
-    const text: string[] = pdf.splitTextToSize(': ' + latin(value), right - margin - 32)
-    pdf.setFont('helvetica', 'bold').text(label, margin, y)
-    pdf.setFont('helvetica', 'normal').text(text, margin + 32, y)
-    y += text.length * 4.6 + 0.6
+  const infoRow = (label: string, value: string, x: number, top: number, width: number) => {
+    const text: string[] = pdf.setFont('helvetica', 'normal').splitTextToSize(latin(value), width - 31)
+    pdf.text(':', x + 28, top).text(text, x + 31, top)
+    pdf.setFont('helvetica', 'bold').text(label, x, top)
+    return top + text.length * 4.6 + 0.6
   }
+  const half = (right - margin - 6) / 2
+  const column = (rows: [string, string][], x: number) => rows.reduce((top, [label, value]) => infoRow(label, value, x, top, half), y)
+  y = Math.max(column(doc.info.left, margin), column(doc.info.right, margin + half + 6))
+  if (doc.complaint) y = infoRow('Keluhan', doc.complaint, margin, y, right - margin)
   y += 3
   let group = ''
   const header = () => {
@@ -138,7 +142,6 @@ export function cashierPdf(doc: CashierDocument, { logo, contact, paymentInfo }:
   const note: string[] = pdf.splitTextToSize(latin(doc.note), right - margin)
   pdf.text(note, margin, y)
   y += note.length * 4.4 + 4
-  const half = (right - margin - 6) / 2
   pdf.setDrawColor('#453B3C').setLineWidth(0.22).setFontSize(9)
   doc.signatures.forEach((label, index) => {
     const x = margin + index * (half + 6)

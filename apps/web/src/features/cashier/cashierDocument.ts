@@ -14,9 +14,12 @@ export type CashierDocument = {
   title: string
   number: string
   fileName: string
-  info: [label: string, value: string][]
+  /** Kiri: pelanggan dan kendaraan. Kanan: nomor dan tanggal dokumen. */
+  info: { left: [label: string, value: string][]; right: [label: string, value: string][] }
+  /** Keluhan saat penerimaan; null pada nota penjualan. */
+  complaint: string | null
   /** `amount` null: jasa borongan, harganya hanya ada di total kelompok. `total` null: total kelompok tidak ditulis. */
-  groups: { title: string; lines: { label: string; detail: string; amount: bigint | null; discount: bigint }[]; total: bigint | null }[]
+  groups: { title: string; lines: { label: string; detail: string; /** Jumlah dan harga satuan untuk lampiran sparepart. */ unit?: [qty: string, price: string]; amount: bigint | null; discount: bigint }[]; total: bigint | null }[]
   totals: [label: string, value: bigint][]
   grand: bigint
   grandLabel: string
@@ -32,7 +35,9 @@ const safeName = (value: string) => value.replace(/[^a-z0-9_-]+/gi, '-')
 export { terbilang } from './terbilang'
 
 type DocumentLine = CashierDocument['groups'][number]['lines'][number]
-const priceDetail = (qty: string, unit: string, price: string) => `${quantityText(qty, unit)} × ${formatRupiahCents(toCents(price))}`
+const unitPrice = (qty: string, unit: string, price: string): [string, string] => [quantityText(qty, unit), formatRupiahCents(toCents(price))]
+const priceDetail = (qty: string, unit: string, price: string) => unitPrice(qty, unit, price).join(' × ')
+const complaintText = (value: string | undefined) => value?.replace(/\s+/g, ' ').trim() || 'Tidak ada keluhan tercatat'
 /** Jasa hampir selalu satu; jumlahnya hanya ditulis bila lebih. */
 const serviceDetail = (qty: string, unit: string, price: string) => Number(qty) === 1 ? '' : priceDetail(qty, unit, price)
 
@@ -44,7 +49,7 @@ function billParts(bill: FinalBill) {
   const isService = (line: FinalBill['lines'][number]) => line.kind === 'labor' || line.kind === 'external_service'
   const sum = (lines: FinalBill['lines']) => lines.reduce((total, line) => total + toCents(line.amount), 0n)
   const row = (line: FinalBill['lines'][number]): DocumentLine => ({ label: line.label,
-    detail: (isService(line) ? serviceDetail : priceDetail)(line.qty, line.unit ?? '', line.price),
+    detail: (isService(line) ? serviceDetail : priceDetail)(line.qty, line.unit ?? '', line.price), unit: unitPrice(line.qty, line.unit ?? '', line.price),
     amount: toCents(line.amount), discount: toCents(line.discount ?? line.suggested_discount) })
   const services = others.filter(isService)
   const parts = others.filter((line) => !isService(line))
@@ -58,9 +63,9 @@ function billParts(bill: FinalBill) {
   }
 }
 
-const customerRows = (customer: string, phone: string | null, vehicle: string | null, plate: string | null, odometerKm: number | null): [string, string][] => [
+const customerRows = (customer: string, phone: string | null, vehicle: string | null, plate: string | null): [string, string][] => [
   ['Pelanggan', customer || 'Belum tercatat'], ['Telepon', phone ?? 'Belum tercatat'],
-  ['Kendaraan', [vehicle, plate].filter(Boolean).join(', ') || 'Belum tercatat'], ['Kilometer', kilometerText(odometerKm)]]
+  ['Mobil', vehicle || 'Belum tercatat'], ['Nomor polisi', plate || 'Belum tercatat']]
 const paymentRows = (pkb: PkbCashier) => pkb.payments.map((payment): [string, bigint] => [
   `${payment.kind === 'refund' ? 'Pengembalian' : 'Pembayaran'} ${methodLabel(payment.method)} · ${formatWorkshopTimestamp(payment.received_at)}`,
   payment.kind === 'refund' ? -toCents(payment.amount) : toCents(payment.amount)])
@@ -68,7 +73,7 @@ const paymentRows = (pkb: PkbCashier) => pkb.payments.map((payment): [string, bi
 /** Nomor invoice mengikuti PKB dan versi tagihan aktual, mis. INV/PKB-2026-00012/1 (tidak memerlukan nomor baru di server). */
 export function invoiceNumber(orderNumber: string, version: number) { return `INV/${orderNumber}/${version}` }
 
-export function invoiceDocument(pkb: PkbCashier): CashierDocument {
+export function invoiceDocument(pkb: PkbCashier, complaint: string): CashierDocument {
   const bill = pkb.bill
   if (!bill || bill.status !== 'approved') throw new Error('Tagihan aktual belum disetujui Owner.')
   const number = invoiceNumber(pkb.order_number, bill.version)
@@ -78,10 +83,10 @@ export function invoiceDocument(pkb: PkbCashier): CashierDocument {
     title: 'INVOICE',
     number,
     fileName: `invoice-${safeName(pkb.order_number)}-${bill.version}.pdf`,
-    info: [
+    info: { left: customerRows(pkb.customer, pkb.customer_phone, pkb.vehicle, pkb.plate), right: [
       ['Nomor invoice', number], ['Tanggal', formatWorkshopTimestamp(bill.decided_at ?? bill.submitted_at)], ['Nomor PKB', pkb.order_number],
-      ...customerRows(pkb.customer, pkb.customer_phone, pkb.vehicle, pkb.plate, pkb.odometer_km),
-    ],
+      ['Kilometer', kilometerText(pkb.odometer_km)]] },
+    complaint: complaintText(complaint),
     ...billParts(bill),
     grand,
     grandLabel: 'TOTAL TAGIHAN',
@@ -93,17 +98,17 @@ export function invoiceDocument(pkb: PkbCashier): CashierDocument {
   }
 }
 
-export function receiptDocument(pkb: PkbCashier): CashierDocument {
+export function receiptDocument(pkb: PkbCashier, complaint: string): CashierDocument {
   const receipt = pkb.receipt
   if (!receipt) throw new Error('Kwitansi belum terbit.')
   return {
     title: 'KWITANSI SERVIS',
     number: receipt.number,
     fileName: `kwitansi-${safeName(receipt.number)}.pdf`,
-    info: [
+    info: { left: customerRows(pkb.customer, pkb.customer_phone, pkb.vehicle, pkb.plate), right: [
       ['Nomor kwitansi', receipt.number], ['Tanggal', formatWorkshopTimestamp(receipt.issued_at)], ['Nomor PKB', pkb.order_number],
-      ...customerRows(pkb.customer, pkb.customer_phone, pkb.vehicle, pkb.plate, pkb.odometer_km),
-    ],
+      ['Kilometer', kilometerText(pkb.odometer_km)]] },
+    complaint: complaintText(complaint),
     ...billParts(receipt.bill),
     grand: toCents(receipt.total),
     grandLabel: 'TOTAL DIBAYAR',
@@ -125,11 +130,10 @@ export function saleDocument(sale: CounterSale): CashierDocument {
     title: 'NOTA PENJUALAN',
     number: sale.sale_number,
     fileName: `nota-${safeName(sale.sale_number)}.pdf`,
-    info: [
-      ['Nomor nota', sale.sale_number], ['Tanggal', formatWorkshopTimestamp(sale.paid_at)],
-      ['Pembeli', sale.buyer_name ?? 'Umum'], ...(sale.buyer_phone ? [['Telepon', sale.buyer_phone] as [string, string]] : []),
-    ],
-    groups: [{ title: 'Sparepart', total: null, lines: sale.lines.map((line) => ({ label: line.label, detail: `${line.sku} · ${priceDetail(line.qty, line.unit, line.price)}`,
+    info: { left: [['Pembeli', sale.buyer_name ?? 'Umum'], ...(sale.buyer_phone ? [['Telepon', sale.buyer_phone] as [string, string]] : [])],
+      right: [['Nomor nota', sale.sale_number], ['Tanggal', formatWorkshopTimestamp(sale.paid_at)]] },
+    complaint: null,
+    groups: [{ title: 'Sparepart', total: null, lines: sale.lines.map((line) => ({ label: line.label, detail: `${line.sku} · ${priceDetail(line.qty, line.unit, line.price)}`, unit: unitPrice(line.qty, line.unit, line.price),
       amount: toCents(line.amount), discount: toCents(line.discount) })) }],
     totals: [['Subtotal', toCents(sale.subtotal)], ...(lineDiscount > 0n ? [['Diskon item', -lineDiscount] as [string, bigint]] : []),
       ...(orderDiscount > 0n ? [[`Diskon${percent}`, -orderDiscount] as [string, bigint]] : [])],
@@ -146,10 +150,11 @@ export function quoteDocument(sheet: QuoteSheet, at: Date): CashierDocument {
     title: 'PENAWARAN SERVIS',
     number: sheet.number,
     fileName: `penawaran-${safeName(sheet.number)}.pdf`,
-    info: [['Nomor PKB', sheet.number], ['Tanggal', formatWorkshopTimestamp(at.toISOString())],
-      ...customerRows(sheet.customer, sheet.phone, sheet.vehicle, sheet.plate, sheet.odometerKm)],
+    info: { left: customerRows(sheet.customer, sheet.phone, sheet.vehicle, sheet.plate),
+      right: [['Nomor PKB', sheet.number], ['Tanggal', formatWorkshopTimestamp(at.toISOString())], ['Kilometer', kilometerText(sheet.odometerKm)]] },
+    complaint: complaintText(sheet.complaint),
     groups: sheet.sections.map(({ title, lines, total }) => ({ title, total, lines: lines.map((line) => ({ label: line.label,
-      detail: line.priced ? (line.service ? serviceDetail : priceDetail)(line.qty, line.unit, line.price) : '',
+      detail: line.priced ? (line.service ? serviceDetail : priceDetail)(line.qty, line.unit, line.price) : '', unit: unitPrice(line.qty, line.unit, line.price),
       amount: line.priced ? line.amount : null, discount: 0n })) })),
     totals: sheet.subtotal === sheet.total ? [] : [['Subtotal', sheet.subtotal],
       ...(sheet.discount.item > 0n ? [['Diskon item', -sheet.discount.item] as [string, bigint]] : []),

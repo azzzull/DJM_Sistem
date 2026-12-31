@@ -131,7 +131,7 @@ test('Catat Pengecekan per rekomendasi: jenis pekerjaan Master Jasa, komponen ma
 
   const jobs = page.getByRole('list', { name: 'Daftar pekerjaan' })
   await expect(jobs.getByRole('listitem').filter({ hasText: 'Perbaikan kaki-kaki' }).first()).toContainText('Tie rod - 555 × 1 pcs')
-  await expect(jobs).toContainText('Bushing arm × 2 · di luar Master Sparepart')
+  await expect(jobs).toContainText('Bushing arm × 2 · belum di Master')
   await expect(jobs).toContainText('Packing head × 1')
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'PDF Hasil Pemeriksaan' }).click()

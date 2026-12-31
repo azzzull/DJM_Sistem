@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { hasUndecidedLine, jobStage, jobStep } from '../../src/features/pkb/jobFlow.ts'
+import { hasUndecidedLine, jobStage, jobStep, reviewGate } from '../../src/features/pkb/jobFlow.ts'
 import type { FlowEstimate, FlowJob } from '../../src/features/pkb/jobFlow.ts'
 
 const proposal: FlowJob = { status: 'planned', startBlock: 'approval_required', mechanicsReady: false }
@@ -75,4 +75,18 @@ test('pekerjaan yang ditolak tidak menahan pekerjaan lain sampai tagihan', async
   assert.equal(pkbPhase('approved', [{ status: 'planned', stage: 'ready' }, declined]), 'approved')
   assert.equal(pkbPhase('approved', [declined]), 'quote')
   assert.equal(hasOpenQuote([{ status: 'completed', stage: 'completed' }, declined]), false)
+})
+
+test('gerbang ACC: jawaban pelanggan dicatat hanya setelah Owner setuju atau mode tanpa ACC menyala', () => {
+  const gate = (required: boolean, can_decide: boolean, latest: 'pending' | 'approved' | 'returned' | null, unsubmitted = 0) =>
+    reviewGate({ required, can_decide, reviews: latest ? [{ status: latest }] : [], unsubmitted: Array(unsubmitted).fill('x') })
+  assert.equal(gate(false, false, null, 1), 'submit')
+  assert.equal(gate(true, true, 'approved', 1), 'submit')
+  assert.equal(gate(false, false, 'pending'), 'wait')
+  assert.equal(gate(false, true, 'pending'), 'decide')
+  assert.equal(gate(false, false, 'returned'), 'returned')
+  assert.equal(gate(true, false, null), 'wait')
+  assert.equal(gate(true, false, 'approved'), null)
+  assert.equal(gate(false, true, null, 1), null)
+  assert.equal(reviewGate(null), null)
 })

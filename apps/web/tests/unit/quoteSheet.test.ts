@@ -76,3 +76,11 @@ test('borongan: nama jasa tanpa harga, satu harga keseluruhan jasa, total sama d
   assert.deepEqual([flat.labor.length, flat.others.length, flat.cut, flat.net], [1, 1, 10000000n, 20000000n])
   assert.deepEqual([flatBill({ lines, labor_flat: false }).cut, flatBill({ lines, labor_flat: false }).labor.length], [0n, 0])
 })
+
+test('jasa bukan borongan: setiap jasa ditulis dengan harganya sendiri', () => {
+  const labor = (label: string, amount: string) => ({ ...line(label, '1.000', amount, amount), kind: 'labor' })
+  const sheet = quoteSheet({ number: 'PKB-5', customer: 'Budi', plate: 'B 1 A', vehicle: 'Kia' } as never,
+    [job('Servis', 'sent', [labor('Jasa oli', '70000.00') as never, labor('Jasa rem', '50000.00') as never])] as never, [])
+  assert.deepEqual(sheet.sections.map(({ title, lines, total }) => [title, lines.map(({ priced, amount }) => [priced, amount]), total]),
+    [['Jasa', [[true, 7000000n], [true, 5000000n]], 12000000n]])
+})

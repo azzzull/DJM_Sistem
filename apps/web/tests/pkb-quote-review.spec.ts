@@ -35,8 +35,8 @@ const withDecision = (outcome: 'approved' | 'rejected') => ({ ...quote, lines: [
 test('Setelah ACC Owner: CTA pelanggan menyetujui penawaran', async ({ page, context }) => {
   await stubSupabase(context, { pkb: pkbMock({ role: 'admin', quotes: [quote], review: { reviews: [approvedReview], unsubmitted: [] } }) })
   await login(page, accounts.admin, `/servis/${pkbId}`)
-  await expect(page.getByRole('list', { name: 'Status penawaran' }).getByRole('listitem').nth(2)).toHaveAttribute('aria-current', 'step')
-  await page.getByRole('button', { name: 'Pelanggan Menyetujui Penawaran' }).click()
+  await expect(page.getByText('Siap dikirim ke pelanggan')).toBeVisible()
+  await page.getByRole('button', { name: 'Catat Keputusan' }).click()
   const popup = page.getByRole('dialog', { name: 'Catat Keputusan Pelanggan' })
   await expect(popup).toContainText('Semua disetujui: pekerjaan langsung dapat dikerjakan.')
   await popup.getByRole('button', { name: 'Tolak Semua' }).click()
@@ -47,8 +47,8 @@ test('Ada item ditolak: Revisi Penawaran v2 lalu kembali ke Owner', async ({ pag
   await stubSupabase(context, { pkb: pkbMock({ role: 'admin', quotes: [withDecision('rejected')], review: { reviews: [approvedReview], unsubmitted: [] } }) })
   await login(page, accounts.admin, `/servis/${pkbId}`)
   await expect(page.getByText('Semua item ditolak').first()).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Revisi Penawaran (v2)' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Pelanggan Menyetujui Penawaran' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Revisi Penawaran', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Catat Keputusan' })).toHaveCount(0)
 })
 
 test('Semua disetujui: tahap selesai', async ({ page, context }) => {
@@ -79,11 +79,11 @@ for (const role of ['admin', 'owner'] as const) {
     })
     await login(page, accounts[role], `/servis/${pkbId}`)
     await expect(page.getByRole('list', { name: 'Tahap PKB' }).getByRole('listitem').nth(2)).toHaveAttribute('aria-current', 'step')
-    const status = page.getByRole('list', { name: 'Status penawaran' })
-    await expect(status.getByRole('listitem').nth(1)).toHaveAttribute('aria-current', 'step')
+    await expect(page.getByRole('region', { name: 'Langkah Berikutnya' })).toContainText(role === 'owner' ? 'Setujui penawaran' : 'Tunggu ACC Owner')
+    await expect(page.getByRole('list', { name: 'Daftar pekerjaan' })).toContainText('Belum di-ACC Owner')
     await expect(page.getByRole('article', { name: 'Lembar penawaran' })).toContainText('Rp. 100.000')
     await expect(page.getByText(role === 'owner' ? 'Perlu persetujuan Anda' : 'Menunggu ACC Owner').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Pelanggan Menyetujui Penawaran' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Catat Keputusan' })).toHaveCount(0)
     if (role === 'admin') {
       await expect(page.getByRole('region', { name: 'Persetujuan Owner' })).toHaveCount(0)
       return
@@ -110,6 +110,38 @@ test('Penawaran yang masih menunggu tetap tampil walau ada ACC yang lebih baru; 
   await expect(box.getByRole('alert')).toHaveText('Isi penawaran berubah sejak Anda membukanya. Muat ulang halaman, lalu periksa lagi sebelum menyetujui.')
 })
 
+// Setelan wajib-ACC di server mati, tetapi mode tanpa ACC juga mati: Admin tetap harus lewat Owner dulu.
+test('Penawaran belum diajukan: tombol utama Ajukan ke Owner, bukan Catat Keputusan; tanpa ACC langsung ke pelanggan', async ({ page, context }) => {
+  let skip = false
+  let submitted = false
+  const submits: unknown[] = []
+  const base = pkbMock({ role: 'admin', quotes: [quote], review: {} })
+  await stubSupabase(context, { pkb: (rpc, args) => {
+    if (rpc === 'djm_get_pkb_quote_review') return ok({ pkb_id: pkbId, required: false, can_decide: skip, auto_submit: true,
+      reviews: submitted ? [review] : [], unsubmitted: submitted ? [] : [quote.id] })
+    if (rpc === 'djm_submit_pkb_quote_review') { submitted = true; submits.push(args.p_estimate_ids); return ok({ id: review.id }) }
+    return base(rpc, args)
+  } })
+  await login(page, accounts.admin, `/servis/${pkbId}`)
+  const next = page.getByRole('region', { name: 'Langkah Berikutnya' })
+  await expect(next).toContainText('Ajukan penawaran ke Owner')
+  await expect(page.getByRole('button', { name: 'Catat Keputusan' })).toHaveCount(0)
+  await next.getByRole('button', { name: 'Ajukan ke Owner' }).click()
+  await expect(next).toContainText('Tunggu ACC Owner')
+  expect(submits).toEqual([[quote.id]])
+  await expect(page.getByRole('button', { name: /Catat Keputusan|Ajukan ke Owner/ })).toHaveCount(0)
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `overflow ${width}px`).toBe(0)
+  }
+  skip = true
+  submitted = false
+  await page.reload()
+  await expect(next.getByRole('button', { name: 'Catat Keputusan' })).toBeVisible()
+  await expect(page.getByText(/ACC Owner|diajukan ke Owner/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Beri Diskon' })).toBeVisible()
+})
+
 const mainHeadings = (page: import('@playwright/test').Page) =>
   page.locator('.pkb-main > .pkb-phase-section').locator('h2').allInnerTexts()
 
@@ -131,7 +163,7 @@ test('Tahap Pengerjaan: progres maju walau status server Pengecekan dan sparepar
   } })
   await login(page, accounts.admin, `/servis/${pkbId}`)
   await expect(page.getByRole('list', { name: 'Tahap PKB' }).getByRole('listitem').nth(4)).toHaveAttribute('aria-current', 'step')
-  await expect(page.getByText('Tahap Pengerjaan')).toBeVisible()
+  await expect(page.getByText('Tahap 5 dari 6: Dikerjakan')).toBeVisible()
   expect((await mainHeadings(page))[0]).toBe('Pengerjaan')
   await expect(page.getByRole('button', { name: 'Tambah Pekerjaan / Sparepart' })).toBeVisible()
   await expect(page.getByText('Penawaran Disetujui')).toBeVisible()

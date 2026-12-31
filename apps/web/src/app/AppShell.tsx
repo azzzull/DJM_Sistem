@@ -167,11 +167,10 @@ function ShellDialogs({ role, staffName, active, anchor, dismiss }: {
   role: Role
   staffName: string
   active: 'notifications' | 'account'
-  anchor: HTMLElement | null
+  anchor: HTMLElement
   dismiss: () => void
 }) {
   const { signOut } = useAuth()
-  if (!anchor) return null
   return active === 'notifications' ? (
     <AnchoredPopover anchor={anchor} label="Notifikasi" onDismiss={dismiss}>
       <NotificationsPanel dismiss={dismiss} />
@@ -191,17 +190,17 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
   const { pathname } = useLocation()
   const desktop = useSyncExternalStore(subscribeDesktop, isDesktop)
   const staffName = useCurrentStaff()?.full_name || roleLabels[role]
-  const [overlay, setOverlay] = useState<{ path: string; type: 'notifications' | 'account'; anchor?: HTMLElement } | null>(null)
+  const [overlay, setOverlay] = useState<{ path: string; desktop: boolean; type: 'notifications' | 'account'; anchor: HTMLElement } | null>(null)
   // Klik tombol pemicu saat panel terbuka: popover sudah tertutup oleh klik-di-luar, jadi jangan dibuka lagi.
   const closedAt = useRef<{ anchor: HTMLElement; at: number } | null>(null)
   const open = (type: 'notifications' | 'account', anchor: HTMLElement) => {
     if (closedAt.current?.anchor === anchor && performance.now() - closedAt.current.at < 400) return
-    setOverlay({ path: pathname, type, anchor })
+    setOverlay({ path: pathname, desktop, type, anchor })
   }
   const notify = (anchor: HTMLElement) => open('notifications', anchor)
   const account = (anchor: HTMLElement) => open('account', anchor)
   const dismissOverlay = () => {
-    if (overlay?.anchor) closedAt.current = { anchor: overlay.anchor, at: performance.now() }
+    if (overlay) closedAt.current = { anchor: overlay.anchor, at: performance.now() }
     setOverlay(null)
   }
   const lastPath = useRef(pathname)
@@ -295,8 +294,9 @@ export function AppShell({ role, section, children }: NavProps & { children: Rea
         </main>
       </div>
       <BottomNav role={role} section={section} />
-      {overlay?.path === pathname && <ShellDialogs key={overlay.type} role={role} staffName={staffName}
-        active={overlay.type} anchor={overlay.anchor ?? null} dismiss={dismissOverlay} />}
+      {/* Ganti tata letak mengganti tombol pemicunya, jadi panel ikut ditutup. */}
+      {overlay?.path === pathname && overlay.desktop === desktop && <ShellDialogs key={overlay.type} role={role} staffName={staffName}
+        active={overlay.type} anchor={overlay.anchor} dismiss={dismissOverlay} />}
     </>
   )
 }

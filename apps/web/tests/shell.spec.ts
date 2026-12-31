@@ -173,6 +173,22 @@ test('Pengaturan dibuka dari menu akun di ponsel dan desktop', async ({ page }) 
   }
 })
 
+test('panel akun dan notifikasi menutup saat tablet diputar ke tata letak lain', async ({ page }) => {
+  await enterShell(page, 'owner')
+  for (const name of ['Akun', 'Notifikasi']) {
+    await page.setViewportSize({ width: 820, height: 1180 })
+    await page.getByRole('button', { name, exact: true }).click()
+    const panel = page.getByRole('dialog', { name })
+    await expect(panel).toBeVisible()
+    await page.setViewportSize({ width: 1180, height: 820 })
+    await expect(panel).toHaveCount(0)
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(panel).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+  }
+})
+
 test('dialog informatif memblokir scroll halaman, mendukung klik luar dan reduced motion', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 520 })
   await enterShell(page)

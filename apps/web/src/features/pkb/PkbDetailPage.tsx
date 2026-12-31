@@ -1,7 +1,8 @@
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { formatWorkshopTimestamp } from '../../shared/ui/dateTime'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
 import { DetailHeader } from '../../shared/ui/management'
+import { PageBackLink } from '../../shared/ui/PageBackLink'
 import { useMechanicManagement } from '../mechanics/mechanicApi'
 import { CustomerProfileCard } from './CustomerProfileCard'
 import { useCustomerApi } from './customerApi'
@@ -21,6 +22,7 @@ export default function PkbDetailPage({ id }: { id: string }) {
   const { result, retry } = useRead(api ? read : null)
   const pkb = result.status === 'ready' ? result.data : null
   const customerId = pkb?.customerId ?? null
+  useEffect(() => { if (pkb) document.title = `${pkb.plate ?? pkb.number} | Diant Jaya Motor` }, [pkb])
   const vehicleInfo = pkb && <dl className="management-details">
     <div><dt>Kendaraan</dt><dd>{[pkb.plate, pkb.vehicle].filter(Boolean).join(' · ') || '—'}</dd></div>
     <div><dt>Tanggal dan waktu masuk</dt><dd>{formatWorkshopTimestamp(pkb.checkedInAt)}</dd></div>
@@ -39,7 +41,14 @@ export default function PkbDetailPage({ id }: { id: string }) {
   </section>
 
   return <>
-    <DetailHeader title={pkb?.number ?? 'Detail PKB'} backTo="/servis" backLabel="Kembali ke Servis" />
+    {pkb ? <header className="page-heading pkb-heading">
+      <PageBackLink to="/servis" label="Kembali ke Servis" />
+      <h1>
+        {pkb.plate && <span className="pkb-plate">{pkb.plate}</span>}{' '}
+        <span className="pkb-heading-info"><span>{pkb.vehicle ?? 'Kendaraan belum tercatat'}</span>{' '}
+          <span className="subheading">{pkb.customer} · <span className="whitespace-nowrap">{pkb.number}</span></span></span>
+      </h1>
+    </header> : <DetailHeader title="Detail PKB" backTo="/servis" backLabel="Kembali ke Servis" />}
     {result.status === 'idle' && <EmptyState title="Layanan detail PKB belum tersedia" />}
     {result.status === 'loading' && <LoadingState label="Memuat PKB…" />}
     {result.status === 'error' && <ErrorState title="PKB gagal dimuat" description={result.description} onRetry={retry} />}

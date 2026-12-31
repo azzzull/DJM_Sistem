@@ -36,6 +36,10 @@ function pkbState(bill: object = approvedBill) {
   return { state, handler }
 }
 
+const complaintOrder = () => ({ status: 200, json: { id: pkbId, order_number: 'PKB-2026-00051', status: 'ready_for_pickup', checked_in_at: at, customer: 'Budi Kasir',
+  customer_id: id(7), plate: 'B 51 KSR', vehicle: 'Pabrikan Uji Model Uji', handover_requested: false, odometer_km: 45200, complaint: 'Rem bunyi\nsetir bergetar', note: null,
+  entrusted_items: [], created_by_name: 'Admin Uji' } })
+
 async function noOverflow(page: Page) {
   for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 })
@@ -43,12 +47,34 @@ async function noOverflow(page: Page) {
   }
 }
 
+test('Cetak HVS memakai desain berlogo dan jasa bukan borongan dirinci per harga', async ({ page, context }) => {
+  const line = approvedBill.lines[0]!
+  const { handler } = pkbState({ ...approvedBill, labor_flat: false, lines: [
+    { ...line, price: '70000.00', amount: '70000.00' }, { ...line, line_id: id(5), label: 'Jasa rem', price: '50000.00', amount: '50000.00' },
+    { ...line, line_id: id(6), kind: 'part', label: 'Minyak rem', unit: 'botol', price: '30000.00', amount: '30000.00' }] })
+  await stubSupabase(context, { cashier: handler, pkb: complaintOrder })
+  await context.route('**/rpc/djm_get_workshop_settings', (route) => route.fulfill({ json: { skip_owner_approval: false, phone: '0812-0000', payment_info: 'Bank Uji 123 a.n. DJM\nBank Dua 456 a.n. DJM' } }))
+  await page.addInitScript(() => { Object.assign(window, { prints: 0, print: () => { (window as unknown as { prints: number }).prints += 1 } }) })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, accounts.admin, '/kasir')
+  await page.locator('.pkb-list-card').filter({ hasText: 'PKB-2026-00051' }).click()
+  await page.getByRole('button', { name: 'Cetak Invoice' }).click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { prints: number }).prints)).toBe(1)
+  const sheet = page.locator('.print-design')
+  await expect(sheet.locator('.print-line')).toHaveText(['Jasa servis berkalaRp. 70.000', 'Jasa remRp. 50.000', 'Minyak remRp. 30.0001 botol × Rp. 30.000'])
+  await expect(sheet.locator('[data-kind="total"], [data-kind="grand"]')).toHaveText(['Total jasaRp. 120.000', 'Total sparepartRp. 30.000', 'TOTAL TAGIHANRp. 150.000'])
+  await expect(sheet).toContainText('Keluhan: Rem bunyi setir bergetar')
+  expect(await sheet.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  const pdf = await page.pdf({ path: process.env.DJM_PDF_DIR && `${process.env.DJM_PDF_DIR}/cetak-hvs.pdf`, preferCSSPageSize: true, printBackground: true })
+  expect(pdf.toString('latin1').match(/\/Type \/Page\b/g)).toHaveLength(1)
+})
+
 test('Invoice borongan menulis nama jasa tanpa harga dan satu total jasa', async ({ page, context }) => {
   const line = approvedBill.lines[0]!
   const { handler } = pkbState({ ...approvedBill, labor_flat: true, subtotal: '230000.00', line_discount_amount: '80000.00', lines: [
     { ...line, discount: '50000.00' }, { ...line, line_id: id(5), label: 'Jasa rem', price: '50000.00', amount: '50000.00', discount: '30000.00' },
     { ...line, line_id: id(6), kind: 'part', label: 'Minyak rem', unit: 'botol', price: '30000.00', amount: '30000.00', discount: '0.00' }] })
-  await stubSupabase(context, { cashier: handler })
+  await stubSupabase(context, { cashier: handler, pkb: complaintOrder })
   await context.route('**/rpc/djm_get_workshop_settings', (route) => route.fulfill({ json: { skip_owner_approval: false, phone: '0812-0000', payment_info: 'Bank Uji 123 a.n. DJM\nBank Dua 456 a.n. DJM' } }))
   await page.addInitScript(() => { Object.assign(window, { prints: 0, print: () => { (window as unknown as { prints: number }).prints += 1 } }) })
   await page.setViewportSize({ width: 390, height: 844 })
@@ -66,7 +92,7 @@ test('Invoice borongan menulis nama jasa tanpa harga dan satu total jasa', async
   if (process.env.DJM_PDF_DIR) await file.saveAs(process.env.DJM_PDF_DIR + '/invoice-borongan.pdf')
 
   // Cetak langsung: satu lembar hitam-putih yang mengikuti lebar kertas, hilang setelah selesai mencetak.
-  await page.getByRole('button', { name: 'Cetak Invoice' }).click()
+  await page.getByRole('button', { name: 'Cetak Rangkap / Struk Invoice' }).click()
   await expect.poll(() => page.evaluate(() => (window as unknown as { prints: number }).prints)).toBe(1)
   await page.emulateMedia({ media: 'print' })
   const sheet = page.locator('.print-sheet')
@@ -74,8 +100,12 @@ test('Invoice borongan menulis nama jasa tanpa harga dan satu total jasa', async
   await expect(sheet).toContainText('Kilometer: 45.200 km')
   await expect(sheet).toContainText('Bank Uji 123 a.n. DJM')
   await expect(sheet).toContainText('Tel./WhatsApp 0812-0000')
-  await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(['Jasa', 'Sparepart'])
-  await expect(sheet.locator('.print-row[data-strong]')).toHaveText(['Total jasaRp. 120.000', 'Total sparepartRp. 30.000', 'TOTAL TAGIHANRp. 150.000'])
+  await expect(sheet).toContainText('Mobil: Pabrikan Uji Model Uji')
+  await expect(sheet).toContainText('Keluhan: Rem bunyi setir bergetar')
+  await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(['Uraian Pekerjaan', 'Uraian Biaya', 'LAMPIRAN SPAREPART'])
+  await expect(sheet.locator('.print-body > section').nth(0)).toHaveText('Uraian PekerjaanJasa servis berkalaJasa rem')
+  await expect(sheet.locator('.print-body > section').nth(1)).toContainText('JasaRp. 120.000SparepartRp. 30.000SubtotalRp. 150.000TOTAL TAGIHANRp. 150.000')
+  await expect(sheet.locator('.print-part').nth(1)).toHaveText('1Minyak rem1 botolRp. 30.000Rp. 30.000')
   await expect(page.locator('#root')).toBeHidden()
   for (const width of [180, 270, 794]) {
     await page.setViewportSize({ width, height: 900 })
@@ -83,19 +113,20 @@ test('Invoice borongan menulis nama jasa tanpa harga dan satu total jasa', async
   }
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')))
   await expect(sheet).toHaveCount(0)
-  if (process.env.DJM_PDF_DIR) for (const [name, width, height] of [['struk', '80mm', '260mm'], ['dotmatrix', '241mm', '140mm'], ['a4', '210mm', '297mm']] as const) {
+  for (const [name, width, height] of [['struk', '80mm', '260mm'], ['dotmatrix', '241mm', '140mm'], ['a4', '210mm', '297mm']] as const) {
     // page.pdf memicu afterprint, jadi lembar dibuka lagi untuk setiap ukuran kertas.
     await page.emulateMedia({ media: 'screen' })
-    await page.getByRole('button', { name: 'Cetak Invoice' }).click()
+    await page.getByRole('button', { name: 'Cetak Rangkap / Struk Invoice' }).click()
     await expect(sheet).toHaveCount(1)
     await page.emulateMedia({ media: null })
-    await page.pdf({ path: `${process.env.DJM_PDF_DIR}/cetak-${name}.pdf`, width, height, margin: { top: '5mm', bottom: '5mm', left: '5mm', right: '5mm' } })
+    const pdf = await page.pdf({ path: process.env.DJM_PDF_DIR && `${process.env.DJM_PDF_DIR}/cetak-${name}.pdf`, width, height, margin: { top: '5mm', bottom: '5mm', left: '5mm', right: '5mm' } })
+    expect(pdf.toString('latin1').match(/\/Type \/Page\b/g), `lembar ${name}`).toHaveLength(1)
   }
 })
 
 test('Uang muka lalu pelunasan menerbitkan kwitansi dan menanyakan serah terima', async ({ page, context }) => {
   const { state, handler } = pkbState()
-  await stubSupabase(context, { cashier: handler })
+  await stubSupabase(context, { cashier: handler, pkb: complaintOrder })
   await page.setViewportSize({ width: 390, height: 844 })
   await login(page, accounts.admin, '/kasir')
   await expect(page.getByRole('heading', { name: 'Kasir' })).toBeVisible()

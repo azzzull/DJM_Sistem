@@ -36,7 +36,7 @@ export function BillPaper({ pkb, lines, totals, title, draft, laborFlat = false 
   const { labor, others, cut, net } = flatBill({ lines: [...lines], labor_flat: laborFlat })
   return <article className="qb-quote-paper qs-paper" aria-label={title}>
     <header>
-      <div><strong>Diant Jaya Motor</strong><p className="field-hint">PKB {pkb.number} · {title}</p></div>
+      <div><strong>Diant Jaya Motor</strong><p className="field-hint">{pkb.number} · {title}</p></div>
       <div className="text-end text-sm">{[pkb.plate, pkb.vehicle].filter(Boolean).join(' · ')}</div>
     </header>
     <ul className="qs-lines" aria-label="Item tagihan">
@@ -107,18 +107,20 @@ function OwnerBillDecision({ flow, pkb, bill, onSaved }: { flow: EstimationFlow;
 }
 
 /** Tagihan sudah di-ACC: cetak invoice dan lanjut pelunasan di halaman Kasir. */
-function BillActions({ pkbId }: { pkbId: string }) {
+function BillActions({ pkb }: { pkb: PkbDetail }) {
   const cashier = useCashierApi()
   if (!cashier) return null
   return <div className="flex flex-wrap items-start gap-2">
-    <ButtonLink to={`/kasir?tab=servis&id=${pkbId}`}>Bayar / Pelunasan di Kasir</ButtonLink>
-    <PrintButton name="Invoice" build={async (signal) => invoiceDocument(await cashier.getPkb(pkbId, signal))} />
+    <ButtonLink to={`/kasir?tab=servis&id=${pkb.id}`}>Bayar / Pelunasan di Kasir</ButtonLink>
+    <PrintButton name="Invoice" build={async (signal) => invoiceDocument(await cashier.getPkb(pkb.id, signal), pkb.complaint)} />
   </div>
 }
 
+export type BillState = { status: FinalBill['status'] | 'none'; ready: boolean; canDecide: boolean }
+
 /** Tagihan aktual (048): item disetujui × pemakaian nyata, diajukan ke Owner setelah semua pekerjaan selesai. */
-export function FinalBillSection({ pkb, flow, revision, onLocked }: {
-  pkb: PkbDetail; flow: EstimationFlow; revision: number; onLocked: (locked: boolean) => void
+export function FinalBillSection({ pkb, flow, revision, onBill }: {
+  pkb: PkbDetail; flow: EstimationFlow; revision: number; onBill: (bill: BillState) => void
 }) {
   const [localRevision, setLocalRevision] = useState(0)
   const reader = useCallback((signal: AbortSignal) => flow.api!.loadFinalBill(pkb.id, signal), [flow.api, pkb.id])
@@ -126,8 +128,10 @@ export function FinalBillSection({ pkb, flow, revision, onLocked }: {
   const [error, setError] = useState('')
   const [key, setKey] = useState(() => crypto.randomUUID())
   const command = useCommand()
-  const approved = result.status === 'ready' ? result.data.bills[0]?.status === 'approved' : null
-  useEffect(() => { if (approved !== null) onLocked(approved) }, [approved, onLocked])
+  const loaded = result.status === 'ready' ? result.data : null
+  useEffect(() => {
+    if (loaded) onBill({ status: loaded.bills[0]?.status ?? 'none', ready: loaded.ready, canDecide: loaded.can_decide })
+  }, [loaded, onBill])
   if (result.status === 'error') return <ErrorState title="Tagihan aktual gagal dimuat" description={result.description} onRetry={retry} />
   if (result.status !== 'ready') return <LoadingState label="Memuat tagihan aktual…" />
   const data: FinalBillContext = result.data
@@ -165,7 +169,7 @@ export function FinalBillSection({ pkb, flow, revision, onLocked }: {
     {latest?.status === 'approved' && <p className="field-hint">Disetujui {latest.decided_by ?? 'Owner'}
       {latest.decided_at ? ' · ' + formatWorkshopTimestamp(latest.decided_at) : ''}. Invoice {invoiceNumber(pkb.number, latest.version)} siap
       dikirim ke pelanggan.</p>}
-    {latest?.status === 'approved' && <BillActions pkbId={pkb.id} />}
+    {latest?.status === 'approved' && <BillActions pkb={pkb} />}
     {canSubmit && <div className="grid gap-2">
       <Button className="justify-self-start" disabled={command.pending} onClick={submit}>
         {command.pending ? 'Mengajukan…' : data.can_decide && !flow.owner ? 'Buat Tagihan' : latest ? `Ajukan Ulang ke Owner (v${latest.version + 1})` : 'Ajukan Tagihan ke Owner'}</Button>

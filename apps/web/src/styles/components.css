@@ -628,39 +628,39 @@
 
 /* Detail PKB: progres tahap dan tata letak dua kolom di desktop. */
 @layer components {
-  .pkb-progress { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.25rem; margin: 0 0 1rem; padding: 0; list-style: none; }
-  .pkb-progress-item { display: grid; justify-items: center; gap: 0.375rem; min-inline-size: 0; position: relative; color: var(--color-muted); font-size: 0.6875rem; font-weight: 600; text-align: center; }
-  .pkb-progress-item::before { content: ""; position: absolute; inset-block-start: 0.8125rem; inset-inline: -50% 50%; block-size: 2px; background: var(--color-line); z-index: 0; }
-  .pkb-progress-item:first-child::before { display: none; }
-  .pkb-progress-item[data-done="true"]::before, .pkb-progress-item[aria-current="step"]::before { background: var(--color-action); }
-  .pkb-progress-dot { position: relative; z-index: 1; display: grid; place-items: center; inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%; background: var(--color-line); color: var(--color-muted); font-size: 0.75rem; font-weight: 700; }
-  .pkb-progress-item[data-done="true"] .pkb-progress-dot { background: var(--color-action); color: var(--color-surface); }
-  .pkb-progress-item[aria-current="step"] { color: var(--color-ink); font-weight: 700; }
-  .pkb-progress-item[aria-current="step"] .pkb-progress-dot { background: var(--color-brand); color: var(--color-surface); }
-  .pkb-progress-label { max-inline-size: 100%; overflow-wrap: anywhere; line-height: 1.2; }
+  .pkb-heading { display: flex; flex-flow: row nowrap; align-items: center; justify-content: flex-start; gap: 0.25rem; }
+  .pkb-heading h1 { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-inline-size: 0; margin: 0; font-size: 1rem; line-height: 1.35; font-weight: 600; letter-spacing: 0; }
+  .pkb-heading-info { display: grid; flex: 1 1 12rem; min-inline-size: 0; overflow-wrap: anywhere; }
+  .pkb-heading .subheading { font-weight: 400; }
+  /* Plat nomor: tanda pengenal utama kendaraan di bengkel. */
+  .pkb-plate { flex: none; max-inline-size: 100%; padding: 0.125rem 0.625rem; border: 2px solid var(--color-ink); border-radius: 0.375rem; background: var(--color-surface); font-size: 1.125rem; line-height: 1.75rem; letter-spacing: 0.03em; }
+  .pkb-progress { display: grid; gap: 0.5rem; margin-block-end: 1rem; }
+  .pkb-progress ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+  .pkb-progress li { border-block-start: 0.375rem solid var(--color-line); border-radius: 0.1875rem; color: var(--color-muted); font-size: 0.75rem; }
+  .pkb-progress li > span { display: block; padding-block-start: 0.25rem; }
+  .pkb-progress li[data-done="true"] { border-color: var(--color-action); }
+  .pkb-progress li[aria-current="step"] { border-color: var(--color-brand); color: var(--color-ink); font-weight: 600; }
+  .next-card { border: 2px solid var(--color-action); }
+  .next-title { font-size: 1.125rem; line-height: 1.4; font-weight: 600; }
+  /* Merah hanya untuk langkah utama; tindakan pendamping netral. */
+  :is(.pkb-main, .pkb-rail, .quote-page) .button--light { color: var(--color-ink); }
+  .pkb-section-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.5rem; margin-block-start: 1rem; }
+  /* Lembar di halaman PKB menyatu dengan kartunya; nama bengkel dan kendaraan sudah ada di kepala halaman. */
+  .pkb-main .qs-paper { max-inline-size: none; padding: 0; border: 0; }
+  .pkb-main .qs-paper > header { padding: 0; border: 0; }
+  .pkb-main .qs-paper > header :is(strong, .text-end) { display: none; }
   .pkb-layout, .pkb-main, .pkb-rail { display: grid; gap: 1rem; min-inline-size: 0; align-content: start; }
   @media (min-width: 1024px) {
     .pkb-layout { grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem); align-items: start; gap: 1.25rem; }
   }
   @media (max-width: 700px) {
-    .pkb-progress-item { font-size: 0.75rem; }
-    .pkb-progress-dot { inline-size: 1.5rem; block-size: 1.5rem; }
-    .pkb-progress-item::before { inset-block-start: 0.6875rem; }
-    .pkb-progress-item:not([aria-current="step"]) .pkb-progress-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .pkb-progress-item[aria-current="step"] .pkb-progress-label { max-inline-size: none; white-space: nowrap; overflow-wrap: normal; }
+    .pkb-progress li > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
   }
 }
 
 @layer components {
   .qs { display: grid; gap: 1rem; min-inline-size: 0; }
   .qs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
-  .qs-steps { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; margin: 0; padding: 0; font-size: 0.8125rem; }
-  .qs-step { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--color-muted); }
-  .qs-dot { display: grid; place-items: center; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 9999px; border: 2px solid var(--color-line); background: var(--color-surface); font-weight: 700; font-size: 0.75rem; }
-  .qs-step[data-state='done'] .qs-dot { background: var(--color-brand); border-color: var(--color-brand); color: var(--color-surface); }
-  .qs-step[data-state='current'] { color: var(--color-ink); font-weight: 700; }
-  .qs-step[data-state='current'] .qs-dot { border-color: var(--color-brand); color: var(--color-brand); }
-  .qs-step[data-warn='true'] .qs-dot { background: var(--color-red-surface); }
   .qs-paper { max-inline-size: 36rem; }
   .qs-jobs, .qs-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
   .qs-job { display: grid; gap: 0.5rem; border-block-end: 1px solid var(--color-line); padding-block-end: 0.75rem; }
@@ -687,7 +687,6 @@
   .qs-note { margin: 0; padding: 0.75rem; border-radius: var(--radius-control); background: var(--color-red-surface); color: var(--color-action-hover); }
 }
 @layer components {
-  .qs-cta { display: grid; gap: 0.5rem; }
 }
 
 @layer components {
@@ -735,7 +734,7 @@
     padding: 0.5rem 0.625rem; border-radius: var(--radius-control); background: var(--color-canvas); }
   .plan-summary { font-size: 0.875rem; }
   .plan-summary-parts { display: grid; gap: 0.125rem; margin: 0; padding-inline-start: 1.125rem; list-style: disc; }
-  .qb-plan-note { display: grid; gap: 0.25rem; padding: 0.75rem; border-radius: var(--radius-control); background: var(--color-red-surface); font-size: 0.875rem; }
+  .qb-plan-note { display: grid; gap: 0.25rem; padding: 0.75rem; border-radius: var(--radius-control); background: var(--color-canvas); font-size: 0.875rem; }
   @media (max-width: 480px) { .plan-part { grid-template-columns: minmax(0, 1fr) auto; } .plan-part > :first-child { grid-column: 1 / -1; } }
   .job-work-note { padding: 0.5rem 0.75rem; border-radius: var(--radius-control); background: var(--color-warning-surface); color: var(--color-warning-ink); font-size: 0.8125rem; }
   .checkout-due { display: grid; gap: 0.125rem; padding: 0.875rem 1rem; border-radius: var(--radius-card); background: var(--color-action); color: var(--color-surface); }
@@ -975,35 +974,79 @@
   .divided-list > li:last-child { padding-block-end: 0; }
 }
 
-/* Lembar cetak langsung: hitam-putih, lebar mengikuti kertas printer. Hanya ada saat mencetak. */
+/* Lembar cetak langsung. Hanya ada saat mencetak. */
 .print-sheet { display: none; }
+@page hvs { size: A4; margin: 15mm 16mm; }
 @media print {
   body:has(> .print-sheet) { background: #fff; }
   body:has(> .print-sheet) > :not(.print-sheet) { display: none !important; }
-  .print-sheet { display: grid; gap: 0.5em; margin: 0; color: #000; background: #fff; font: 10pt/1.3 "Courier New", Courier, monospace; overflow-wrap: anywhere; }
+  .print-sheet { display: grid; gap: 0.5em; margin: 0; color: #000; background: #fff; overflow-wrap: anywhere; }
   .print-sheet :is(p, h1, h2, dl, dd) { margin: 0; font-size: 1em; }
-  .print-sheet header { padding-block-end: 0.5em; border-block-end: 1px solid #000; }
-  .print-sheet header strong { font-size: 1.3em; }
-  .print-sheet h1 { font-weight: 700; font-size: 1.15em; text-align: center; }
-  .print-sheet h2 { font-weight: 700; border-block-end: 1px dashed #000; }
-  .print-sheet dl > div { display: grid; grid-template-columns: 10em minmax(0, 1fr); }
-  .print-sheet .print-line { break-inside: avoid; }
-  .print-sheet .print-line > p:not(.print-row) { padding-inline-start: 1.5em; }
-  .print-sheet .print-row { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1em; }
-  .print-sheet .print-row > :last-child { margin-inline-start: auto; white-space: nowrap; }
-  .print-sheet .print-row > :first-child { flex: 1 1 12em; }
-  .print-sheet .print-row[data-strong] { font-weight: 700; border-block-start: 1px dashed #000; }
-  .print-sheet .print-lines { white-space: pre-line; }
+  .print-sheet :is(h1, h2, [data-kind="total"], [data-kind="grand"]) { font-weight: 700; }
+  .print-sheet h1 { text-align: center; }
+  .print-info dl > div { display: grid; grid-template-columns: 10em minmax(0, 1fr); }
+  .print-info dd { padding-inline-start: 2ch; text-indent: -2ch; }
+  .print-info dl:nth-child(3) { grid-column: 1 / -1; }
+  .print-notes { display: grid; gap: 0.5em; }
+  .print-lines { white-space: pre-line; }
+  .print-line, .print-part { break-inside: avoid; }
+  .print-row { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1em; }
+  .print-row > :last-child { margin-inline-start: auto; white-space: nowrap; }
+  .print-row > :first-child { flex: 1 1 0; min-inline-size: 8em; }
   .print-sheet footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2em; break-inside: avoid; }
   .print-sheet footer p { margin-block-start: 3.5em; padding-block-start: 0.25em; border-block-start: 1px solid #000; text-align: center; }
+
+  /* Polos: kertas rangkap (dot matrix) dan struk. */
+  .print-plain { font: 10pt/1.3 "Courier New", Courier, monospace; }
+  .print-plain header { padding-block-end: 0.5em; border-block-end: 3px double #000; }
+  .print-plain header strong, .print-plain h1 { font-size: 1.2em; }
+  .print-info { padding-block-end: 0.25em; }
+  .print-plain :is(.print-info, h2) { border-block-end: 1px dashed #000; }
+  .print-plain h2 { margin-block-end: 0.25em; }
+  .print-plain [data-kind="grand"] { margin-block: 0.15em; padding-block: 0.15em; border-block: 1px dashed #000; }
+  .print-plain .print-line > p:not(.print-row) { padding-inline-start: 1.5em; }
+  .print-plain .print-body { display: grid; gap: 0.5em; }
+  .print-parts { break-inside: avoid; }
+  .print-parts [data-kind="total"] { border-block-start: 1px dashed #000; }
+  .print-part { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 1ch; }
+  .print-part > :nth-child(1), .print-part-head { display: none; }
+  .print-part > :nth-child(2) { grid-column: 1 / -1; }
+  .print-part > :nth-child(4)::before { content: "× "; }
+  .print-part > :nth-child(5) { text-align: end; }
+
+  /* HVS: desain sama dengan cashierPdf.ts. */
+  .print-design { page: hvs; gap: 1rem; color: #241f20; font: 9.5pt/1.4 Helvetica, Arial, sans-serif; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-design header { display: grid; grid-template-columns: 29mm minmax(0, 1fr); column-gap: 6mm; align-content: center; padding-block-end: 3mm; border-block-end: 0.6mm solid #ed1b24; }
+  .print-design header img { grid-row: 1 / span 3; inline-size: 100%; max-block-size: 23mm; object-fit: contain; }
+  .print-design header > :not(img) { grid-column: 2; }
+  .print-design header strong { font-size: 19pt; line-height: 1.2; }
+  .print-design h1 { font-size: 14pt; }
+  .print-design .print-info dl > div { grid-template-columns: 28mm minmax(0, 1fr); }
+  .print-design dt { font-weight: 700; }
+  .print-design h2 { display: flex; justify-content: space-between; padding: 1.5mm 2mm; background: #f5f2f2; break-after: avoid; }
+  .print-design .print-line { padding: 1.25mm 2mm; border-block-end: 0.15mm solid #e4dede; }
+  .print-design .print-line > p:not(.print-row) { color: #6b6466; font-size: 8.5pt; }
+  .print-design section > .print-row { inline-size: 78mm; margin-inline-start: auto; padding: 1.25mm 2mm; }
+  .print-design section > [data-kind="grand"] { border-block-start: 0.5mm solid #ed1b24; font-size: 12pt; }
+  .print-design section > [data-kind="payment"] { inline-size: auto; padding-inline-start: 0; }
+  .print-design .print-lines { padding: 3mm 4mm; background: #f5f2f2; break-inside: avoid; }
 }
-/* Kertas lebar (dot matrix, A4): data pelanggan dua kolom supaya hemat baris. */
+/* HVS dan kertas rangkap: dua kolom supaya hemat baris. */
 @media print and (min-width: 160mm) {
-  .print-sheet { gap: 0.35em; line-height: 1.15; }
-  .print-sheet footer p { margin-block-start: 2.75em; }
-  .print-sheet dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2em; }
+  .print-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2em; }
+  .print-plain { gap: 0.35em; line-height: 1.15; }
+  .print-plain footer p { margin-block-start: 2.5em; }
+  .print-plain .print-notes { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 2em; }
+  .print-plain .print-body:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: 2em; }
+  .print-parts { margin-block-start: 1em; }
+  .print-part { grid-template-columns: 3ch minmax(0, 1fr) 9ch 16ch 16ch; column-gap: 1ch; }
+  .print-part > :nth-child(1) { display: block; }
+  .print-part > :nth-child(2) { grid-column: auto; }
+  .print-part > :nth-child(4)::before { content: none; }
+  .print-part > :nth-child(n + 3) { text-align: end; }
+  .print-part-head { display: grid; border-block-end: 1px dashed #000; }
 }
 @media print and (max-width: 95mm) {
-  .print-sheet { font-size: 8.5pt; }
-  .print-sheet dl > div { grid-template-columns: 8em minmax(0, 1fr); }
+  .print-plain { font-size: 8.5pt; }
+  .print-plain .print-info dl > div { grid-template-columns: 8em minmax(0, 1fr); }
 }
