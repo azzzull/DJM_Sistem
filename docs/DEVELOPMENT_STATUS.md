@@ -4,7 +4,7 @@
 
 ## Revisi hasil demo · Deteksi kendaraan bekas dan tambah data dari dropdown · 31 Desember 2026
 
-**Status: di branch, belum dirilis.** Tanpa migration dan tanpa RPC baru. Uji lokal: 64 unit dan Playwright lengkap 238 lulus, 1 dilewati. Belum dicoba dengan data produksi.
+**Status: dirilis lewat merge ke master setelah CI lulus.** Tanpa migration dan tanpa RPC baru. Uji lokal: 64 unit dan Playwright lengkap 238 lulus, 1 dilewati. Belum dicoba dengan data produksi.
 
 - Tambah Kendaraan memeriksa plat, nomor rangka, dan nomor mesin saat diketik, tanpa menunggu Simpan. Bila sama dengan kendaraan tercatat, muncul "Kendaraan sudah tercatat" dengan tombol ke riwayat dan kepemilikannya. Simpan tetap memeriksa ulang di server.
 - Kartu kendaraan yang ditemukan menampilkan periode kepemilikan dan riwayat servis, lalu Pindah Tangan ke pelanggan yang sedang dipilih. Nama, telepon, dan biaya pemilik lama tetap tidak ditampilkan (keputusan migration 080). Aturan pindah tangan tidak berubah.
@@ -15,7 +15,7 @@
 
 ## Revisi hasil demo · Tampilan halaman PKB dan tombol sesuai alur · 30 Desember 2026
 
-**Status: di branch, belum dirilis.** Tanpa migration dan tanpa perubahan RPC, alur, atau isian formulir. Uji lokal: 64 unit, Playwright lengkap 234 lulus dan 1 dilewati. Printer asli belum dicoba.
+**Status: aktif di produksi sejak 31 Desember 2026 14.06 WIB.** [PR 31](https://github.com/azzzull/DJM_Sistem/pull/31), Worker `d17d42de-9f1a-4fea-bbf5-04ac6248be7b`. Tanpa migration dan tanpa perubahan RPC, alur, atau isian formulir. Uji lokal: 64 unit, Playwright lengkap 234 lulus dan 1 dilewati. Printer asli belum dicoba.
 
 - Kepala halaman menampilkan plat, mobil, pelanggan, dan nomor PKB. Tahap ditulis "Tahap 3 dari 6: Penawaran" dengan bar enam ruas.
 - Satu kotak Langkah Berikutnya berisi satu tindakan utama. Urutannya: catat pengecekan, buat penawaran, ajukan ke Owner, tunggu atau setujui ACC, catat jawaban pelanggan, kerjakan, tagihan.
