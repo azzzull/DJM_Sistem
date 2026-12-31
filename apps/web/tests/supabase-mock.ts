@@ -35,6 +35,7 @@ type StubOptions = {
   procurement?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   customer?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   mechanics?: (args: Record<string, unknown>) => MockResponse
+  createMechanic?: (args: Record<string, unknown>) => MockResponse
   reactivateMechanic?: (args: Record<string, unknown>, account: Account) => MockResponse
   pkb?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   cashier?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
@@ -173,6 +174,13 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       if (!account?.active || !account.registered) throw new Error('Mechanic RPC called without authorized staff')
       await send(options.mechanics?.(request.postDataJSON() as Record<string, unknown>)
         ?? { status: 200, json: { items: [], total: 0 } })
+      return
+    }
+
+    if (url.pathname === '/rest/v1/rpc/djm_create_mechanic' && options.createMechanic) {
+      expect(request.headers()['content-profile']).toBe('public')
+      if (!readAccount(request)?.active) throw new Error('Mechanic RPC called without authorized staff')
+      await send(options.createMechanic(request.postDataJSON() as Record<string, unknown>))
       return
     }
 

@@ -594,3 +594,33 @@ test('PKB: nomor rangka yang sudah tercatat langsung menampilkan riwayat dan ops
   await dialog.getByRole('button', { name: 'Pindahkan Kendaraan' }).click()
   await expect(page.getByRole('radio', { name: 'Hyundai Trajet · B 1200 QA' })).toBeChecked()
 })
+
+test('PKB: pindah tangan sekaligus ganti plat; plat yang gagal bisa dilewati tanpa mengulang perpindahan', async ({ page, context }) => {
+  let version = 1
+  const identity: Record<string, unknown>[] = []
+  await stubSupabase(context, { customer: customerResponse, catalog: () => ({ status: 200, json: catalog }),
+    vehicles: () => ({ status: 200, json: version > 1 ? [row] : [] }),
+    vehicleRegistry(rpc, args) {
+      if (rpc === 'djm_get_vehicle_detail') return { status: 200, json: detail }
+      if (rpc === 'djm_find_vehicle_candidates') return { status: 200, json: { classification: 'exact', total_matches: 1, has_more: false,
+        items: [{ ...candidate, ownership: 'other_customer', matched_by: ['chassis'] }] } }
+      if (rpc === 'djm_update_vehicle_identity') { identity.push(args); return { status: 409, json: { code: '23505' } } }
+      expect(rpc).toBe('djm_transfer_vehicle_ownership')
+      version = 2
+      return { status: 200, json: { vehicle_id: vehicleId, row_version: 2, is_active: true } }
+    } })
+  const dialog = await openPkb(page)
+  await dialog.getByRole('textbox', { name: 'Nomor rangka / VIN' }).fill('QAVIN012')
+  await dialog.getByRole('textbox', { name: /plat/i }).fill('D 77 BARU')
+  await dialog.getByRole('button', { name: 'Lihat Riwayat & Kepemilikan' }).click()
+  await dialog.getByRole('button', { name: 'Pindah Tangan' }).click()
+  await expect(dialog.getByRole('checkbox', { name: 'Sekalian ganti plat B 1200 QA menjadi D 77 BARU' })).toBeChecked()
+  await dialog.getByRole('textbox', { name: 'Alasan pindah tangan' }).fill('Dibeli dari pemilik lama')
+  await dialog.getByRole('checkbox', { name: /sudah saya cocokkan/ }).check()
+  await dialog.getByRole('button', { name: 'Pindahkan Kendaraan' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('Kendaraan sudah dipindahkan, tetapi plat belum berubah. Plat baru sudah tercatat pada kendaraan lain.')
+  expect(identity[0]).toMatchObject({ p_vehicle_id: vehicleId, p_expected_version: 2, p_plate: 'D 77 BARU', p_chassis: detail.chassis_number,
+    p_engine: detail.engine_number, p_identity_confirmed: true, p_reason: 'Dibeli dari pemilik lama' })
+  await dialog.getByRole('button', { name: 'Lanjut Tanpa Ganti Plat' }).click()
+  await expect(page.getByRole('radio', { name: 'Hyundai Trajet · B 1200 QA' })).toBeChecked()
+})

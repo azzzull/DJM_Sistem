@@ -192,3 +192,108 @@ test('Penawaran terisi awal dari rekomendasi: jasa Master Jasa, SKU komponen, da
   expect(issued[0]).toMatchObject({ p_job_id: jobId, p_lines: [
     { kind: 'labor', ref: id(20), qty: '1', expected_price: '350000.00' }, { kind: 'part', ref: tieRod.id, qty: '2' }] })
 })
+
+for (const role of ['admin', 'owner'] as const) test(`Mekanik dan sparepart baru ditambah dari form pengecekan oleh ${role}`, async ({ page, context }) => {
+  const saves: Record<string, unknown>[] = []
+  const registered: Record<string, unknown>[] = []
+  const created: Record<string, unknown>[] = []
+  const roster = [{ mechanic_id: id(51), name: 'Andi', phone: null, specialization: null, is_active: true, row_version: 1 }]
+  const bushing = { ...tieRod, id: id(33), sku: 'SP-BARU', name: 'Bushing arm', part_number: 'BA-1', brand: 'Merek Uji', product_id: id(34),
+    display_name: 'Bushing arm - Merek Uji' }
+  await stubSupabase(context, {
+    mechanics: () => ok({ total: roster.length, items: roster }),
+    createMechanic: (args) => {
+      created.push(args)
+      if (created.length === 1) return { status: 503, json: { code: 'XX000' } }
+      const saved = { ...roster[0]!, mechanic_id: id(52), name: String(args.p_name) }
+      roster.push(saved)
+      return ok(saved)
+    },
+    inventory: (rpc, args) => {
+      if (rpc === 'djm_list_sparepart_brands') return ok([{ id: id(40), name: 'Merek Uji' }])
+      if (rpc === 'djm_create_sparepart_reference') return ok({ id: id(41), name: args.p_value, active: true })
+      if (rpc === 'djm_get_inventory_sparepart') return ok({ ...bushing, suppliers: [], unit_cost: null, margin_amount: null, price_version: 1 })
+      if (rpc !== 'djm_register_sparepart_configurations') return ok([tieRod])
+      registered.push(args)
+      const [variant] = args.p_variants as { brand_id: string }[]
+      return ok({ items: [{ id: bushing.id, sku: bushing.sku, brand_id: variant!.brand_id, master_status: role === 'owner' ? 'active' : 'pending' }] })
+    },
+    catalogManagement: () => ok([]),
+    servicePricelist: (rpc) => rpc === 'djm_list_service_catalog' ? ok(services) : ok({ tariff: '350000.00', source: 'GENERAL' }),
+    pkb(rpc, args) {
+      const base = { pkb_id: pkbId }
+      if (rpc === 'djm_get_service_order') return ok({ id: pkbId, order_number: 'PKB-PLAN-057', status: 'received', checked_in_at: timestamp,
+        customer: 'Pelanggan Uji', vehicle: 'Toyota Avanza', plate: 'B 57 QA', complaint: 'Limbung', note: null,
+        handover_requested: false, odometer_km: 42000, entrusted_items: [], created_by_name: 'Admin Uji', mechanics: [] })
+      if (rpc === 'djm_get_workshop_context') return ok({ ...base, mechanics: [], custody: null, custody_history: [],
+        custody_has_more: false, legacy_handover: null, inspection: null })
+      if (rpc === 'djm_get_vehicle_overnight_custody') return ok({ ...base, status: 'undecided', version: 0, custody: null,
+        custody_version: 0, reconfirm: false, details: null, letter: null })
+      if (rpc === 'djm_list_workshop_records') return ok({ ...base, can_write: true, has_more: false, items: [], records: [], linked_job_ids: [], records_has_more: false })
+      if (rpc === 'djm_list_workshop_plans' || rpc === 'djm_list_service_job_states') return ok([])
+      if (rpc === 'djm_get_pkb_estimation') return ok({ ...base, model_id: null, year: null, vehicle_id: id(26), brand_id: null,
+        configuration: null, can_write: true, jobs: [] })
+      if (rpc !== 'djm_save_workshop_record_plan') return ok(null)
+      saves.push(args)
+      return ok({ ...base, record_id: id(60), job_ids: [id(80)] })
+    },
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await login(page, accounts[role], `/servis/${pkbId}`)
+  await page.getByRole('button', { name: 'Catat Pengecekan', exact: true }).first().click()
+  const form = page.getByRole('dialog', { name: 'Catat Pengecekan' })
+  await form.getByLabel('Kondisi umum / keluhan').fill('Limbung')
+  const first = form.getByRole('group', { name: /Rekomendasi 1/ })
+  await pick(page, first, 'Jenis pekerjaan', 'Cari jenis pekerjaan 1', 'Perbaikan kaki-kaki')
+  await first.getByLabel('Deskripsi kerusakan').fill('Bushing sobek')
+
+  await form.getByRole('button', { name: 'Tambah Mekanik' }).click()
+  const mechanicName = form.getByRole('textbox', { name: /Nama mekanik baru/ })
+  await mechanicName.fill('andi')
+  await mechanicName.press('Enter')
+  await expect(form.getByText('Mekanik ini sudah ada. Pilih dari daftar.')).toBeVisible()
+  expect(created).toHaveLength(0)
+  await mechanicName.fill('Budi')
+  await form.getByRole('button', { name: 'Simpan Mekanik' }).click()
+  await expect.poll(() => created.length).toBe(1)
+  await form.getByRole('button', { name: 'Simpan Mekanik' }).click()
+  await expect(form.getByRole('checkbox', { name: 'Budi' })).toBeChecked()
+  // Mengulang setelah gagal memakai kunci yang sama, jadi mekanik tidak dobel.
+  expect(created[1]!.p_request_key).toBe(created[0]!.p_request_key)
+
+  await first.getByRole('combobox', { name: 'Cari komponen rekomendasi 1' }).fill('Bushing arm')
+  await page.getByRole('option', { name: '+ Tambah “Bushing arm” ke Master Sparepart' }).click()
+  const part = form.getByRole('group', { name: 'Sparepart baru' })
+  await expect(part.getByLabel('Nama barang')).toHaveValue('Bushing arm')
+  await part.getByLabel('Nomor part').fill('BA-1')
+  await part.getByLabel('Nomor part').press('Enter')
+  await expect(part.getByRole('alert')).toHaveText('Isi nama, merek, nomor part, dan satuan.')
+  if (role === 'owner') {
+    await part.getByRole('button', { name: 'Merek' }).click()
+    await part.getByRole('combobox', { name: 'Cari merek sparepart' }).fill('Merek Lain')
+    await page.getByRole('option', { name: '+ Tambah “Merek Lain”' }).click()
+    await expect(part.getByRole('button', { name: 'Merek' })).toContainText('Merek Lain')
+    await part.getByLabel('Harga jual').fill('90000')
+  } else {
+    await pick(page, part, 'Merek', 'Cari merek sparepart', 'Merek Uji')
+    await expect(part.getByLabel('Harga jual')).toHaveCount(0)
+  }
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await form.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await part.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: test.info().outputPath('sparepart-baru.png') })
+  await part.getByRole('button', { name: role === 'owner' ? 'Simpan ke Master' : 'Ajukan ke Owner' }).click()
+  await expect(part).toHaveCount(0)
+  expect(registered).toHaveLength(1)
+  expect(registered[0]).toMatchObject({ p_name: 'Bushing arm', p_variants: [{ brand_id: id(role === 'owner' ? 41 : 40), part_number: 'BA-1',
+    unit: 'pcs', procurement_method: 'stock', ...(role === 'owner' && { selling_price: '90000' }) }] })
+  if (role === 'admin') expect(JSON.stringify(registered[0])).not.toMatch(/selling_price|unit_cost/)
+  await form.getByRole('button', { name: 'Simpan Hasil Pengecekan' }).click()
+  await expect(form).toBeHidden()
+  expect(saves).toHaveLength(1)
+  expect(saves[0]).toMatchObject({ p_mechanic_ids: [id(52)],
+    p_groups: [{ parts: [role === 'owner' ? { sparepart_id: bushing.id, qty: '1' } : { label: 'Bushing arm', qty: '1' }] }] })
+})

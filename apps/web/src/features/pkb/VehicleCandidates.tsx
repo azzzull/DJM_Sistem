@@ -16,15 +16,16 @@ export function VehicleCandidates({ result, customer, enteredPlate, onUseExistin
 }) {
   const kind = result.classification
   const panel = useRef<HTMLDivElement>(null)
+  const plate = normalizeIdentity(enteredPlate)
   const [transfer, setTransfer] = useState<VehicleCandidate | null>(null)
   const selectedTransfer = transfer && result.items.find(({ vehicleId, ownership }) =>
     vehicleId === transfer.vehicleId && ownership === 'other_customer')
   if (selectedTransfer) return <div ref={panel}><OwnershipTransferForm vehicleId={selectedTransfer.vehicleId} customer={customer}
+    newPlate={plate !== null && normalizeIdentity(selectedTransfer.plate ?? '') !== plate ? enteredPlate.trim().toUpperCase() : undefined}
     onBack={() => setTransfer(null)} onDone={() => {
       panel.current?.closest('dialog')?.close()
       onUseExisting(selectedTransfer.vehicleId)
     }} /></div>
-  const plate = normalizeIdentity(enteredPlate)
 
   return (
     <section aria-label="Kandidat duplikasi" className="grid min-w-0 gap-3">

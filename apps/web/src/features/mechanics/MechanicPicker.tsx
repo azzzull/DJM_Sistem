@@ -1,8 +1,10 @@
-import { useId } from 'react'
-import { Wrench } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import { Plus, Wrench } from 'lucide-react'
 import { EmptyState, ErrorState, LoadingState } from '../../shared/ui/feedback'
-import { StatusBadge } from '../../shared/ui/primitives'
+import { Button, FormField, Input, StatusBadge } from '../../shared/ui/primitives'
+import { useCommand } from '../pkb/useCommand'
 import { useRead } from '../pkb/useRead'
+import { mechanicWriteError, useMechanicManagement } from './mechanicApi'
 import type { LoadActiveMechanics, MechanicOption } from './mechanicApi'
 
 export function MechanicCardInfo({ mechanic }: { mechanic: Pick<MechanicOption, 'name' | 'phone' | 'specialization'> }) {
@@ -11,6 +13,39 @@ export function MechanicCardInfo({ mechanic }: { mechanic: Pick<MechanicOption, 
     {mechanic.specialization && <span className="subheading">{mechanic.specialization}</span>}
     {mechanic.phone && <span className="subheading">Tel. {mechanic.phone}</span>}
   </span>
+}
+
+function AddMechanic({ existing, onSaved, onClose }: {
+  existing: readonly MechanicOption[]; onSaved: (mechanic: MechanicOption) => void; onClose: () => void
+}) {
+  const { api } = useMechanicManagement()
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  const request = useRef<{ key: string; name: string } | null>(null)
+  const command = useCommand()
+  function save() {
+    const clean = name.trim().replace(/\s+/g, ' ')
+    if (!api || command.pending) return
+    if (!clean) return setError('Isi nama mekanik.')
+    if (existing.some((item) => item.name.toLocaleLowerCase('id-ID') === clean.toLocaleLowerCase('id-ID')))
+      return setError('Mekanik ini sudah ada. Pilih dari daftar.')
+    if (request.current?.name !== clean) request.current = { key: crypto.randomUUID(), name: clean }
+    const { key } = request.current
+    setError('')
+    void command.execute((signal) => api.create({ name: clean, phone: '', specialization: '' }, key, signal), onSaved,
+      (failure) => setError(mechanicWriteError(failure)))
+  }
+  return <div role="group" aria-label="Mekanik baru" className="grid min-w-0 gap-2 rounded-lg border border-line p-3">
+    <FormField label="Nama mekanik baru" required error={error} hint="Telepon dan spesialisasi bisa dilengkapi di Master Data.">
+      {(props) => <Input {...props} autoFocus value={name} maxLength={120} autoComplete="off" readOnly={command.pending}
+        onChange={(event) => { setError(''); setName(event.target.value) }}
+        onKeyDown={(event) => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); save() } }} />}
+    </FormField>
+    <div className="flex flex-wrap gap-2">
+      <Button disabled={command.pending} onClick={save}>{command.pending ? 'Menyimpan…' : 'Simpan Mekanik'}</Button>
+      <Button variant="ghost" disabled={command.pending} onClick={onClose}>Batal</Button>
+    </div>
+  </div>
 }
 
 export function MechanicPicker({ load, value, assigned = [], onChange, disabled = false, label = 'Mekanik' }: {
@@ -22,6 +57,7 @@ export function MechanicPicker({ load, value, assigned = [], onChange, disabled 
   label?: string
 }) {
   const id = useId()
+  const [adding, setAdding] = useState(false)
   const { result, retry } = useRead(load ?? null)
   const eligible = result.status === 'ready' ? result.data : []
   const activeIds = new Set(eligible.map(({ id }) => id))
@@ -54,5 +90,8 @@ export function MechanicPicker({ load, value, assigned = [], onChange, disabled 
         </label>
       })}
     </fieldset>}
+    {result.status === 'ready' && !disabled && (adding ? <AddMechanic existing={eligible} onClose={() => setAdding(false)}
+      onSaved={(mechanic) => { onChange([...value, mechanic]); setAdding(false); retry() }} />
+      : <Button variant="text" className="justify-self-start" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> Tambah Mekanik</Button>)}
   </section>
 }

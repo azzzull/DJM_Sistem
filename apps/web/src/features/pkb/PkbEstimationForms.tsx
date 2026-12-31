@@ -14,6 +14,7 @@ import { workshopTimeZone } from '../../shared/ui/dateTime'
 import { RupiahInput } from '../../shared/ui/RupiahInput'
 import { SelectField } from '../../shared/ui/SelectField'
 import { useCurrentStaff } from '../auth/AuthProvider'
+import { QuickPartForm } from '../inventory-master/QuickPartForm'
 import { useInventory } from '../inventory-master/inventoryApi'
 import type { Sparepart } from '../inventory-master/inventoryApi'
 import { PartCodes } from '../inventory-master/InventoryUi'
@@ -289,6 +290,7 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
 
   const { api: inventory } = useInventory()
   const [catalogNotice, setCatalogNotice] = useState('')
+  const [newPart, setNewPart] = useState(false)
   async function addCatalogPart({ id, sku, active: usable }: AddedPart, signal: AbortSignal) {
     if (!usable) { setCatalogNotice(`${sku} diajukan ke Owner. Bisa ditawarkan setelah Owner menetapkan harga jual.`); return }
     const part = await inventory.getPart(id, signal)
@@ -520,6 +522,8 @@ function QuoteJobSection({ api, context, job, pkbNumber, catalog, register, relo
           })}
         </ul>
         {catalogNotice && <p role="status" className="field-hint">{catalogNotice}</p>}
+        {newPart ? <QuickPartForm name={query.trim()} onAdded={addCatalogPart} onClose={() => setNewPart(false)} />
+          : <Button variant="light" className="justify-self-start" onClick={() => { setCatalogNotice(''); setNewPart(true) }}>+ Tambah Sparepart Baru</Button>}
         {active && <PriceListPicker query={query || (swapPart?.part_number ?? '').replace(/HMI$/i, '')} onAdded={addCatalogPart} />}
       </>}
       {tab === 'nonstock' && <>

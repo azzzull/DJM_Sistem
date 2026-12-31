@@ -178,6 +178,7 @@ function registryApi(token: AccessToken) {
     if (vehicle.version === null) return invalid()
     const row = object(await rpc(name, { ...payload, p_vehicle_id: vehicle.id, p_expected_version: vehicle.version }, signal))
     if (row.vehicle_id !== vehicle.id || row.is_active !== active || integer(row.row_version) < vehicle.version) return invalid()
+    return integer(row.row_version)
   }
 
   return {

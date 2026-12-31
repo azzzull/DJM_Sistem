@@ -1,6 +1,7 @@
 import { useCallback, useId, useRef, useState } from 'react'
 import { MechanicPicker } from '../mechanics/MechanicPicker'
 import type { LoadActiveMechanics, MechanicOption } from '../mechanics/mechanicApi'
+import { QuickPartForm } from '../inventory-master/QuickPartForm'
 import { useInventory } from '../inventory-master/inventoryApi'
 import type { Sparepart } from '../inventory-master/inventoryApi'
 import { sparepartTitle } from '../inventory-master/sparepartProducts'
@@ -26,6 +27,7 @@ type PartRow = { key: string; sparepartId: string | null; label: string; detail:
 type Group = { key: string; serviceId: string; finding: string; parts: PartRow[]; query: string }
 
 const freePrefix = 'free:'
+const newPartId = 'new-part'
 const qtyPattern = /^\d{1,6}([.,]\d{1,3})?$/
 const emptyGroup = (): Group => ({ key: crypto.randomUUID(), serviceId: '', finding: '', parts: [], query: '' })
 
@@ -39,6 +41,7 @@ function partOptions(parts: readonly Sparepart[], group: Group) {
     ...matches.slice(0, 8).map((part) => ({ id: part.id,
       label: [sparepartTitle(part), part.sku].filter(Boolean).join(' · ') })),
     { id: freePrefix + group.query.trim(), label: `Tambahkan “${group.query.trim()}” (di luar Master Sparepart)` },
+    { id: newPartId, label: `+ Tambah “${group.query.trim()}” ke Master Sparepart` },
   ]
 }
 
@@ -70,7 +73,9 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
   const [manualFor, setManualFor] = useState<{ key: string; name: string } | null>(null)
   const activeServices = catalogData ? [...catalogData[0].filter(({ active }) => active),
     ...catalogData[2].filter(({ id: old }) => !manualServices.some(({ id: next }) => next === old)), ...manualServices] : []
-  const activeParts = catalogData?.[1].filter(({ master_status: status }) => status === 'active') ?? []
+  const [newParts, setNewParts] = useState<Sparepart[]>([])
+  const [newPartFor, setNewPartFor] = useState<{ key: string; name: string } | null>(null)
+  const activeParts = [...catalogData?.[1] ?? [], ...newParts].filter(({ master_status: status }) => status === 'active')
   const locked = command.pending || (failure !== null && failure.next !== 'edit')
   const canSubmit = !command.pending && catalogData !== null && failure?.next !== 'close' && failure?.next !== 'refresh'
 
@@ -78,18 +83,22 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
     setGroups((current) => current.map((group) => group.key === key
       ? { ...group, ...(typeof change === 'function' ? change(group) : change) } : group))
 
+  function pushPart(key: string, part: Omit<PartRow, 'key' | 'qty'>) {
+    patch(key, ({ parts }) => ({ query: '', parts: [...parts, { ...part, key: crypto.randomUUID(), qty: '1' }] }))
+  }
+
   function addPart(group: Group, choice: string) {
+    const isNew = choice === newPartId
     const part = choice.startsWith(freePrefix) ? null : activeParts.find(({ id: partId }) => partId === choice)
     const label = choice.startsWith(freePrefix) ? choice.slice(freePrefix.length).slice(0, workshopPlanLimits.label) : ''
-    if (!part && !label) return
+    if (!part && !label && !isNew) return
     if (group.parts.length >= workshopPlanLimits.parts) {
       setFailure({ next: 'edit', message: `Maksimal ${workshopPlanLimits.parts} komponen per rekomendasi.` })
       return
     }
-    patch(group.key, ({ parts }) => ({ query: '', parts: [...parts, {
-      key: crypto.randomUUID(), sparepartId: part?.id ?? null, label: part ? sparepartTitle(part) : label,
-      detail: part ? [part.sku, part.unit].join(' · ') : 'Di luar Master Sparepart · pengingat saat penawaran', qty: '1',
-    }] }))
+    if (isNew) { setNewPartFor({ key: group.key, name: group.query.trim() }); return }
+    pushPart(group.key, { sparepartId: part?.id ?? null, label: part ? sparepartTitle(part) : label,
+      detail: part ? [part.sku, part.unit].join(' · ') : 'Di luar Master Sparepart · pengingat saat penawaran' })
   }
 
   async function save(signal: AbortSignal) {
@@ -248,6 +257,14 @@ export function WorkshopPlanForm({ api, pkbId, inspection, allowInspection, load
                     placeholder="Cari sparepart atau ketik nama" query={group.query} disabled={locked}
                     openOnFocus={false} options={partOptions(activeParts, group)}
                     onQuery={(query) => patch(group.key, { query })} onSelect={(choice) => addPart(group, choice)} />
+                  {newPartFor?.key === group.key && <QuickPartForm key={newPartFor.name} name={newPartFor.name} onClose={() => setNewPartFor(null)}
+                    onAdded={async (added, signal) => {
+                      const part = added.active ? await inventory.getPart(added.id, signal) : null
+                      if (part) setNewParts((current) => [...current, part])
+                      // SKU yang belum disetujui Owner ditolak server pada rekomendasi, jadi dicatat dengan namanya.
+                      pushPart(group.key, part ? { sparepartId: part.id, label: sparepartTitle(part), detail: [part.sku, part.unit].join(' · ') }
+                        : { sparepartId: null, label: added.name.slice(0, workshopPlanLimits.label), detail: `${added.sku} · menunggu harga Owner` })
+                    }} />}
                 </div>
                 {groups.length > 1 && <Button variant="text" className="justify-self-start"
                   onClick={() => setGroups(groups.filter(({ key }) => key !== group.key))}>Hapus rekomendasi {index + 1}</Button>}
