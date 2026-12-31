@@ -80,11 +80,14 @@ export function SearchableCombobox({ ref, id, query, onQuery, options, onSelect,
   )
 }
 
+const createId = '__create__'
 export type CatalogOption = ComboOption & { search?: readonly (string | null | undefined)[] }
 
-export function CatalogPicker({ id, options, value, onChange, searchLabel, placeholder = 'Pilih opsi', selectedLabel, emptyLabel, ...aria }: {
+export function CatalogPicker({ id, options, value, onChange, searchLabel, placeholder = 'Pilih opsi', selectedLabel, emptyLabel, onCreate, ...aria }: {
   id: string; options: readonly CatalogOption[]; value: string; onChange: (id: string) => void
   searchLabel: string; placeholder?: string; selectedLabel?: string; emptyLabel?: string
+  /** Menawarkan teks yang diketik sebagai pilihan baru bila belum ada yang namanya sama. */
+  onCreate?: (name: string) => void
   'aria-describedby'?: string; 'aria-invalid'?: true
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -97,6 +100,11 @@ export function CatalogPicker({ id, options, value, onChange, searchLabel, place
     const fields = (option.search ?? [option.label]).map((field) => field?.toLocaleLowerCase('id-ID'))
     return fields.some((field) => field?.includes(term)) ? [{ option, exact: fields.includes(term) }] : []
   }).sort((a, b) => Number(b.exact) - Number(a.exact)).map(({ option }) => option) : options
+
+  const name = query.trim().replace(/\s+/g, ' ')
+  const shown: ComboOption[] = matches.slice(0, 50)
+  if (onCreate && name && !options.some(({ label }) => label.toLocaleLowerCase('id-ID') === name.toLocaleLowerCase('id-ID')))
+    shown.push({ id: createId, label: `+ Tambah “${name}”` })
 
   function close() {
     setOpen(false)
@@ -121,9 +129,10 @@ export function CatalogPicker({ id, options, value, onChange, searchLabel, place
     <div id={panelId} hidden={!open} className="min-w-0 rounded-lg border border-line bg-white p-2">
       {open && <>
         <SearchableCombobox ref={inputRef} id={`${panelId}-filter`} aria-label={searchLabel} placeholder={searchLabel}
-          query={query} onQuery={setQuery} options={matches.slice(0, 50)} onCancel={close}
+          query={query} onQuery={setQuery} options={shown} onCancel={close}
           onSelect={(next) => {
-            if (next !== value) onChange(next)
+            if (next === createId) onCreate?.(name)
+            else if (next !== value) onChange(next)
             close()
           }} />
         {!matches.length && <p role="status" className="field-hint py-1">{emptyLabel ?? 'Tidak ada hasil yang sesuai.'}</p>}

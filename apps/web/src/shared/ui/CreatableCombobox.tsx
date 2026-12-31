@@ -3,6 +3,7 @@ import { SearchableCombobox } from './Combobox'
 import type { ComboOption } from './Combobox'
 import { Button, FormField, Input } from './primitives'
 
+const createId = '__create__'
 const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ')
 const foldName = (name: string) => cleanName(name).toLocaleLowerCase('id-ID')
 
@@ -32,6 +33,8 @@ export function CreatableCombobox({ label, options, value, onSelect, onCreate, c
   const isNew = name.length > 0 && !options.some(({ label }) => foldName(label) === foldName(name))
   const matches = options.filter(({ label }) => foldName(label).includes(foldName(query ?? '')))
   const canSave = Boolean(onCreate && isNew && !pending && !disabled)
+  const choices = canSave && !creating && query !== null
+    ? [...matches, { id: createId, label: `+ Tambah “${name}” ke database` }] : matches
 
   useLayoutEffect(() => {
     if (focusOnMount) input.current?.focus()
@@ -57,9 +60,13 @@ export function CreatableCombobox({ label, options, value, onSelect, onCreate, c
           onClick={() => setDraft(isNew ? name : '')}>{createLabel}</Button>
       )}>
         {(props) => <SearchableCombobox {...props} aria-required={required} ref={input} query={query ?? options.find(({ id }) => id === value)?.label ?? ''}
-          options={matches} openOnFocus={false} disabled={disabled || pending} placeholder={placeholder}
+          options={choices} openOnFocus={false} disabled={disabled || pending} placeholder={placeholder}
           onQuery={(text) => { setDraft(null); setQuery(text.slice(0, 100)) }}
-          onSelect={(id) => { setDraft(null); setQuery(null); onSelect(id) }} />}
+          onSelect={(id) => {
+            // Panel nama tetap dibuka supaya status simpan dan kegagalannya terlihat.
+            if (id === createId) { setDraft(name); save(); return }
+            setDraft(null); setQuery(null); onSelect(id)
+          }} />}
       </FormField>
       {creating && (
         <div className="grid min-w-0 gap-1 rounded-lg border border-line p-2">

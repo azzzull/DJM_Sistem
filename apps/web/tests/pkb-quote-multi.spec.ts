@@ -204,6 +204,14 @@ test('Barang dari Daftar Harga masuk ke penawaran tanpa menghapus draf; usulan A
   let offer = await open(accounts.admin)
   await offer.getByRole('button', { name: 'Ajukan ke Owner' }).click()
   await expect(offer.getByText('SP-HARGA diajukan ke Owner.', { exact: false })).toBeVisible()
+  await offer.getByRole('button', { name: '+ Tambah Sparepart Baru' }).click()
+  const fresh = offer.getByRole('group', { name: 'Sparepart baru' })
+  await expect(fresh.getByLabel('Nama barang')).toHaveValue('51720')
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(await offer.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
+  }
+  await fresh.getByRole('button', { name: 'Batal' }).click()
   await logout(page)
 
   offer = await open(accounts.owner)

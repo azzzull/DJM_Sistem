@@ -35,6 +35,7 @@ type StubOptions = {
   procurement?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   customer?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   mechanics?: (args: Record<string, unknown>) => MockResponse
+  createMechanic?: (args: Record<string, unknown>) => MockResponse
   reactivateMechanic?: (args: Record<string, unknown>, account: Account) => MockResponse
   pkb?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
   cashier?: (rpc: string, args: Record<string, unknown>, account: Account) => Promise<MockResponse> | MockResponse
@@ -50,6 +51,7 @@ const vehicleColumns = { brand_id: null, model_id: null, year: null, configurati
 // Bacaan pendamping yang dipanggil hampir semua halaman. Spec yang tidak mengujinya menerima data kosong yang sah.
 const emptyReads: Record<string, (args: Record<string, unknown>) => object> = {
   djm_get_vehicle_service_record: () => ({ owners: [], total: 0, visits: [] }),
+  djm_find_vehicle_candidates: () => ({ classification: 'clear', items: [], total_matches: 0, has_more: false }),
   djm_list_sparepart_products: () => [], djm_list_universal_spareparts: () => [], djm_list_brand_wide_spareparts: () => [], djm_list_pkb_services: () => [], djm_list_inventory_spareparts: () => [],
   djm_list_vehicle_configurations: () => [], djm_list_recent_pkb: () => [], djm_list_service_job_states: () => [],
   djm_list_workshop_plans: () => [], djm_get_workshop_settings: () => ({ skip_owner_approval: false, closing_time: '17:00' }),
@@ -172,6 +174,13 @@ export async function stubSupabase(context: BrowserContext, options: StubOptions
       if (!account?.active || !account.registered) throw new Error('Mechanic RPC called without authorized staff')
       await send(options.mechanics?.(request.postDataJSON() as Record<string, unknown>)
         ?? { status: 200, json: { items: [], total: 0 } })
+      return
+    }
+
+    if (url.pathname === '/rest/v1/rpc/djm_create_mechanic' && options.createMechanic) {
+      expect(request.headers()['content-profile']).toBe('public')
+      if (!readAccount(request)?.active) throw new Error('Mechanic RPC called without authorized staff')
+      await send(options.createMechanic(request.postDataJSON() as Record<string, unknown>))
       return
     }
 

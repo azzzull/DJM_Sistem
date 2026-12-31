@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import { Button, Card, StatusBadge } from '../../shared/ui/primitives'
+import { VehicleServiceRecord } from '../vehicles/VehicleServiceRecord'
 import { OwnershipTransferForm } from './OwnershipTransferForm'
 import type { Customer } from './selection'
 import { normalizeIdentity } from './vehicleRegistration'
 import type { CandidatePage, VehicleCandidate } from './vehicleRegistration'
 
-const matchLabels = { plate: 'Nomor polisi', chassis: 'Nomor rangka', engine: 'Nomor mesin' }
+export const matchLabels = { plate: 'Nomor polisi', chassis: 'Nomor rangka', engine: 'Nomor mesin' }
 
 export function VehicleCandidates({ result, customer, enteredPlate, onUseExisting }: {
   result: CandidatePage
@@ -15,15 +16,16 @@ export function VehicleCandidates({ result, customer, enteredPlate, onUseExistin
 }) {
   const kind = result.classification
   const panel = useRef<HTMLDivElement>(null)
+  const plate = normalizeIdentity(enteredPlate)
   const [transfer, setTransfer] = useState<VehicleCandidate | null>(null)
   const selectedTransfer = transfer && result.items.find(({ vehicleId, ownership }) =>
     vehicleId === transfer.vehicleId && ownership === 'other_customer')
   if (selectedTransfer) return <div ref={panel}><OwnershipTransferForm vehicleId={selectedTransfer.vehicleId} customer={customer}
+    newPlate={plate !== null && normalizeIdentity(selectedTransfer.plate ?? '') !== plate ? enteredPlate.trim().toUpperCase() : undefined}
     onBack={() => setTransfer(null)} onDone={() => {
       panel.current?.closest('dialog')?.close()
       onUseExisting(selectedTransfer.vehicleId)
     }} /></div>
-  const plate = normalizeIdentity(enteredPlate)
 
   return (
     <section aria-label="Kandidat duplikasi" className="grid min-w-0 gap-3">
@@ -31,7 +33,7 @@ export function VehicleCandidates({ result, customer, enteredPlate, onUseExistin
         : kind === 'conflicting' ? 'Identitas bertentangan'
         : kind === 'multiple' ? 'Beberapa kandidat ditemukan' : 'Kandidat perlu verifikasi'}</StatusBadge></p>
       {result.items.map((candidate) => (
-        <CandidateCard key={candidate.vehicleId} candidate={candidate}
+        <CandidateCard key={candidate.vehicleId} candidate={candidate} single={result.items.length === 1}
           canReuse={(kind === 'exact' || (kind === 'potential' && plate !== null && candidate.matchedBy.includes('plate') &&
             normalizeIdentity(candidate.plate ?? '') === plate)) && result.totalMatches === 1 && result.items.length === 1 && !result.hasMore &&
             candidate.isActive && candidate.ownership === 'same_customer' &&
@@ -43,16 +45,18 @@ export function VehicleCandidates({ result, customer, enteredPlate, onUseExistin
   )
 }
 
-function vehicleSummary(candidate: VehicleCandidate) {
+export function vehicleSummary(candidate: VehicleCandidate) {
   return [candidate.plate, [candidate.brand, candidate.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ') || 'Identitas kendaraan tercatat'
 }
 
-function CandidateCard({ candidate, canReuse, onUseExisting, onReview }: {
+function CandidateCard({ candidate, single, canReuse, onUseExisting, onReview }: {
   candidate: VehicleCandidate
+  single: boolean
   canReuse: boolean
   onUseExisting: (id: string) => void
   onReview: () => void
 }) {
+  const [showRecord, setShowRecord] = useState(single)
   return (
     <Card className="grid gap-2 p-3">
       <strong>{vehicleSummary(candidate)}</strong>
@@ -85,6 +89,9 @@ function CandidateCard({ candidate, canReuse, onUseExisting, onReview }: {
           {candidate.isActive && <Button variant="ghost" onClick={onReview}>Pindah Tangan</Button>}
         </div>
       ) : <p className="subheading">Cocokkan identitas dan kepemilikan secara manual sebelum melanjutkan.</p>}
+      <Button variant="text" className="justify-self-start" aria-expanded={showRecord} onClick={() => setShowRecord(!showRecord)}>
+        {showRecord ? 'Sembunyikan Riwayat' : 'Lihat Riwayat & Kepemilikan'}</Button>
+      {showRecord && <VehicleServiceRecord vehicleId={candidate.vehicleId} version={null} embedded />}
     </Card>
   )
 }
