@@ -6,7 +6,7 @@
 
 **Status: di branch, belum dirilis.** Tanpa migration dan tanpa RPC baru. Uji lokal: 64 unit, Playwright lengkap 238 lulus dan 1 dilewati, serta 7 skenario layar asli dengan PostgreSQL lokal (migration sampai 083). Belum dicoba dengan data produksi.
 
-- Kotak "Kendaraan sudah tercatat" menyebut nama pemilik lama dan punya tombol Pindah Tangan langsung bila hanya satu kendaraan yang cocok.
+- Kotak "Kendaraan sudah tercatat" menyebut nama pemilik lama, misalnya "Budi (pemilik lama)", dan punya tombol Pindah Tangan langsung bila hanya satu kendaraan yang cocok.
 - Nama pemilik lama juga tampil di kartu kendaraan dan form Pindah Tangan, diambil dari `djm_get_vehicle_detail`. Ini mengganti aturan migration 080 untuk nama pemilik aktif atas permintaan pengguna; telepon dan biaya tetap tidak ditampilkan, dan periode pemilik yang lebih lama tetap tanpa nama.
 - Mobil yang cocok tetapi platnya berganti berlabel "Plat berbeda, cek pindah tangan", bukan "Identitas bertentangan".
 - Kendaraan tanpa pemilik tercatat bisa dipasangkan ke pelanggan dari form PKB.

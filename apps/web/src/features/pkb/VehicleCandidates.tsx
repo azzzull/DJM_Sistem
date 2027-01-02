@@ -19,7 +19,7 @@ export function OwnerName({ vehicleId }: { vehicleId: string }) {
   const registry = useVehicleRegistry()
   const read = useCallback((signal: AbortSignal) => registry!.detail(vehicleId, signal), [registry, vehicleId])
   const { result } = useRead(registry ? read : null)
-  return (result.status === 'ready' && result.data.ownerName) || 'pelanggan lain'
+  return result.status === 'ready' && result.data.ownerName ? `${result.data.ownerName} (pemilik lama)` : 'pelanggan lain'
 }
 
 export function VehicleCandidates({ result, customer, enteredPlate, startTransfer, onUseExisting }: {
@@ -80,7 +80,7 @@ function CandidateCard({ candidate, single, canReuse, onUseExisting, onReview }:
       <strong>{vehicleSummary(candidate)}</strong>
       {(candidate.year || candidate.color) && <p className="subheading">{[candidate.year, candidate.color].filter(Boolean).join(' · ')}</p>}
       <p className="subheading">{candidate.ownership === 'same_customer' ? 'Pemilik aktif sesuai pelanggan terpilih.'
-        : candidate.ownership === 'other_customer' ? <>Pemilik saat ini: <OwnerName vehicleId={candidate.vehicleId} /></> : 'Pemilik aktif belum tercatat.'}</p>
+        : candidate.ownership === 'other_customer' ? <>Milik <OwnerName vehicleId={candidate.vehicleId} /></> : 'Pemilik aktif belum tercatat.'}</p>
       <p className="subheading">Kecocokan {candidate.matchedBy.map((field) => matchLabels[field]).join(', ')}</p>
       {candidate.matchedHistoricalPlate && <p className="subheading">Plat ditemukan dalam riwayat kendaraan.</p>}
       {candidate.matchedHistoricalEngine && <p className="subheading">Nomor mesin ditemukan dalam riwayat kendaraan.</p>}

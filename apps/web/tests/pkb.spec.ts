@@ -293,7 +293,7 @@ test('kandidat bertentangan diarahkan ke review kepemilikan tanpa tindakan tulis
   await dialog.getByRole('button', { name: 'Simpan Kendaraan' }).click()
   await expect(dialog.getByText('Kendaraan terdaftar dengan kepemilikan berbeda.')).toBeVisible()
   await expect(dialog.getByText(/plat berbeda/)).toBeVisible()
-  await expect(dialog.getByText('Pemilik saat ini: pelanggan lain')).toBeVisible()
+  await expect(dialog.getByText('Milik pelanggan lain')).toBeVisible()
   await expect(dialog.getByText('Identitas bertentangan')).toBeVisible()
   await expect(dialog.getByText('Plat ditemukan dalam riwayat kendaraan.')).toBeVisible()
   await dialog.getByRole('button', { name: 'Pindah Tangan' }).click()

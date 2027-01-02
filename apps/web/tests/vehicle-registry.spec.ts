@@ -547,7 +547,7 @@ test('PKB: nomor rangka yang sudah tercatat langsung menampilkan riwayat dan ops
   await stubSupabase(context, { customer: customerResponse, catalog: () => ({ status: 200, json: catalog }),
     vehicles: () => ({ status: 200, json: moved ? [row] : [] }),
     vehicleRegistry(rpc, args) {
-      if (rpc === 'djm_get_vehicle_detail') return { status: 200, json: { ...detail, owner_name: 'Budi Pemilik Lama' } }
+      if (rpc === 'djm_get_vehicle_detail') return { status: 200, json: { ...detail, owner_name: 'Budi' } }
       if (rpc === 'djm_find_vehicle_candidates') {
         checked.push(args.p_chassis)
         return { status: 200, json: args.p_chassis === 'QAVIN012' ? { classification: 'exact', total_matches: 1, has_more: false,
@@ -567,9 +567,9 @@ test('PKB: nomor rangka yang sudah tercatat langsung menampilkan riwayat dan ops
   await expect.poll(() => checked).toContain('QAVIN01')
   await expect(dialog.getByText('Kendaraan sudah tercatat')).toHaveCount(0)
   await chassis.fill('qavin012')
-  await expect(dialog.getByText('B 1200 QA · Hyundai Trajet · Nomor rangka sama · Milik Budi Pemilik Lama')).toBeVisible()
+  await expect(dialog.getByText('B 1200 QA · Hyundai Trajet · Nomor rangka sama · Milik Budi (pemilik lama)')).toBeVisible()
   await dialog.getByRole('button', { name: 'Lihat Riwayat & Kepemilikan' }).click()
-  await expect(dialog.getByText('Pemilik saat ini: Budi Pemilik Lama')).toBeVisible()
+  await expect(dialog.getByText('Milik Budi (pemilik lama)', { exact: true })).toBeVisible()
   const record = dialog.getByRole('region', { name: 'Riwayat kendaraan' })
   await expect(record.getByText(/Pemilik sebelumnya · .*2026 – /)).toBeVisible()
   await expect(record.getByText('Ganti kampas rem')).toBeVisible()
@@ -589,7 +589,9 @@ test('PKB: nomor rangka yang sudah tercatat langsung menampilkan riwayat dan ops
     if (width === 390) await page.screenshot({ path: info.outputPath('notice-390.png') })
   }
   await dialog.getByRole('button', { name: 'Pindah Tangan' }).click()
-  await expect(dialog.getByRole('definition').filter({ hasText: 'Budi Pemilik Lama' })).toBeVisible()
+  await expect(dialog.getByRole('definition').filter({ hasText: 'Budi (pemilik lama)' })).toBeVisible()
+  await expect(dialog.getByRole('definition').filter({ hasText: 'Pelanggan QA (pemilik baru)' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('transfer-names.png') })
   await dialog.getByRole('textbox', { name: 'Alasan pindah tangan' }).fill('Dibeli dari pemilik lama')
   await dialog.getByRole('checkbox', { name: /sudah saya cocokkan/ }).check()
   await dialog.getByRole('button', { name: 'Pindahkan Kendaraan' }).click()
