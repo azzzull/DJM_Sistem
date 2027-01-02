@@ -547,7 +547,7 @@ test('PKB: nomor rangka yang sudah tercatat langsung menampilkan riwayat dan ops
   await stubSupabase(context, { customer: customerResponse, catalog: () => ({ status: 200, json: catalog }),
     vehicles: () => ({ status: 200, json: moved ? [row] : [] }),
     vehicleRegistry(rpc, args) {
-      if (rpc === 'djm_get_vehicle_detail') return { status: 200, json: detail }
+      if (rpc === 'djm_get_vehicle_detail') return { status: 200, json: { ...detail, owner_name: 'Budi' } }
       if (rpc === 'djm_find_vehicle_candidates') {
         checked.push(args.p_chassis)
         return { status: 200, json: args.p_chassis === 'QAVIN012' ? { classification: 'exact', total_matches: 1, has_more: false,
@@ -567,8 +567,9 @@ test('PKB: nomor rangka yang sudah tercatat langsung menampilkan riwayat dan ops
   await expect.poll(() => checked).toContain('QAVIN01')
   await expect(dialog.getByText('Kendaraan sudah tercatat')).toHaveCount(0)
   await chassis.fill('qavin012')
-  await expect(dialog.getByText('B 1200 QA · Hyundai Trajet · Nomor rangka sama · Milik pelanggan lain')).toBeVisible()
+  await expect(dialog.getByText('B 1200 QA · Hyundai Trajet · Nomor rangka sama · Milik Budi (pemilik lama)')).toBeVisible()
   await dialog.getByRole('button', { name: 'Lihat Riwayat & Kepemilikan' }).click()
+  await expect(dialog.getByText('Milik Budi (pemilik lama)', { exact: true })).toBeVisible()
   const record = dialog.getByRole('region', { name: 'Riwayat kendaraan' })
   await expect(record.getByText(/Pemilik sebelumnya · .*2026 – /)).toBeVisible()
   await expect(record.getByText('Ganti kampas rem')).toBeVisible()
@@ -587,8 +588,10 @@ test('PKB: nomor rangka yang sudah tercatat langsung menampilkan riwayat dan ops
     expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true)
     if (width === 390) await page.screenshot({ path: info.outputPath('notice-390.png') })
   }
-  await dialog.getByRole('button', { name: 'Lihat Riwayat & Kepemilikan' }).click()
   await dialog.getByRole('button', { name: 'Pindah Tangan' }).click()
+  await expect(dialog.getByRole('definition').filter({ hasText: 'Budi (pemilik lama)' })).toBeVisible()
+  await expect(dialog.getByRole('definition').filter({ hasText: 'Pelanggan QA (pemilik baru)' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('transfer-names.png') })
   await dialog.getByRole('textbox', { name: 'Alasan pindah tangan' }).fill('Dibeli dari pemilik lama')
   await dialog.getByRole('checkbox', { name: /sudah saya cocokkan/ }).check()
   await dialog.getByRole('button', { name: 'Pindahkan Kendaraan' }).click()
@@ -602,8 +605,8 @@ test('PKB: pindah tangan sekaligus ganti plat; plat yang gagal bisa dilewati tan
     vehicles: () => ({ status: 200, json: version > 1 ? [row] : [] }),
     vehicleRegistry(rpc, args) {
       if (rpc === 'djm_get_vehicle_detail') return { status: 200, json: detail }
-      if (rpc === 'djm_find_vehicle_candidates') return { status: 200, json: { classification: 'exact', total_matches: 1, has_more: false,
-        items: [{ ...candidate, ownership: 'other_customer', matched_by: ['chassis'] }] } }
+      if (rpc === 'djm_find_vehicle_candidates') return { status: 200, json: { classification: 'conflicting', total_matches: 1, has_more: false,
+        items: [{ ...candidate, ownership: 'unknown', matched_by: ['chassis'], plate_differs: true }] } }
       if (rpc === 'djm_update_vehicle_identity') { identity.push(args); return { status: 409, json: { code: '23505' } } }
       expect(rpc).toBe('djm_transfer_vehicle_ownership')
       version = 2
@@ -612,7 +615,9 @@ test('PKB: pindah tangan sekaligus ganti plat; plat yang gagal bisa dilewati tan
   const dialog = await openPkb(page)
   await dialog.getByRole('textbox', { name: 'Nomor rangka / VIN' }).fill('QAVIN012')
   await dialog.getByRole('textbox', { name: /plat/i }).fill('D 77 BARU')
+  await expect(dialog.getByText(/Pemilik belum tercatat/)).toBeVisible()
   await dialog.getByRole('button', { name: 'Lihat Riwayat & Kepemilikan' }).click()
+  await expect(dialog.getByText('Plat berbeda, cek pindah tangan')).toBeVisible()
   await dialog.getByRole('button', { name: 'Pindah Tangan' }).click()
   await expect(dialog.getByRole('checkbox', { name: 'Sekalian ganti plat B 1200 QA menjadi D 77 BARU' })).toBeChecked()
   await dialog.getByRole('textbox', { name: 'Alasan pindah tangan' }).fill('Dibeli dari pemilik lama')

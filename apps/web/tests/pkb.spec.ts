@@ -280,6 +280,7 @@ test('kandidat bertentangan diarahkan ke review kepemilikan tanpa tindakan tulis
       { ...sameOwner, vehicleId: 'a2', matchedBy: ['plate'], verifiedChassis: false },
     ], hasMore: false, classification: 'conflicting', totalMatches: 4 } })
   })
+  await page.route('**/rpc/djm_get_vehicle_detail', (route) => route.fulfill({ status: 500, json: { code: 'XX000', message: 'gagal' } }))
   await openFixture(page, true)
   await choose(page, await findCustomers(page), 'Pelanggan A · 0000001234')
   await page.getByRole('button', { name: 'Tambah Kendaraan' }).click()
@@ -292,9 +293,9 @@ test('kandidat bertentangan diarahkan ke review kepemilikan tanpa tindakan tulis
   await dialog.getByRole('button', { name: 'Simpan Kendaraan' }).click()
   await expect(dialog.getByText('Kendaraan terdaftar dengan kepemilikan berbeda.')).toBeVisible()
   await expect(dialog.getByText(/plat berbeda/)).toBeVisible()
+  await expect(dialog.getByText('Milik pelanggan lain')).toBeVisible()
   await expect(dialog.getByText('Identitas bertentangan')).toBeVisible()
   await expect(dialog.getByText('Plat ditemukan dalam riwayat kendaraan.')).toBeVisible()
-  await page.route('**/rpc/djm_get_vehicle_detail', (route) => route.fulfill({ status: 500, json: { code: 'XX000', message: 'gagal' } }))
   await dialog.getByRole('button', { name: 'Pindah Tangan' }).click()
   await expect(dialog.getByText('Data kendaraan gagal dimuat')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Pindahkan Kendaraan' })).toHaveCount(0)

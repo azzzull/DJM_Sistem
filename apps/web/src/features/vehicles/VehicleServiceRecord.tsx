@@ -42,7 +42,7 @@ export function VehicleServiceRecord({ vehicleId, version, embedded = false }: {
     {result.status === 'error' ? <ErrorState title="Riwayat servis gagal dimuat" description={result.description} onRetry={retry} />
       : !record ? <LoadingState label="Memuat riwayat servis…" /> : <div className="grid min-w-0 gap-4">
         {embedded && owners}
-        <p className="subheading">Semua servis kendaraan ini, termasuk dari pemilik sebelumnya. Nama, telepon, dan biaya tidak ditampilkan.</p>
+        <p className="subheading">Semua servis kendaraan ini, termasuk dari pemilik sebelumnya. Telepon dan biaya tidak ditampilkan.</p>
         {record.visits.length === 0 ? <EmptyState title="Belum ada servis tercatat" /> : <ul className="service-visits" aria-label="Riwayat servis">
           {record.visits.map((visit) => <Visit key={visit.id} visit={visit} linked={!embedded} />)}</ul>}
         {record.total > record.visits.length && <p className="subheading">Menampilkan {record.visits.length} dari {record.total} servis terbaru.</p>}

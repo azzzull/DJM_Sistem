@@ -58,7 +58,8 @@ export function OwnershipTransferForm({ vehicleId, customer, newPlate, onBack, o
     <dl className="management-details">
       <div><dt>Kendaraan</dt><dd>{[vehicle.plate, vehicle.brand, vehicle.model].filter(Boolean).join(' · ') || '—'}</dd></div>
       <div><dt>Nomor rangka / VIN</dt><dd>{vehicle.chassis || 'Belum tercatat'}</dd></div>
-      <div><dt>Pemilik baru</dt><dd>{customer.name}</dd></div>
+      <div><dt>Dari</dt><dd>{vehicle.ownerName ? `${vehicle.ownerName} (pemilik lama)` : 'Pemilik belum tercatat'}</dd></div>
+      <div><dt>Ke</dt><dd>{customer.name} (pemilik baru)</dd></div>
     </dl>
     {!vehicle.chassis && <p className="notice">Nomor rangka belum tercatat. Setelah dipindahkan, lengkapi lewat Edit Identitas supaya riwayatnya mudah dicari.</p>}
     <p className="subheading">Riwayat servis tetap menempel di kendaraan. PKB dan kwitansi lama tetap atas nama pemilik sebelumnya. Pengingat oli berikutnya ke pemilik baru.</p>

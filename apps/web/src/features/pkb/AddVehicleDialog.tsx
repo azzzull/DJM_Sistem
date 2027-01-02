@@ -15,7 +15,7 @@ import { CustomerPicker } from "./pickers";
 import type { Brand, Customer } from "./selection";
 import { useRead } from "./useRead";
 import { useCommand } from "./useCommand";
-import { matchLabels, VehicleCandidates, vehicleSummary } from "./VehicleCandidates";
+import { canTransfer, matchLabels, OwnerName, VehicleCandidates, vehicleSummary } from "./VehicleCandidates";
 import {
     candidatesAreClear,
     emptyVehicleDraft,
@@ -76,6 +76,7 @@ export function VehicleForm({
     const [candidatePage, setCandidatePage] = useState<CandidatePage | null>(
         null,
     );
+    const [startTransfer, setStartTransfer] = useState(false);
     const command = useCommand();
     const request = useRef<{
         key: string;
@@ -162,6 +163,11 @@ export function VehicleForm({
         setDraft((previous) => ({ ...previous, [field]: value }));
     }
 
+    function review(page: CandidatePage, transfer: boolean) {
+        setStartTransfer(transfer);
+        setCandidatePage(page);
+    }
+
     function touch(field: DraftField) {
         setTouched((previous) => ({ ...previous, [field]: true }));
     }
@@ -246,7 +252,7 @@ export function VehicleForm({
             (response) => {
                 if (response.status !== "registered") {
                     request.current = null;
-                    setCandidatePage(response.candidates);
+                    review(response.candidates, false);
                     return;
                 }
                 dialog?.close();
@@ -379,6 +385,7 @@ export function VehicleForm({
                                 result={candidatePage}
                                 enteredPlate={registrationDraft.plate}
                                 customer={customer}
+                                startTransfer={startTransfer}
                                 onUseExisting={(id) =>
                                     onUseExisting(id, customer.id)
                                 }
@@ -546,17 +553,31 @@ export function VehicleForm({
                                                     .map((field) => matchLabels[field])
                                                     .join(", ")}{" "}
                                                 sama
-                                                {item.ownership === "other_customer" &&
-                                                    " · Milik pelanggan lain"}
+                                                {item.ownership === "other_customer" && (
+                                                    <> · Milik <OwnerName vehicleId={item.vehicleId} /></>
+                                                )}
+                                                {item.ownership === "unknown" &&
+                                                    " · Pemilik belum tercatat"}
                                             </p>
                                         ))}
-                                        <Button
-                                            variant="light"
-                                            disabled={command.pending || catalogPending}
-                                            onClick={() => setCandidatePage(earlyMatch)}
-                                        >
-                                            Lihat Riwayat &amp; Kepemilikan
-                                        </Button>
+                                        <div className="flex flex-wrap gap-2">
+                                            {earlyMatch.totalMatches === 1 && canTransfer(earlyMatch.items[0]) && (
+                                                <Button
+                                                    variant="ghost"
+                                                    disabled={command.pending || catalogPending}
+                                                    onClick={() => review(earlyMatch, true)}
+                                                >
+                                                    Pindah Tangan
+                                                </Button>
+                                            )}
+                                            <Button
+                                                variant="light"
+                                                disabled={command.pending || catalogPending}
+                                                onClick={() => review(earlyMatch, false)}
+                                            >
+                                                Lihat Riwayat &amp; Kepemilikan
+                                            </Button>
+                                        </div>
                                     </div>
                                 )}
                             </div>
