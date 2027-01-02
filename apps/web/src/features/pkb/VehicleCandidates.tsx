@@ -1,25 +1,42 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { Button, Card, StatusBadge } from '../../shared/ui/primitives'
+import { useVehicleRegistry } from '../vehicles/vehicleApi'
 import { VehicleServiceRecord } from '../vehicles/VehicleServiceRecord'
 import { OwnershipTransferForm } from './OwnershipTransferForm'
 import type { Customer } from './selection'
+import { useRead } from './useRead'
 import { normalizeIdentity } from './vehicleRegistration'
 import type { CandidatePage, VehicleCandidate } from './vehicleRegistration'
 
 export const matchLabels = { plate: 'Nomor polisi', chassis: 'Nomor rangka', engine: 'Nomor mesin' }
 
-export function VehicleCandidates({ result, customer, enteredPlate, onUseExisting }: {
+export function canTransfer(candidate: VehicleCandidate | undefined) {
+  return candidate?.isActive === true && candidate.ownership !== 'same_customer'
+}
+
+/** Nama pemilik aktif; selama memuat atau gagal tetap "pelanggan lain". */
+export function OwnerName({ vehicleId }: { vehicleId: string }) {
+  const registry = useVehicleRegistry()
+  const read = useCallback((signal: AbortSignal) => registry!.detail(vehicleId, signal), [registry, vehicleId])
+  const { result } = useRead(registry ? read : null)
+  return (result.status === 'ready' && result.data.ownerName) || 'pelanggan lain'
+}
+
+export function VehicleCandidates({ result, customer, enteredPlate, startTransfer, onUseExisting }: {
   result: CandidatePage
   customer: Pick<Customer, 'id' | 'name'>
   enteredPlate: string
+  startTransfer: boolean
   onUseExisting: (id: string) => void
 }) {
   const kind = result.classification
   const panel = useRef<HTMLDivElement>(null)
   const plate = normalizeIdentity(enteredPlate)
-  const [transfer, setTransfer] = useState<VehicleCandidate | null>(null)
-  const selectedTransfer = transfer && result.items.find(({ vehicleId, ownership }) =>
-    vehicleId === transfer.vehicleId && ownership === 'other_customer')
+  const [transfer, setTransfer] = useState<VehicleCandidate | null>((startTransfer && result.items[0]) || null)
+  const selectedTransfer = transfer && result.items.find((item) =>
+    item.vehicleId === transfer.vehicleId && canTransfer(item))
+  const only = result.totalMatches === 1 ? result.items[0] : undefined
+  const plateChanged = only && canTransfer(only) && only.plateDiffers && !only.chassisDiffers && !only.engineDiffers
   if (selectedTransfer) return <div ref={panel}><OwnershipTransferForm vehicleId={selectedTransfer.vehicleId} customer={customer}
     newPlate={plate !== null && normalizeIdentity(selectedTransfer.plate ?? '') !== plate ? enteredPlate.trim().toUpperCase() : undefined}
     onBack={() => setTransfer(null)} onDone={() => {
@@ -30,6 +47,7 @@ export function VehicleCandidates({ result, customer, enteredPlate, onUseExistin
   return (
     <section aria-label="Kandidat duplikasi" className="grid min-w-0 gap-3">
       <p role="status"><StatusBadge tone="amber">{kind === 'exact' ? 'Kecocokan kuat'
+        : plateChanged ? 'Plat berbeda, cek pindah tangan'
         : kind === 'conflicting' ? 'Identitas bertentangan'
         : kind === 'multiple' ? 'Beberapa kandidat ditemukan' : 'Kandidat perlu verifikasi'}</StatusBadge></p>
       {result.items.map((candidate) => (
@@ -62,7 +80,7 @@ function CandidateCard({ candidate, single, canReuse, onUseExisting, onReview }:
       <strong>{vehicleSummary(candidate)}</strong>
       {(candidate.year || candidate.color) && <p className="subheading">{[candidate.year, candidate.color].filter(Boolean).join(' · ')}</p>}
       <p className="subheading">{candidate.ownership === 'same_customer' ? 'Pemilik aktif sesuai pelanggan terpilih.'
-        : candidate.ownership === 'other_customer' ? 'Pemilik aktif berbeda.' : 'Pemilik aktif belum tercatat.'}</p>
+        : candidate.ownership === 'other_customer' ? <>Pemilik saat ini: <OwnerName vehicleId={candidate.vehicleId} /></> : 'Pemilik aktif belum tercatat.'}</p>
       <p className="subheading">Kecocokan {candidate.matchedBy.map((field) => matchLabels[field]).join(', ')}</p>
       {candidate.matchedHistoricalPlate && <p className="subheading">Plat ditemukan dalam riwayat kendaraan.</p>}
       {candidate.matchedHistoricalEngine && <p className="subheading">Nomor mesin ditemukan dalam riwayat kendaraan.</p>}
@@ -83,10 +101,10 @@ function CandidateCard({ candidate, single, canReuse, onUseExisting, onReview }:
             onUseExisting(candidate.vehicleId)
           }}>Gunakan Kendaraan Ini</Button>
         </div>
-      ) : candidate.ownership === 'other_customer' ? (
+      ) : candidate.ownership === 'other_customer' || canTransfer(candidate) ? (
         <div className="grid justify-items-start gap-2">
-          <p>Kendaraan terdaftar dengan kepemilikan berbeda.</p>
-          {candidate.isActive && <Button variant="ghost" onClick={onReview}>Pindah Tangan</Button>}
+          {candidate.ownership === 'other_customer' && <p>Kendaraan terdaftar dengan kepemilikan berbeda.</p>}
+          {canTransfer(candidate) && <Button variant="ghost" onClick={onReview}>Pindah Tangan</Button>}
         </div>
       ) : <p className="subheading">Cocokkan identitas dan kepemilikan secara manual sebelum melanjutkan.</p>}
       <Button variant="text" className="justify-self-start" aria-expanded={showRecord} onClick={() => setShowRecord(!showRecord)}>
