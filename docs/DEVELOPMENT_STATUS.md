@@ -4,7 +4,7 @@
 
 ## Revisi hasil demo · Pindah tangan lebih jelas di form PKB · 2 Januari 2027
 
-**Status: di branch, belum dirilis.** Tanpa migration dan tanpa RPC baru. Uji lokal: 64 unit, Playwright lengkap 238 lulus dan 1 dilewati, serta 7 skenario layar asli dengan PostgreSQL lokal (migration sampai 083). Belum dicoba dengan data produksi.
+**Status: aktif di produksi sejak 2 Januari 2027 16.54 WIB.** [PR 33](https://github.com/azzzull/DJM_Sistem/pull/33), Worker `e5bb441e-5d1d-4809-9621-ed30e3a3d213`. Tanpa migration dan tanpa RPC baru. Uji lokal: 64 unit, Playwright lengkap 238 lulus dan 1 dilewati, serta 7 skenario layar asli dengan PostgreSQL lokal (migration sampai 083). Belum dicoba dengan data produksi.
 
 - Kotak "Kendaraan sudah tercatat" menyebut nama pemilik lama, misalnya "Budi (pemilik lama)", dan punya tombol Pindah Tangan langsung bila hanya satu kendaraan yang cocok.
 - Nama pemilik lama juga tampil di kartu kendaraan dan form Pindah Tangan, diambil dari `djm_get_vehicle_detail`. Ini mengganti aturan migration 080 untuk nama pemilik aktif atas permintaan pengguna; telepon dan biaya tetap tidak ditampilkan, dan periode pemilik yang lebih lama tetap tanpa nama.
